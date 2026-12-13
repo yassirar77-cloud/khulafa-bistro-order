@@ -1,7 +1,8 @@
 """
 Database connection layer.
 
-- DATABASE_URL set   -> Postgres (Supabase), tables live in the `bistro` schema.
+- DATABASE_URL set   -> Postgres (Render Postgres khulafa-voice-order-db),
+                       tables live in the `bistro` schema.
 - DATABASE_URL unset -> local SQLite file khulafa_bistro.db (tests, local dev).
 
 The Postgres connection mimics the small part of the sqlite3 API this app
