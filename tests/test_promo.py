@@ -134,8 +134,8 @@ class TestPromoValidation:
         })
 
         # Use it once — manually set current_uses to max
-        import sqlite3
-        conn = sqlite3.connect("khulafa_bistro.db")
+        import db
+        conn = db.connect()
         conn.execute("UPDATE promo_codes SET current_uses = 1 WHERE UPPER(code) = 'ONCE123'")
         conn.commit()
         conn.close()

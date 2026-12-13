@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from pydantic import BaseModel
 from typing import List, Optional
 import sqlite3
+import db
 from datetime import datetime, timedelta
 import json
 
@@ -54,9 +55,7 @@ class PaymentMethodUpdate(BaseModel):
 # ============================================
 
 def get_db_connection():
-    conn = sqlite3.connect('khulafa_bistro.db')
-    conn.row_factory = sqlite3.Row
-    return conn
+    return db.connect()
 
 def calculate_estimated_time(items):
     """Calculate estimated preparation time based on items"""
@@ -550,10 +549,10 @@ def setup_analytics_endpoints(app: FastAPI):
                     COUNT(*) as order_count,
                     SUM(total_price) as total_sales
                 FROM orders
-                WHERE created_at >= date('now', '-7 days')
+                WHERE created_at >= ?
                 GROUP BY DATE(created_at)
                 ORDER BY date DESC
-            """).fetchall()
+            """, (db.utc_now_str(days=-7),)).fetchall()
             
             return [dict(row) for row in weekly]
             
@@ -573,11 +572,10 @@ def setup_analytics_endpoints(app: FastAPI):
                     SUM(total_price) as total_sales,
                     SUM(discount_amount) as total_discounts
                 FROM orders
-                WHERE strftime('%Y', created_at) = ? 
-                AND strftime('%m', created_at) = ?
+                WHERE created_at >= ? AND created_at < ?
                 GROUP BY DATE(created_at)
                 ORDER BY date
-            """, (str(year), f"{month:02d}")).fetchall()
+            """, db.myt_month_bounds_utc(year, month)).fetchall()
             
             # Monthly summary
             summary = conn.execute("""
@@ -587,9 +585,8 @@ def setup_analytics_endpoints(app: FastAPI):
                     AVG(total_price) as avg_order_value,
                     SUM(discount_amount) as total_discounts
                 FROM orders
-                WHERE strftime('%Y', created_at) = ? 
-                AND strftime('%m', created_at) = ?
-            """, (str(year), f"{month:02d}")).fetchone()
+                WHERE created_at >= ? AND created_at < ?
+            """, db.myt_month_bounds_utc(year, month)).fetchone()
             
             return {
                 "year": year,

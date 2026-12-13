@@ -22,9 +22,9 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-router = APIRouter()
+import db
 
-DB_PATH = "khulafa_bistro.db"
+router = APIRouter()
 
 ACTIVE_STATUSES = ("pending", "preparing", "ready")
 DONE_STATUSES = ("completed", "cancelled")
@@ -32,9 +32,7 @@ ALLOWED_STATUSES = set(ACTIVE_STATUSES) | set(DONE_STATUSES)
 
 
 def _db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return db.connect()
 
 
 def _check_pin(pin: Optional[str]) -> None:
@@ -50,23 +48,13 @@ def _utc_iso(ts: Optional[str]) -> Optional[str]:
     return ts.replace(" ", "T") + ("" if ts.endswith("Z") else "Z")
 
 
-def _order_columns(conn) -> set:
-    return {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
-
-
-def _item_columns(conn) -> set:
-    return {r["name"] for r in conn.execute("PRAGMA table_info(order_items)")}
-
-
 def _load_items(conn, order_ids):
     if not order_ids:
         return {}
-    has_name = "item_name" in _item_columns(conn)
-    name_expr = "COALESCE(oi.item_name, m.name, '?')" if has_name else "COALESCE(m.name, '?')"
     marks = ",".join("?" * len(order_ids))
     rows = conn.execute(
         f"""
-        SELECT oi.order_id, {name_expr} AS name, oi.quantity, oi.price, oi.note,
+        SELECT oi.order_id, COALESCE(oi.item_name, m.name, '-') AS name, oi.quantity, oi.price, oi.note,
                m.category
         FROM order_items oi
         LEFT JOIN menu_items m ON m.id = oi.menu_item_id
@@ -113,24 +101,23 @@ def kds_orders(
     limit = max(1, min(limit, 300))
     conn = _db()
     try:
-        cols = _order_columns(conn)
-        table_col = "o.table_number" if "table_number" in cols else "NULL"
-        source_col = "o.order_source" if "order_source" in cols else "NULL"
-
+        day_start, day_end = db.myt_day_bounds_utc()  # today, Malaysia time
         where = []
         params: list = []
         if view == "done":
             where.append(f"o.status IN ({','.join('?' * len(DONE_STATUSES))})")
             params += DONE_STATUSES
-            where.append("date(o.created_at) = date('now')")
+            where.append("o.created_at >= ? AND o.created_at < ?")
+            params += [day_start, day_end]
             order_by = "o.updated_at DESC, o.id DESC"
         else:
             where.append(f"o.status IN ({','.join('?' * len(ACTIVE_STATUSES))})")
             params += ACTIVE_STATUSES
             # Ignore stale tickets older than 24h so the screen never clogs.
-            where.append("o.created_at >= datetime('now', '-1 day')")
+            where.append("o.created_at >= ?")
+            params.append(db.utc_now_str(days=-1))
             order_by = "o.created_at ASC, o.id ASC"
-        if table and "table_number" in cols:
+        if table:
             where.append("o.table_number = ?")
             params.append(table)
 
@@ -138,7 +125,7 @@ def kds_orders(
             f"""
             SELECT o.id, o.order_number, o.customer_name, o.order_type,
                    o.total_price, o.status, o.created_at, o.updated_at,
-                   {table_col} AS table_number, {source_col} AS order_source
+                   o.table_number, o.order_source
             FROM orders o
             WHERE {' AND '.join(where)}
             ORDER BY {order_by}
@@ -175,8 +162,9 @@ def kds_orders(
               SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready_count,
               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_count
             FROM orders
-            WHERE date(created_at) = date('now')
-            """
+            WHERE created_at >= ? AND created_at < ?
+            """,
+            (day_start, day_end),
         ).fetchone()
 
         return {

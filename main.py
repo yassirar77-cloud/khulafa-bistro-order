@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional
 import sqlite3
+import db
 import json
 from datetime import datetime
 import requests
@@ -539,9 +540,8 @@ def new_order_number() -> str:
 
 # Database helper
 def get_db():
-    conn = sqlite3.connect('khulafa_bistro.db')
-    conn.row_factory = sqlite3.Row
-    return conn
+    # SQLite locally, Supabase Postgres when DATABASE_URL is set (see db.py)
+    return db.connect()
 
 # Pydantic Models
 class MenuItem(BaseModel):
@@ -938,7 +938,8 @@ async def update_setting(key: str, value: str):
     """Update a setting value"""
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', (key, value))
+    cursor.execute('INSERT INTO settings (key, value) VALUES (?, ?) '
+                   'ON CONFLICT (key) DO UPDATE SET value = excluded.value', (key, value))
     conn.commit()
     conn.close()
 

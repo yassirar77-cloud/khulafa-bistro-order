@@ -7,6 +7,9 @@ import sqlite3
 from datetime import datetime
 
 def migrate_database():
+    import db
+    if db.is_postgres():
+        return  # Postgres schema is handled by postgres_schema.sql
     conn = sqlite3.connect('khulafa_bistro.db')
     cursor = conn.cursor()
     

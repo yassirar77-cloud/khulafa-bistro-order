@@ -3,6 +3,9 @@ from datetime import datetime
 
 
 def migrate():
+    import db
+    if db.is_postgres():
+        return  # Postgres schema is handled by postgres_schema.sql
     conn = sqlite3.connect('khulafa_bistro.db')
     cursor = conn.cursor()
 
@@ -23,7 +26,7 @@ def migrate():
     test_tables = [(f'T{n:02d}', f'/table/T{n:02d}') for n in range(1, 21)]
     for table_number, qr_url in test_tables:
         cursor.execute(
-            'INSERT OR IGNORE INTO restaurant_tables (table_number, qr_url) VALUES (?, ?)',
+            'INSERT INTO restaurant_tables (table_number, qr_url) VALUES (?, ?) ON CONFLICT DO NOTHING',
             (table_number, qr_url)
         )
 

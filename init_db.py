@@ -1,59 +1,65 @@
 import sqlite3
 import json
 
+import db
+
 # Database initialization for Khulafa Bistro
 def init_database():
-    conn = sqlite3.connect('khulafa_bistro.db')
+    if db.is_postgres():
+        # Tables, indexes and seed rows (except menu items) come from postgres_schema.sql
+        db.init_postgres_schema()
+    conn = db.connect()
     cursor = conn.cursor()
 
-    # Create tables
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS menu_items (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        price REAL NOT NULL,
-        available INTEGER DEFAULT 1
-    )
-    ''')
+    if not db.is_postgres():
+        # Create tables
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS menu_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            price REAL NOT NULL,
+            available INTEGER DEFAULT 1
+        )
+        ''')
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS orders (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_number TEXT UNIQUE NOT NULL,
-        customer_telegram_id TEXT NOT NULL,
-        customer_name TEXT,
-        customer_phone TEXT,
-        order_type TEXT NOT NULL,
-        arrival_time TEXT,
-        total_price REAL NOT NULL,
-        payment_slip_url TEXT,
-        payment_confirmed INTEGER DEFAULT 0,
-        status TEXT DEFAULT 'pending',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-    ''')
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_number TEXT UNIQUE NOT NULL,
+            customer_telegram_id TEXT NOT NULL,
+            customer_name TEXT,
+            customer_phone TEXT,
+            order_type TEXT NOT NULL,
+            arrival_time TEXT,
+            total_price REAL NOT NULL,
+            payment_slip_url TEXT,
+            payment_confirmed INTEGER DEFAULT 0,
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        ''')
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS order_items (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_id INTEGER NOT NULL,
-        menu_item_id INTEGER NOT NULL,
-        quantity INTEGER NOT NULL,
-        price REAL NOT NULL,
-        note TEXT,
-        FOREIGN KEY (order_id) REFERENCES orders(id),
-        FOREIGN KEY (menu_item_id) REFERENCES menu_items(id)
-    )
-    ''')
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            menu_item_id INTEGER NOT NULL,
+            quantity INTEGER NOT NULL,
+            price REAL NOT NULL,
+            note TEXT,
+            FOREIGN KEY (order_id) REFERENCES orders(id),
+            FOREIGN KEY (menu_item_id) REFERENCES menu_items(id)
+        )
+        ''')
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-    )
-    ''')
+        cursor.execute('''
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        ''')
 
     # Insert menu items - All 176 items from Khulafa Bistro
     menu_data = [
@@ -328,11 +334,11 @@ def init_database():
         print("Menu items already exist, skipping insert.")
 
     # Insert default settings
-    cursor.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)',
+    cursor.execute('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
                    ('payment_qr_url', ''))
-    cursor.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)',
+    cursor.execute('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
                    ('restaurant_name', 'Khulafa Bistro'))
-    cursor.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)',
+    cursor.execute('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING',
                    ('restaurant_phone', ''))
 
     conn.commit()
