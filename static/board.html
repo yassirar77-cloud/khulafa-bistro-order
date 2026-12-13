@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khulafa Bistro — Status Pesanan</title>
+<style>
+  :root { --bg:#0d0f12; --panel:#15191f; --line:#262d36; --text:#f2f4f7; --muted:#8e99a8;
+          --gold:#D4A843; --ready:#22c55e; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 1.6vh 3vw; border-bottom: 1px solid var(--line); }
+  .brand { font-size: 3.4vh; font-weight: 800; color: var(--gold); letter-spacing: .5px; }
+  #clock { font-size: 3.4vh; font-weight: 700; font-variant-numeric: tabular-nums; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr; min-height: 0; }
+  section { display: flex; flex-direction: column; min-height: 0; padding: 2.5vh 3vw; }
+  section + section { border-left: 2px solid var(--line); }
+  h2 { margin: 0 0 2vh; font-size: 4vh; font-weight: 800; display: flex; align-items: baseline; gap: 1.2vw; }
+  h2 small { font-size: 2.3vh; font-weight: 500; color: var(--muted); }
+  .prep h2 { color: var(--muted); }
+  .ready h2 { color: var(--ready); }
+  .grid { display: grid; gap: 1.6vh 1.6vw; align-content: start; overflow: hidden; }
+  .prep .grid { grid-template-columns: repeat(auto-fill, minmax(15vw, 1fr)); }
+  .ready .grid { grid-template-columns: repeat(auto-fill, minmax(18vw, 1fr)); }
+  .num { background: var(--panel); border: 1px solid var(--line); border-radius: 1.2vh;
+         padding: 1.4vh 1vw; text-align: center; }
+  .num b { display: block; font-size: 6.5vh; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .num span { display: block; font-size: 2.2vh; color: var(--muted); margin-top: .4vh; }
+  .ready .num { border-color: var(--ready); background: rgba(34,197,94,.10); }
+  .ready .num b { font-size: 9vh; color: var(--ready); }
+  .ready .num span { color: var(--text); font-size: 2.8vh; }
+  .ready .num.fresh { animation: pop 1.2s ease-in-out 4; }
+  @keyframes pop { 50% { transform: scale(1.06); box-shadow: 0 0 0 .6vh rgba(34,197,94,.5); } }
+  .empty { color: var(--muted); font-size: 2.6vh; }
+  footer { padding: 1.2vh 3vw; color: var(--muted); font-size: 2.1vh; border-top: 1px solid var(--line);
+           display: flex; justify-content: space-between; }
+  #sound { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 1vh;
+           padding: .5vh 1vw; font-size: 2vh; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">KHULAFA BISTRO</div>
+  <div id="clock">--:--</div>
+</header>
+<main>
+  <section class="prep">
+    <h2>Sedang Disediakan <small>Preparing</small></h2>
+    <div class="grid" id="prep"></div>
+  </section>
+  <section class="ready">
+    <h2>Sedia Diambil <small>Ready</small></h2>
+    <div class="grid" id="ready"></div>
+  </section>
+</main>
+<footer>
+  <span>Order guna suara di meja anda — imbas kod QR 🎤</span>
+  <button id="sound">🔔 Bunyi: OFF</button>
+</footer>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let known = null, soundOn = false, ctx = null;
+
+  function chime() {
+    if (!soundOn) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      [[660, 0], [880, .22]].forEach(([f, t]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(.3, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .35);
+        o.connect(g).connect(ctx.destination);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .35);
+      });
+    } catch (e) {}
+  }
+  $('sound').onclick = () => {
+    soundOn = !soundOn;
+    $('sound').textContent = soundOn ? '🔔 Bunyi: ON' : '🔔 Bunyi: OFF';
+    chime();
+  };
+
+  const card = (o, fresh) => `<div class="num${fresh ? ' fresh' : ''}"><b>${esc(o.display_no)}</b>` +
+    `<span>${o.table_number ? 'Meja ' + esc(o.table_number) : '&nbsp;'}</span></div>`;
+
+  async function load() {
+    try {
+      const d = await (await fetch('/api/board')).json();
+      const readyIds = new Set(d.ready.map(o => o.id));
+      const fresh = new Set(known ? [...readyIds].filter(id => !known.has(id)) : []);
+      if (fresh.size) chime();
+      known = readyIds;
+      $('prep').innerHTML = d.preparing.map(o => card(o)).join('') || '<div class="empty">—</div>';
+      $('ready').innerHTML = d.ready.map(o => card(o, fresh.has(o.id))).join('') || '<div class="empty">—</div>';
+    } catch (e) {}
+  }
+  function tick() {
+    $('clock').textContent = new Date().toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit'});
+  }
+  load(); tick();
+  setInterval(load, 3000);
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

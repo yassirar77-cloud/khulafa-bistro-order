@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status Pesanan — Khulafa Bistro</title>
+<style>
+  :root { --gold:#D4A843; --gold-dark:#A07828; --bg:#0f1410; --card:#1a211c; --line:#2a332c;
+          --text:#f1f3ef; --muted:#97a39a; --ready:#22c55e; --bad:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 28px 20px 40px; }
+  .brand { text-align: center; color: var(--gold); font-weight: 800; letter-spacing: 1px; font-size: 15px; }
+  .hero { text-align: center; margin: 22px 0 8px; }
+  .hero .label { color: var(--muted); font-size: 14px; }
+  .hero .no { font-size: 76px; font-weight: 800; line-height: 1; margin: 6px 0;
+              font-variant-numeric: tabular-nums; color: var(--gold); }
+  .hero .table { font-size: 16px; }
+  .state { margin: 20px 0; padding: 16px; border-radius: 14px; text-align: center;
+           background: var(--card); border: 1px solid var(--line); font-size: 19px; font-weight: 700; }
+  .state.ready { border-color: var(--ready); background: rgba(34,197,94,.12); color: var(--ready); }
+  .state.cancelled { border-color: var(--bad); background: rgba(239,68,68,.1); color: var(--bad); }
+  .state small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  ol.steps { list-style: none; padding: 0; margin: 0 0 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  ol.steps li { text-align: center; font-size: 12px; color: var(--muted); }
+  ol.steps li::before { content: ""; display: block; height: 6px; border-radius: 3px; background: var(--line); margin-bottom: 6px; }
+  ol.steps li.on { color: var(--text); }
+  ol.steps li.on::before { background: var(--gold); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); }
+  .line { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .line:last-child { border-bottom: 0; }
+  .line b { min-width: 28px; }
+  .line i { display: block; font-style: normal; color: #fbbf24; font-size: 12px; }
+  .total { text-align: right; margin-top: 10px; font-weight: 700; }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+  .err { text-align: center; color: var(--muted); margin-top: 60px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">KHULAFA BISTRO</div>
+  <div id="root"><div class="err">Memuatkan…</div></div>
+  <div class="foot">Halaman ini dikemas kini sendiri.</div>
+</div>
+<script>
+(() => {
+  const orderNumber = decodeURIComponent(location.pathname.split('/').pop());
+  const root = document.getElementById('root');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const STEPS = ['pending', 'preparing', 'ready', 'completed'];
+  const STEP_LABEL = ['Diterima', 'Dimasak', 'Siap', 'Selesai'];
+  const STATE = {
+    pending:   ['Pesanan diterima', 'Dapur akan mula sediakan sebentar lagi'],
+    preparing: ['Sedang dimasak 🍳', 'Sila tunggu sebentar'],
+    ready:     ['Pesanan anda sudah siap! ✅', 'Akan dihantar ke meja anda'],
+    completed: ['Selesai — selamat menjamu selera! 🙏', ''],
+    cancelled: ['Pesanan dibatalkan', 'Sila hubungi kaunter jika ada pertanyaan'],
+  };
+  let timer = null, lastStatus = null;
+
+  function render(o) {
+    const idx = STEPS.indexOf(o.status);
+    const [title, sub] = STATE[o.status] || [o.status, ''];
+    const items = o.items.map(i => `<div class="line"><b>${esc(i.qty)}×</b>
+      <span>${esc(i.name)}${i.note ? `<i>${esc(i.note)}</i>` : ''}</span></div>`).join('');
+    root.innerHTML = `
+      <div class="hero">
+        <div class="label">Nombor pesanan anda</div>
+        <div class="no">#${esc(o.display_no)}</div>
+        <div class="table">${o.table_number ? 'Meja ' + esc(o.table_number) : ''}</div>
+      </div>
+      <div class="state ${esc(o.status)}">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+      ${o.status === 'cancelled' ? '' : `<ol class="steps">${STEP_LABEL.map((l, i) =>
+        `<li class="${i <= idx ? 'on' : ''}">${l}</li>`).join('')}</ol>`}
+      <div class="card"><h3>Pesanan</h3>${items}
+        <div class="total">Jumlah RM${Number(o.total || 0).toFixed(2)}</div></div>`;
+    if (lastStatus && lastStatus !== o.status && o.status === 'ready' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    lastStatus = o.status;
+    if (o.status === 'completed' || o.status === 'cancelled') clearInterval(timer);
+  }
+
+  async function load() {
+    try {
+      const res = await fetch('/api/order-status/' + encodeURIComponent(orderNumber));
+      if (res.status === 404) {
+        root.innerHTML = '<div class="err">Pesanan tidak dijumpai.</div>';
+        clearInterval(timer);
+        return;
+      }
+      render(await res.json());
+    } catch (e) {}
+  }
+  load();
+  timer = setInterval(load, 5000);
+})();
+</script>
+</body>
+</html>

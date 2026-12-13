@@ -2350,7 +2350,8 @@ async def submit_voice_order(request: Request):
     if OWNER_CHAT_ID and OWNER_CHAT_ID != CASHIER_CHAT_ID:
         send_message(OWNER_CHAT_ID, message, reply_markup=inline_keyboard)
 
-    return {"status": "sent", "table": table, "total": total_price, "order_id": order_id, "order_number": order_number}
+    return {"status": "sent", "table": table, "total": total_price, "order_id": order_id,
+            "order_number": order_number, "display_no": f"{order_id % 1000:03d}" if order_id else None}
 
 @app.post("/api/voice/submit-order")
 async def voice_submit_order(req: VoiceSubmitOrder):

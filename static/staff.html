@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pautan Staf — Khulafa Bistro</title>
+<style>
+  :root { --bg:#12161b; --surface:#1b2027; --line:#2b323c; --text:#eef1f5; --muted:#9aa4b2; --gold:#D4A843; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { color: var(--gold); font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 28px 0 10px; }
+  .screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .screen { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+            padding: 16px; color: var(--text); text-decoration: none; }
+  .screen:hover { border-color: var(--gold); }
+  .screen .ic { font-size: 26px; }
+  .screen b { display: block; margin: 6px 0 4px; font-size: 16px; }
+  .screen span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .screen code { color: var(--gold); font-size: 12px; }
+  .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .t { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+  .t a { color: var(--text); text-decoration: none; font-weight: 700; font-size: 18px; }
+  .t img { display: block; width: 100%; max-width: 110px; margin: 8px auto 6px; background: #fff; border-radius: 6px; padding: 4px; }
+  .t button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; font-size: 12px; padding: 3px 8px; cursor: pointer; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .screens, h1, p.lead, h2.s, .note, .t button { display: none; }
+    .t { border: 1px solid #000; break-inside: avoid; }
+    .t a { color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KHULAFA BISTRO · Pautan Staf</h1>
+  <p class="lead">Semua skrin sistem order suara. Simpan halaman ini sebagai bookmark.</p>
+
+  <h2 class="s">Skrin</h2>
+  <div class="screens">
+    <a class="screen" href="/dashboard"><div class="ic">🍳</div><b>Dapur</b>
+      <span>Semua order masuk, ikut giliran. Tekan Masak → Siap → Dah hantar. Perlu PIN.</span><br><code>/dashboard</code></a>
+    <a class="screen" href="/board"><div class="ic">📺</div><b>Skrin TV pelanggan</b>
+      <span>Nombor order "Sedang Disediakan" dan "Sedia". Buka di TV, tekan F11 untuk skrin penuh.</span><br><code>/board</code></a>
+    <a class="screen" href="/manager"><div class="ic">📊</div><b>Pengurus</b>
+      <span>Jualan hari ini, ikut jam, 7 hari, menu paling laris dan ikut meja. Perlu PIN.</span><br><code>/manager</code></a>
+  </div>
+
+  <h2>Meja — pautan order suara</h2>
+  <div class="tables" id="tables"></div>
+  <p class="note">Tekan Ctrl+P untuk cetak kod QR semua meja.</p>
+</div>
+<script>
+(() => {
+  const base = location.origin;
+  const box = document.getElementById('tables');
+  for (let n = 1; n <= 20; n++) {
+    const t = 'T' + String(n).padStart(2, '0');
+    const url = `${base}/table/${t}`;
+    const qr = `/api/qr/${t}.svg`;
+    box.insertAdjacentHTML('beforeend', `<div class="t">
+      <a href="/table/${t}" target="_blank">Meja ${t}</a>
+      <img src="${qr}" alt="Kod QR Meja ${t}" loading="lazy">
+      <button data-url="${url}">Salin pautan</button></div>`);
+  }
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = 'Disalin ✓'; }
+    catch { prompt('Salin pautan:', b.dataset.url); }
+    setTimeout(() => b.textContent = 'Salin pautan', 1500);
+  });
+})();
+</script>
+</body>
+</html>

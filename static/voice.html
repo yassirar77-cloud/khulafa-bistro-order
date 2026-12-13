@@ -159,6 +159,9 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
 .success-title { font-size:26px; font-weight:800; color:var(--gold); margin-bottom:10px; text-align:center; padding:0 20px; }
 .success-sub { font-size:16px; color:rgba(255,255,255,0.5); margin-bottom:40px; text-align:center; padding:0 20px; }
 .success-table { background:rgba(212,168,67,0.1); border:1px solid rgba(212,168,67,0.3); padding:12px 28px; border-radius:12px; color:var(--gold); font-size:15px; font-weight:600; }
+.success-no { font-size:64px; font-weight:800; color:#fff; line-height:1; margin:-12px 0 22px; font-variant-numeric:tabular-nums; }
+.success-no small { display:block; font-size:13px; font-weight:500; color:rgba(255,255,255,0.5); margin-bottom:6px; text-align:center; letter-spacing:0.5px; }
+.success-track { display:inline-block; margin-top:18px; background:var(--gold); color:#1a1405; font-weight:700; font-size:15px; padding:12px 26px; border-radius:12px; text-decoration:none; }
 .success-dismiss { margin-top:32px; font-size:13px; color:rgba(255,255,255,0.3); letter-spacing:0.5px; }
 </style>
 </head>
@@ -206,7 +209,9 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
   <div class="success-ring">✅</div>
   <div class="success-title">Pesanan Anda Telah Dihantar!</div>
   <div class="success-sub">Terima kasih. Pesanan anda sedang disediakan.<br>Sila tunggu sebentar.</div>
+  <div class="success-no" id="successNo" style="display:none"><small>NOMBOR PESANAN</small><span id="successNoVal"></span></div>
   <div class="success-table" id="successTable">Meja: —</div>
+  <a class="success-track" id="successTrack" href="#" target="_blank" style="display:none">Lihat status pesanan →</a>
   <div class="success-dismiss">Halaman ini boleh ditutup</div>
 </div>
 
@@ -865,7 +870,7 @@ async function processMessage(text, alternatives) {
         if (orderData.status === 'sent') {
           shouldListen = false;
           try { recognition.stop(); } catch(e) {}
-          showOrderSent();
+          showOrderSent(orderData);
           try { await playSingleAudio('/audio/wavs/0021.wav'); } catch(e) {}
           setTimeout(() => {
             document.getElementById('orderSent').classList.remove('show');
@@ -880,7 +885,7 @@ async function processMessage(text, alternatives) {
             const splash = document.getElementById('splash');
             splash.style.display = '';
             splash.classList.remove('hide');
-          }, 10000);
+          }, 20000);
           return;
         } else {
           addAiMsg('Maaf, terdapat masalah menghantar pesanan. Sila cuba sekali lagi.');
@@ -1029,8 +1034,17 @@ function calculateTotal(items) {
   return items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1), 0);
 }
 
-function showOrderSent() {
+function showOrderSent(orderData) {
   document.querySelectorAll('.order-card').forEach(c => c.remove());
+  const no = document.getElementById('successNo'), track = document.getElementById('successTrack');
+  if (orderData && orderData.display_no) {
+    document.getElementById('successNoVal').textContent = '#' + orderData.display_no;
+    no.style.display = '';
+  } else { no.style.display = 'none'; }
+  if (orderData && orderData.order_number) {
+    track.href = '/status/' + encodeURIComponent(orderData.order_number);
+    track.style.display = '';
+  } else { track.style.display = 'none'; }
   document.getElementById('app').style.display = 'none';
   document.getElementById('orderSent').classList.add('show');
 }

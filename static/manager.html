@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pengurus — Khulafa Bistro</title>
+<style>
+  :root { --bg:#12161b; --surface:#1b2027; --line:#2b323c; --grid:#262c35; --text:#eef1f5;
+          --muted:#9aa4b2; --gold:#D4A843; --series:#338ced; --bad:#ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; color: var(--gold); letter-spacing: .5px; }
+  header nav a { color: var(--muted); text-decoration: none; margin-left: 14px; font-size: 14px; }
+  header nav a:hover { color: var(--text); }
+  .controls { display: flex; gap: 8px; align-items: center; padding: 14px 20px 0; }
+  .controls button, .controls input { background: var(--surface); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 12px; font-size: 14px; }
+  .controls button { cursor: pointer; }
+  .controls input { color-scheme: dark; }
+  main { padding: 16px 20px 40px; display: grid; gap: 16px; max-width: 1200px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .l { color: var(--muted); font-size: 13px; }
+  .kpi .v { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .row { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .card h2 { margin: 0 0 2px; font-size: 15px; }
+  .card .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .card .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .toggle { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px;
+            font-size: 12px; padding: 3px 8px; cursor: pointer; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+  .chart .axis text { fill: var(--muted); font-size: 11px; }
+  .chart .grid line { stroke: var(--grid); }
+  .chart .baseline { stroke: #3a424e; }
+  .chart .bar { fill: var(--series); }
+  .chart .hit { fill: transparent; cursor: default; }
+  .chart .hit:hover + .bar, .chart .bar.hl { fill: #5aa5f2; }
+  .tip { position: absolute; pointer-events: none; background: #0b0e12; border: 1px solid var(--line);
+         border-radius: 8px; padding: 6px 9px; font-size: 12px; white-space: nowrap; display: none; z-index: 2; }
+  .tip b { display: block; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+  .hidden, .modal.hidden { display: none; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .modal .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: 300px; text-align: center; }
+  .modal input { width: 100%; font-size: 22px; text-align: center; letter-spacing: 6px; padding: 10px;
+                 border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin: 12px 0; }
+  .modal button { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: var(--gold); color: #1a1405; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .modal .err { color: var(--bad); font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KHULAFA BISTRO · Pengurus</h1>
+  <nav><a href="/dashboard">Dapur</a><a href="/board">Skrin TV</a><a href="/staff">Semua pautan</a></nav>
+</header>
+<div class="controls">
+  <button id="prev" aria-label="Hari sebelum">‹</button>
+  <input type="date" id="day">
+  <button id="next" aria-label="Hari seterusnya">›</button>
+  <button id="today">Hari ini</button>
+</div>
+<main>
+  <section class="kpis" id="kpis"></section>
+  <section class="row">
+    <div class="card" id="hourCard"></div>
+    <div class="card" id="weekCard"></div>
+  </section>
+  <section class="row">
+    <div class="card"><h2>Menu paling laris</h2><div class="sub">Ikut kuantiti</div><div id="top"></div></div>
+    <div class="card"><h2>Ikut meja</h2><div class="sub">Jualan setiap meja</div><div id="tables"></div></div>
+  </section>
+</main>
+
+<div class="modal hidden" id="pinModal">
+  <div class="box">
+    <div>Masukkan PIN</div>
+    <input type="password" id="pinInput" inputmode="numeric" autocomplete="off">
+    <div class="err" id="pinErr"></div>
+    <button id="pinBtn">Masuk</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rm = v => 'RM' + Number(v || 0).toFixed(2);
+  const DAYS = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+  let pin = localStorage.getItem('kds_pin') || '';
+
+  function myToday() {
+    const d = new Date(Date.now() + 8 * 3600e3);
+    return d.toISOString().slice(0, 10);
+  }
+  function shift(iso, n) {
+    const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  // ---- column chart (single series, no legend; hover tooltip; table view) ----
+  function columnChart(card, title, sub, rows, labelOf, valueOf, fmt, tipOf) {
+    const id = card.id;
+    card.innerHTML = `<div class="head"><div><h2>${title}</h2><div class="sub">${sub}</div></div>
+      <button class="toggle" data-v="chart">Jadual</button></div>
+      <div class="chart"><div class="tip"></div></div><div class="tbl hidden"></div>`;
+    const chart = card.querySelector('.chart'), tip = card.querySelector('.tip');
+    const tbl = card.querySelector('.tbl'), btn = card.querySelector('.toggle');
+    btn.onclick = () => {
+      const toTable = btn.dataset.v === 'chart';
+      btn.dataset.v = toTable ? 'table' : 'chart';
+      btn.textContent = toTable ? 'Carta' : 'Jadual';
+      chart.classList.toggle('hidden', toTable); tbl.classList.toggle('hidden', !toTable);
+    };
+    tbl.innerHTML = `<table><tr><th>${title.split(' ')[0] === 'Pesanan' ? 'Jam' : 'Hari'}</th><th class="n">Pesanan</th><th class="n">Jualan</th></tr>` +
+      rows.map(r => `<tr><td>${esc(labelOf(r, true))}</td><td class="n">${r.orders}</td><td class="n">${rm(r.sales)}</td></tr>`).join('') + '</table>';
+
+    const W = 560, H = 220, L = 40, R = 6, T = 10, B = 24;
+    const max = Math.max(1, ...rows.map(valueOf));
+    const step = niceStep(max), top = Math.ceil(max / step) * step;
+    const pw = W - L - R, ph = H - T - B, slot = pw / rows.length;
+    const bw = Math.min(24, Math.max(4, slot - 4));
+    const y = v => T + ph - (v / top) * ph;
+    let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)}"><g class="grid axis">`;
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"></line>
+            <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+    }
+    s += `</g><line class="baseline" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"></line><g class="axis">`;
+    const every = rows.length > 12 ? 3 : 1;
+    rows.forEach((r, i) => {
+      if (i % every === 0) s += `<text x="${L + slot * i + slot / 2}" y="${H - 6}" text-anchor="middle">${esc(labelOf(r, false))}</text>`;
+    });
+    s += '</g>';
+    rows.forEach((r, i) => {
+      const v = valueOf(r), x = L + slot * i + (slot - bw) / 2, yy = y(v), h = y(0) - yy;
+      s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${ph}"></rect>`;
+      if (v > 0) {
+        const rr = Math.min(4, h, bw / 2);
+        s += `<path class="bar" data-i="${i}" d="M${x},${y(0)} V${yy + rr} Q${x},${yy} ${x + rr},${yy} H${x + bw - rr} Q${x + bw},${yy} ${x + bw},${yy + rr} V${y(0)} Z"></path>`;
+      }
+    });
+    s += '</svg>';
+    chart.insertAdjacentHTML('beforeend', s);
+    const svg = chart.querySelector('svg');
+    svg.querySelectorAll('.hit').forEach(h => {
+      h.addEventListener('mousemove', e => {
+        const r = rows[+h.dataset.i];
+        svg.querySelectorAll('.bar').forEach(b => b.classList.toggle('hl', b.dataset.i === h.dataset.i));
+        tip.innerHTML = tipOf(r); tip.style.display = 'block';
+        const box = chart.getBoundingClientRect();
+        let left = e.clientX - box.left + 12;
+        if (left + tip.offsetWidth > box.width) left = e.clientX - box.left - tip.offsetWidth - 12;
+        tip.style.left = left + 'px'; tip.style.top = (e.clientY - box.top - 10) + 'px';
+      });
+      h.addEventListener('mouseleave', () => {
+        tip.style.display = 'none';
+        svg.querySelectorAll('.bar').forEach(b => b.classList.remove('hl'));
+      });
+    });
+  }
+  function niceStep(max) {
+    const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / p;
+    return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p);
+  }
+
+  function render(d) {
+    const t = d.totals;
+    $('kpis').innerHTML = [
+      ['Jualan', rm(t.sales), `${t.orders} pesanan`],
+      ['Purata setiap pesanan', rm(t.avg_order), ''],
+      ['Item dijual', t.items_sold, ''],
+      ['Masa masak purata', t.avg_prep_min == null ? '—' : t.avg_prep_min + ' min', 'Dari order sampai siap'],
+      ['Dibatalkan', t.cancelled, ''],
+    ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ''}</div>`).join('');
+
+    // Hourly: trim to the opening window (first..last hour with orders, at least 10:00–22:00).
+    const active = d.hourly.filter(h => h.orders).map(h => h.hour);
+    const lo = Math.min(10, ...active), hi = Math.max(22, ...active);
+    const hours = d.hourly.slice(lo, hi + 1);
+    columnChart($('hourCard'), 'Pesanan ikut jam', 'Bilangan pesanan setiap jam', hours,
+      (r, long) => long ? String(r.hour).padStart(2, '0') + ':00' : String(r.hour).padStart(2, '0'),
+      r => r.orders, v => Math.round(v),
+      r => `<b>${String(r.hour).padStart(2, '0')}:00–${String(r.hour + 1).padStart(2, '0')}:00</b>${r.orders} pesanan · ${rm(r.sales)}`);
+
+    columnChart($('weekCard'), 'Jualan 7 hari', 'RM, hari terpilih di hujung kanan', d.days,
+      (r, long) => {
+        const dt = new Date(r.date + 'T00:00:00Z');
+        return long ? `${DAYS[dt.getUTCDay()]} ${r.date}` : `${DAYS[dt.getUTCDay()]} ${dt.getUTCDate()}`;
+      },
+      r => r.sales, v => v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : Math.round(v),
+      r => `<b>${r.date}</b>${rm(r.sales)} · ${r.orders} pesanan`);
+
+    $('top').innerHTML = d.top_items.length
+      ? `<table><tr><th>#</th><th>Menu</th><th class="n">Kuantiti</th><th class="n">Jualan</th></tr>` +
+        d.top_items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${rm(i.sales)}</td></tr>`).join('') + '</table>'
+      : '<div class="empty">Tiada jualan pada hari ini</div>';
+    $('tables').innerHTML = d.tables.length
+      ? `<table><tr><th>Meja</th><th class="n">Pesanan</th><th class="n">Jualan</th></tr>` +
+        d.tables.map(r => `<tr><td>${esc(r.table)}</td><td class="n">${r.orders}</td><td class="n">${rm(r.sales)}</td></tr>`).join('') + '</table>'
+      : '<div class="empty">Tiada jualan pada hari ini</div>';
+  }
+
+  async function load() {
+    const day = $('day').value;
+    const res = await fetch('/api/manager/summary?date=' + day, { headers: pin ? { 'X-KDS-PIN': pin } : {} });
+    if (res.status === 401) { askPin(); return; }
+    if (!res.ok) return;
+    render(await res.json());
+  }
+
+  function askPin(msg) {
+    $('pinModal').classList.remove('hidden');
+    $('pinErr').textContent = msg || '';
+    $('pinInput').value = ''; $('pinInput').focus();
+  }
+  async function submitPin() {
+    pin = $('pinInput').value.trim();
+    const res = await fetch('/api/manager/summary?date=' + $('day').value, { headers: { 'X-KDS-PIN': pin } });
+    if (res.status === 401) { $('pinErr').textContent = 'PIN salah'; return; }
+    localStorage.setItem('kds_pin', pin);
+    $('pinModal').classList.add('hidden');
+    if (res.ok) render(await res.json());
+  }
+  $('pinBtn').onclick = submitPin;
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+
+  $('day').value = myToday();
+  $('day').onchange = load;
+  $('prev').onclick = () => { $('day').value = shift($('day').value, -1); load(); };
+  $('next').onclick = () => { $('day').value = shift($('day').value, 1); load(); };
+  $('today').onclick = () => { $('day').value = myToday(); load(); };
+  load();
+  setInterval(() => { if ($('day').value === myToday()) load(); }, 60000);
+})();
+</script>
+</body>
+</html>

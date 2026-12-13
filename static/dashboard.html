@@ -44,6 +44,9 @@
             padding: 10px 12px 6px; gap: 8px; }
   .t-table { font-size: 30px; font-weight: 800; letter-spacing: .5px; }
   .t-queue { font-size: 13px; color: var(--muted); }
+  .t-no { display: block; color: var(--gold, #D4A843); font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .links a { color: var(--muted); text-decoration: none; font-size: 13px; margin-right: 10px; }
+  .links a:hover { color: inherit; }
   .t-timer { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .t-timer.warn { color: var(--prep); }
   .t-timer.late { color: var(--late); }
@@ -98,6 +101,7 @@
     <div class="stat">Order hari ini<b id="s-orders">0</b></div>
     <div class="stat">Jualan<b id="s-sales">RM0.00</b></div>
   </div>
+  <nav class="links"><a href="/board" target="_blank">📺 TV</a><a href="/manager" target="_blank">📊 Pengurus</a><a href="/staff" target="_blank">🔗 Pautan</a></nav>
   <div id="clock">--:--</div>
 </header>
 
@@ -212,8 +216,8 @@
       <div class="ticket ${esc(o.status)} ${fresh ? 'fresh' : ''}">
         <div class="t-head">
           <div>
-            <div class="t-table">${tableLabel}</div>
-            <div class="t-queue">${o.queue_no ? '#' + o.queue_no + ' · ' : ''}${esc(o.order_number)}</div>
+            <div class="t-table">${o.display_no ? `<span class="t-no">#${esc(o.display_no)}</span>` : ''}${tableLabel}</div>
+            <div class="t-queue">${esc(o.order_number)}</div>
           </div>
           ${timer}
         </div>
