@@ -1294,6 +1294,34 @@ def should_trigger_partial_miss(text: str, extracted_count: int) -> tuple[bool, 
 
 @app.post("/api/voice/chat")
 async def voice_chat(request: Request, background_tasks: BackgroundTasks):
+    """Aisha's turn: waiter.py answers her own questions (suggestion yes/no,
+    drink, read-back confirm); everything else goes through the AI pipeline
+    and is then re-voiced the way a waiter would say it."""
+    import waiter
+    body = await request.json()
+    state = body.get("state")
+    state = dict(state) if isinstance(state, dict) else {}
+    speech = body.get("message", "")
+    handled = waiter.before(speech, body.get("order", []), state, confirmed=bool(body.get("confirmed")))
+    if handled is not None:
+        return handled
+    result = await _voice_chat_pipeline(request, background_tasks)
+    return waiter.after(result, speech, state)
+
+
+@app.get("/api/voice/say")
+async def voice_say(c: str = ""):
+    """One smooth audio file for a whole sentence, joined from Aisha's clips."""
+    import waiter
+    from fastapi.responses import Response
+    audio = waiter.render(c[:2000])
+    if not audio:
+        raise HTTPException(status_code=404, detail="no such clip")
+    return Response(content=audio, media_type="audio/wav",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def _voice_chat_pipeline(request: Request, background_tasks: BackgroundTasks):
     """
     Dual AI Pipeline:
     STEP 1 - DeepSeek: Intent extraction & fuzzy menu matching from raw speech
@@ -2259,18 +2287,9 @@ async def voice_confirm_order(request: Request):
 
 @app.get("/api/voice/greeting")
 async def voice_greeting():
-    """Return time-based greeting with pre-recorded audio."""
-    engine = get_engine()
-    result = engine.get_greeting()
-    audio_matches = [
-        {"audio_path": f"/audio/wavs/{aid}.wav", "audio_exists": True}
-        for aid in result["audio_ids"]
-    ]
-    return {
-        "text": result["text"],
-        "audio_matches": audio_matches,
-        "has_audio": True,
-    }
+    """Time-of-day greeting in Aisha's recorded voice."""
+    import waiter
+    return waiter.greeting()
 
 @app.post("/api/voice/order")
 async def submit_voice_order(request: Request):

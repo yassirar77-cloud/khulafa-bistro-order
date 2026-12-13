@@ -1,0 +1,3583 @@
+{
+ "clips": {
+  "item_roti_canai_susu": {
+   "text": "roti canai susu",
+   "kind": "item",
+   "src": [
+    "base",
+    118.09,
+    119.07
+   ],
+   "dur": 1.28,
+   "heard": "roti kanai suzu,"
+  },
+  "item_roti_canai": {
+   "text": "roti canai",
+   "kind": "item",
+   "src": [
+    "base",
+    85.76,
+    86.4
+   ],
+   "dur": 0.98,
+   "heard": "Roti canai,"
+  },
+  "item_roti_telur_bawang": {
+   "text": "roti telur bawang",
+   "kind": "item",
+   "src": [
+    "base",
+    91.8,
+    92.78
+   ],
+   "dur": 1.39,
+   "heard": "roti telur bawang,"
+  },
+  "item_roti_telur_cheese": {
+   "text": "roti telur cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    94.45,
+    95.29
+   ],
+   "dur": 0.8,
+   "heard": "roti telur ciz,"
+  },
+  "item_roti_telur": {
+   "text": "roti telur",
+   "kind": "item",
+   "src": [
+    "base",
+    88.62,
+    89.26
+   ],
+   "dur": 0.87,
+   "heard": "Roti telur."
+  },
+  "item_roti_sardin": {
+   "text": "roti sardin",
+   "kind": "item",
+   "src": [
+    "base",
+    95.51,
+    96.25
+   ],
+   "dur": 1.04,
+   "heard": "roti sardin,"
+  },
+  "item_roti_khawin": {
+   "text": "roti khawin",
+   "kind": "item",
+   "src": [
+    "base",
+    97.59,
+    98.35
+   ],
+   "dur": 0.94,
+   "heard": "roti hawin,"
+  },
+  "item_roti_boom_kaya": {
+   "text": "roti boom kaya",
+   "kind": "item",
+   "src": [
+    "base",
+    99.49,
+    100.21
+   ],
+   "dur": 1.24,
+   "heard": "roti bum kaya,"
+  },
+  "item_roti_boom": {
+   "text": "roti boom",
+   "kind": "item",
+   "src": [
+    "base",
+    98.61,
+    99.25
+   ],
+   "dur": 0.73,
+   "heard": "roti bum,"
+  },
+  "item_roti_tissue": {
+   "text": "roti tissue",
+   "kind": "item",
+   "src": [
+    "base",
+    100.71,
+    101.33
+   ],
+   "dur": 0.74,
+   "heard": "roti tisu,"
+  },
+  "item_roti_pisang_cheese": {
+   "text": "roti pisang cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    102.57,
+    103.53
+   ],
+   "dur": 1.08,
+   "heard": "roti pisang ciz,"
+  },
+  "item_roti_pisang": {
+   "text": "roti pisang",
+   "kind": "item",
+   "src": [
+    "base",
+    101.73,
+    102.41
+   ],
+   "dur": 0.98,
+   "heard": "roti pisang,"
+  },
+  "item_roti_planta": {
+   "text": "roti planta",
+   "kind": "item",
+   "src": [
+    "base",
+    104.88,
+    105.6
+   ],
+   "dur": 1.02,
+   "heard": "roti pelanta,"
+  },
+  "item_roti_cheese": {
+   "text": "roti cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    108.12,
+    108.74
+   ],
+   "dur": 0.89,
+   "heard": "roti ciz,"
+  },
+  "item_roti_bawang": {
+   "text": "roti bawang",
+   "kind": "item",
+   "src": [
+    "base",
+    108.98,
+    109.76
+   ],
+   "dur": 1.0,
+   "heard": "roti bawang,"
+  },
+  "item_roti_jantan": {
+   "text": "roti jantan",
+   "kind": "item",
+   "src": [
+    "base",
+    111.28,
+    112.12
+   ],
+   "dur": 1.05,
+   "heard": "roti jantan,"
+  },
+  "item_roti_special_double": {
+   "text": "roti special double",
+   "kind": "item",
+   "src": [
+    "base",
+    116.75,
+    117.97
+   ],
+   "dur": 1.31,
+   "heard": "roti special doubles,"
+  },
+  "item_roti_special": {
+   "text": "roti special",
+   "kind": "item",
+   "src": [
+    "base",
+    115.75,
+    116.53
+   ],
+   "dur": 1.13,
+   "heard": "roti special,"
+  },
+  "item_roti_milo": {
+   "text": "roti milo",
+   "kind": "item",
+   "src": [
+    "base",
+    119.39,
+    120.11
+   ],
+   "dur": 0.87,
+   "heard": "roti milos,"
+  },
+  "item_roti_kaya": {
+   "text": "roti kaya",
+   "kind": "item",
+   "src": [
+    "base",
+    120.23,
+    120.83
+   ],
+   "dur": 0.69,
+   "heard": "roti kaya,"
+  },
+  "item_roti_bakar_kaya": {
+   "text": "roti bakar kaya",
+   "kind": "item",
+   "src": [
+    "base",
+    123.97,
+    124.85
+   ],
+   "dur": 1.11,
+   "heard": "roti bakar kaya,"
+  },
+  "item_roti_bakar_cheese": {
+   "text": "roti bakar cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    126.32,
+    127.3
+   ],
+   "dur": 1.18,
+   "heard": "roti bakar cheese,"
+  },
+  "item_roti_bakar": {
+   "text": "roti bakar",
+   "kind": "item",
+   "src": [
+    "base",
+    122.95,
+    123.73
+   ],
+   "dur": 0.97,
+   "heard": "roti bakar,"
+  },
+  "item_roti_tambal": {
+   "text": "roti tambal",
+   "kind": "item",
+   "src": [
+    "base",
+    114.69,
+    115.49
+   ],
+   "dur": 1.08,
+   "heard": "roti tambal,"
+  },
+  "item_murtabak_ayam": {
+   "text": "murtabak ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    130.32,
+    131.1
+   ],
+   "dur": 0.8,
+   "heard": "mutabak ayam,"
+  },
+  "item_murtabak_daging": {
+   "text": "murtabak daging",
+   "kind": "item",
+   "src": [
+    "base",
+    131.18,
+    132.02
+   ],
+   "dur": 0.93,
+   "heard": "mutabak daging,"
+  },
+  "item_murtabak_kambing": {
+   "text": "murtabak kambing",
+   "kind": "item",
+   "src": [
+    "base",
+    132.08,
+    133.0
+   ],
+   "dur": 1.3,
+   "heard": "mutabak kambing,"
+  },
+  "item_capati_kua_sardin": {
+   "text": "capati kua sardin",
+   "kind": "item",
+   "src": [
+    "base",
+    159.11,
+    160.11
+   ],
+   "dur": 1.18,
+   "heard": "capati kuah sadin."
+  },
+  "item_chappathi_a": {
+   "text": "chappathi a",
+   "kind": "item",
+   "src": [
+    "base",
+    194.48,
+    195.28
+   ],
+   "dur": 0.77,
+   "heard": "Chappathi biasa,"
+  },
+  "item_chappathi_kua_sardin_a": {
+   "text": "chappathi kua sardin a",
+   "kind": "item",
+   "src": [
+    "base",
+    195.42,
+    197.18
+   ],
+   "dur": 1.96,
+   "heard": "chappathi kuah sardine,"
+  },
+  "item_thosai_biasa": {
+   "text": "thosai biasa",
+   "kind": "item",
+   "src": [
+    "base",
+    526.9,
+    527.6
+   ],
+   "dur": 0.93,
+   "heard": "Tosai biasa,"
+  },
+  "item_thosai_paper": {
+   "text": "thosai paper",
+   "kind": "item",
+   "src": [
+    "base",
+    528.66,
+    529.44
+   ],
+   "dur": 0.96,
+   "heard": "tosai pepper,"
+  },
+  "item_thosai_telur": {
+   "text": "thosai telur",
+   "kind": "item",
+   "src": [
+    "base",
+    529.64,
+    530.31
+   ],
+   "dur": 0.88,
+   "heard": "tosai telur,"
+  },
+  "item_tosai_biasa_a": {
+   "text": "tosai biasa a",
+   "kind": "item",
+   "src": [
+    "base",
+    526.9,
+    527.6
+   ],
+   "dur": 0.93,
+   "heard": "Tosai biasa,"
+  },
+  "item_tosai_masala_a": {
+   "text": "tosai masala a",
+   "kind": "item",
+   "src": [
+    "base",
+    531.81,
+    532.75
+   ],
+   "dur": 1.27,
+   "heard": "tosai masala,"
+  },
+  "item_naan_mozzerella_cheese": {
+   "text": "naan mozzerella cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    163.63,
+    164.73
+   ],
+   "dur": 1.26,
+   "heard": "naan mozzarella cheese,"
+  },
+  "item_naan_cheese_garlic": {
+   "text": "naan cheese garlic",
+   "kind": "item",
+   "src": [
+    "base",
+    166.19,
+    167.15
+   ],
+   "dur": 0.92,
+   "heard": "Naan cheese garlic,"
+  },
+  "item_naan_cheese_double": {
+   "text": "naan cheese double",
+   "kind": "item",
+   "src": [
+    "base",
+    171.58,
+    172.52
+   ],
+   "dur": 1.07,
+   "heard": "naan cheese double,"
+  },
+  "item_naan_cheese": {
+   "text": "naan cheese",
+   "kind": "item",
+   "src": [
+    "base",
+    164.87,
+    165.43
+   ],
+   "dur": 0.7,
+   "heard": "naan cheese,"
+  },
+  "item_naan_garlic": {
+   "text": "naan garlic",
+   "kind": "item",
+   "src": [
+    "base",
+    165.55,
+    166.15
+   ],
+   "dur": 0.72,
+   "heard": "naan garlic."
+  },
+  "item_naan_butter_garlic": {
+   "text": "naan butter garlic",
+   "kind": "item",
+   "src": [
+    "base",
+    169.69,
+    170.6
+   ],
+   "dur": 0.94,
+   "heard": "naan butter garlic,"
+  },
+  "item_naan_butter": {
+   "text": "naan butter",
+   "kind": "item",
+   "src": [
+    "base",
+    168.91,
+    169.49
+   ],
+   "dur": 1.02,
+   "heard": "naan butter,"
+  },
+  "item_naan_mumtaj": {
+   "text": "naan mumtaj",
+   "kind": "item",
+   "src": [
+    "base",
+    174.04,
+    174.8
+   ],
+   "dur": 1.01,
+   "heard": "naan mumtaj,"
+  },
+  "item_naan_tajmahal": {
+   "text": "naan tajmahal",
+   "kind": "item",
+   "src": [
+    "base",
+    174.92,
+    175.86
+   ],
+   "dur": 1.01,
+   "heard": "naan Taj Mahal."
+  },
+  "item_naan_biasa": {
+   "text": "naan biasa",
+   "kind": "item",
+   "src": [
+    "base",
+    162.87,
+    163.47
+   ],
+   "dur": 0.76,
+   "heard": "Naan biasa,"
+  },
+  "item_nasi_ayam_bawang_sayur": {
+   "text": "nasi ayam bawang sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    216.06,
+    217.54
+   ],
+   "dur": 1.48,
+   "heard": "nasi ayam bawang sayur,"
+  },
+  "item_nasi_ayam_bawang": {
+   "text": "nasi ayam bawang",
+   "kind": "item",
+   "src": [
+    "base",
+    213.58,
+    214.62
+   ],
+   "dur": 1.15,
+   "heard": "nasi ayam bawang,"
+  },
+  "item_nasi_ayam_sayur": {
+   "text": "nasi ayam sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    217.62,
+    218.68
+   ],
+   "dur": 1.22,
+   "heard": "nasi ayam sayur,"
+  },
+  "item_nasi_ayam_rendang": {
+   "text": "nasi ayam rendang",
+   "kind": "item",
+   "src": [
+    "base",
+    218.86,
+    219.96
+   ],
+   "dur": 1.25,
+   "heard": "nasi ayam redang,"
+  },
+  "item_nasi_ayam": {
+   "text": "nasi ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    210.69,
+    211.33
+   ],
+   "dur": 0.78,
+   "heard": "Nasi ayam,"
+  },
+  "item_nasi_putih": {
+   "text": "nasi putih",
+   "kind": "item",
+   "src": [
+    "base",
+    230.49,
+    231.11
+   ],
+   "dur": 0.81,
+   "heard": "Nasi putih."
+  },
+  "item_nasi_daging": {
+   "text": "nasi daging",
+   "kind": "item",
+   "src": [
+    "base",
+    236.16,
+    236.88
+   ],
+   "dur": 0.85,
+   "heard": "Nasi daging."
+  },
+  "item_nasi_lemak_bungkus": {
+   "text": "nasi lemak bungkus",
+   "kind": "item",
+   "src": [
+    "base",
+    245.91,
+    247.09
+   ],
+   "dur": 1.28,
+   "heard": "Nasi lemak bungkosa."
+  },
+  "item_nasi_bujang": {
+   "text": "nasi bujang",
+   "kind": "item",
+   "src": [
+    "base",
+    243.88,
+    244.74
+   ],
+   "dur": 1.08,
+   "heard": "Nasi bujang."
+  },
+  "item_nasi_goreng_ayam": {
+   "text": "nasi goreng ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    315.79,
+    316.75
+   ],
+   "dur": 1.24,
+   "heard": "nasi goreng ayam,"
+  },
+  "item_nasi_goreng_ayam_mamak": {
+   "text": "nasi goreng ayam mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    316.95,
+    318.29
+   ],
+   "dur": 1.52,
+   "heard": "nasi goreng ayam mamak,"
+  },
+  "item_nasi_goreng_ayam_kunyit": {
+   "text": "nasi goreng ayam kunyit",
+   "kind": "item",
+   "src": [
+    "base",
+    319.97,
+    321.33
+   ],
+   "dur": 1.34,
+   "heard": "nasi goreng ayam kunyit,"
+  },
+  "item_nasi_goreng_kampung_mamak": {
+   "text": "nasi goreng kampung mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    329.6,
+    330.9
+   ],
+   "dur": 1.38,
+   "heard": "nasi goreng kampung mamak,"
+  },
+  "item_nasi_putih_ayam_rempah_sayur": {
+   "text": "nasi putih ayam rempah sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    232.91,
+    234.67
+   ],
+   "dur": 1.85,
+   "heard": "Nasi putih ayam rempah sayur."
+  },
+  "item_nasi_putih_ikan": {
+   "text": "nasi putih ikan",
+   "kind": "item",
+   "src": [
+    "base",
+    234.69,
+    235.84
+   ],
+   "dur": 1.42,
+   "heard": "Nasi putih ikan."
+  },
+  "item_nasi_ikan_sayur": {
+   "text": "nasi ikan sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    238.26,
+    239.3
+   ],
+   "dur": 1.12,
+   "heard": "Nasi ikan sayur."
+  },
+  "item_nasi_sayur": {
+   "text": "nasi sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    239.48,
+    240.26
+   ],
+   "dur": 1.14,
+   "heard": "Nasi sayur."
+  },
+  "item_nasi_tambah": {
+   "text": "nasi tambah",
+   "kind": "item",
+   "src": [
+    "base",
+    244.94,
+    245.72
+   ],
+   "dur": 1.09,
+   "heard": "Nasi tambah."
+  },
+  "item_kambing_nasi_putih": {
+   "text": "kambing nasi putih",
+   "kind": "item",
+   "src": [
+    "base",
+    341.01,
+    342.29
+   ],
+   "dur": 1.39,
+   "heard": "Kambing dengan nasi putih,"
+  },
+  "item_kambing_nasi_sayur": {
+   "text": "kambing nasi sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    342.51,
+    344.03
+   ],
+   "dur": 1.7,
+   "heard": "kambing dengan nasi dan sayur."
+  },
+  "item_briyani_ayam_bawang_set": {
+   "text": "briyani ayam bawang set",
+   "kind": "item",
+   "src": [
+    "base",
+    247.23,
+    248.45
+   ],
+   "dur": 1.28,
+   "heard": "Biryani ayam bawang set,"
+  },
+  "item_briyani_ayam_bawang": {
+   "text": "briyani ayam bawang",
+   "kind": "item",
+   "src": [
+    "base",
+    252.95,
+    254.07
+   ],
+   "dur": 1.3,
+   "heard": "biryani ayam bawang,"
+  },
+  "item_briyani_ayam_goreng_set": {
+   "text": "briyani ayam goreng set",
+   "kind": "item",
+   "src": [
+    "base",
+    250.55,
+    251.85
+   ],
+   "dur": 1.3,
+   "heard": "biryani ayam goreng set,"
+  },
+  "item_briyani_ayam": {
+   "text": "briyani ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    252.13,
+    252.77
+   ],
+   "dur": 1.06,
+   "heard": "biryani ayam,"
+  },
+  "item_briyani_kambing_set": {
+   "text": "briyani kambing set",
+   "kind": "item",
+   "src": [
+    "base",
+    256.07,
+    257.48
+   ],
+   "dur": 1.83,
+   "heard": "biryani kambing set,"
+  },
+  "item_briyani_kambing": {
+   "text": "briyani kambing",
+   "kind": "item",
+   "src": [
+    "base",
+    257.76,
+    258.62
+   ],
+   "dur": 1.1,
+   "heard": "biryani kambing,"
+  },
+  "item_briyani_daging_set": {
+   "text": "briyani daging set",
+   "kind": "item",
+   "src": [
+    "base",
+    259.02,
+    260.06
+   ],
+   "dur": 1.37,
+   "heard": "biryani daging set,"
+  },
+  "item_briyani_lamb_shank": {
+   "text": "briyani lamb shank",
+   "kind": "item",
+   "src": [
+    "base",
+    275.99,
+    276.91
+   ],
+   "dur": 0.96,
+   "heard": "biryani lamb shank,"
+  },
+  "item_briyani_ayambawang_telur": {
+   "text": "briyani ayambawang telur",
+   "kind": "item",
+   "src": [
+    "base",
+    268.45,
+    269.57
+   ],
+   "dur": 1.12,
+   "heard": "biryani ayam bawang telur,"
+  },
+  "item_briyani_kambing_telur": {
+   "text": "briyani kambing telur",
+   "kind": "item",
+   "src": [
+    "base",
+    274.93,
+    275.93
+   ],
+   "dur": 1.08,
+   "heard": "biryani kambing telur,"
+  },
+  "item_nasi_goreng_kampung": {
+   "text": "nasi goreng kampung",
+   "kind": "item",
+   "src": [
+    "base",
+    280.76,
+    281.78
+   ],
+   "dur": 1.2,
+   "heard": "Nasi goreng kampung,"
+  },
+  "item_nasi_goreng_biasa": {
+   "text": "nasi goreng biasa",
+   "kind": "item",
+   "src": [
+    "base",
+    281.96,
+    282.88
+   ],
+   "dur": 0.91,
+   "heard": "nasi goreng biasa,"
+  },
+  "item_nasi_goreng_mamak": {
+   "text": "nasi goreng mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    283.38,
+    284.38
+   ],
+   "dur": 1.26,
+   "heard": "nasi goreng mama,"
+  },
+  "item_nasi_goreng_pattaya": {
+   "text": "nasi goreng pattaya",
+   "kind": "item",
+   "src": [
+    "base",
+    284.72,
+    285.86
+   ],
+   "dur": 1.69,
+   "heard": "nasi goreng pataya,"
+  },
+  "item_nasi_goreng_seafood": {
+   "text": "nasi goreng seafood",
+   "kind": "item",
+   "src": [
+    "base",
+    297.67,
+    298.75
+   ],
+   "dur": 1.36,
+   "heard": "nasi goreng seafood,"
+  },
+  "item_nasi_goreng_cina": {
+   "text": "nasi goreng cina",
+   "kind": "item",
+   "src": [
+    "base",
+    286.34,
+    287.3
+   ],
+   "dur": 1.12,
+   "heard": "nasi goreng China,"
+  },
+  "item_nasi_goreng_daging": {
+   "text": "nasi goreng daging",
+   "kind": "item",
+   "src": [
+    "base",
+    289.18,
+    290.21
+   ],
+   "dur": 1.27,
+   "heard": "nasi goreng daging,"
+  },
+  "item_nasi_goreng_ikan_masin": {
+   "text": "nasi goreng ikan masin",
+   "kind": "item",
+   "src": [
+    "base",
+    293.17,
+    294.45
+   ],
+   "dur": 1.28,
+   "heard": "nasi goreng ikan masin,"
+  },
+  "item_nasi_goreng_paprik_ayam": {
+   "text": "nasi goreng paprik ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    294.49,
+    296.01
+   ],
+   "dur": 1.68,
+   "heard": "nasi goreng paprika ayam,"
+  },
+  "item_nasi_goreng_telur_mata": {
+   "text": "nasi goreng telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    290.39,
+    291.61
+   ],
+   "dur": 1.49,
+   "heard": "nasi goreng telur mata,"
+  },
+  "item_nasi_goreng_tomyam": {
+   "text": "nasi goreng tomyam",
+   "kind": "item",
+   "src": [
+    "base",
+    299.03,
+    300.07
+   ],
+   "dur": 1.0,
+   "heard": "nasi goreng tomiam,"
+  },
+  "item_maggi_goreng_telur_mata": {
+   "text": "maggi goreng telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    428.01,
+    429.21
+   ],
+   "dur": 1.75,
+   "heard": "Maggi goreng telur mata."
+  },
+  "item_maggi_goreng_kambing": {
+   "text": "maggi goreng kambing",
+   "kind": "item",
+   "src": [
+    "base",
+    438.52,
+    439.66
+   ],
+   "dur": 1.44,
+   "heard": "Maggi goreng kambing."
+  },
+  "item_maggi_goreng_daging": {
+   "text": "maggi goreng daging",
+   "kind": "item",
+   "src": [
+    "base",
+    437.5,
+    438.48
+   ],
+   "dur": 1.15,
+   "heard": "Maggi goreng daging."
+  },
+  "item_maggi_goreng_ayam_mamak": {
+   "text": "maggi goreng ayam mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    429.57,
+    430.85
+   ],
+   "dur": 1.24,
+   "heard": "Maggi goreng ayam mamak."
+  },
+  "item_maggi_goreng_ayam_double": {
+   "text": "maggi goreng ayam double",
+   "kind": "item",
+   "src": [
+    "base",
+    431.07,
+    432.55
+   ],
+   "dur": 1.8,
+   "heard": "Maggi goreng ayam double."
+  },
+  "item_maggi_goreng_basa": {
+   "text": "maggi goreng basa",
+   "kind": "item",
+   "src": [
+    "base",
+    435.38,
+    436.3
+   ],
+   "dur": 0.92,
+   "heard": "Maggi goreng basah."
+  },
+  "item_maggi_goreng": {
+   "text": "maggi goreng",
+   "kind": "item",
+   "src": [
+    "base",
+    425.79,
+    426.49
+   ],
+   "dur": 0.79,
+   "heard": "Maggi goreng."
+  },
+  "item_maggi_goreng_double": {
+   "text": "maggi goreng double",
+   "kind": "item",
+   "src": [
+    "base",
+    434.28,
+    435.32
+   ],
+   "dur": 1.24,
+   "heard": "Maggi goreng double."
+  },
+  "item_maggi_goreng_veg": {
+   "text": "maggi goreng veg",
+   "kind": "item",
+   "src": [
+    "base",
+    441.9,
+    443.03
+   ],
+   "dur": 1.22,
+   "heard": "Magi goreng vegetable."
+  },
+  "item_maggi_tomyam": {
+   "text": "maggi tomyam",
+   "kind": "item",
+   "src": [
+    "base",
+    451.01,
+    451.71
+   ],
+   "dur": 0.92,
+   "heard": "Magi tom yum."
+  },
+  "item_maggi_sup": {
+   "text": "maggi sup",
+   "kind": "item",
+   "src": [
+    "base",
+    446.97,
+    447.55
+   ],
+   "dur": 0.71,
+   "heard": "Magi soup."
+  },
+  "item_mee_goreng_telur_mata": {
+   "text": "mee goreng telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    456.54,
+    457.52
+   ],
+   "dur": 1.05,
+   "heard": "mi goreng telur mata,"
+  },
+  "item_mee_goreng_seafood": {
+   "text": "mee goreng seafood",
+   "kind": "item",
+   "src": [
+    "base",
+    466.99,
+    467.93
+   ],
+   "dur": 1.1,
+   "heard": "mi goreng seafood,"
+  },
+  "item_mee_goreng_daging": {
+   "text": "mee goreng daging",
+   "kind": "item",
+   "src": [
+    "base",
+    461.74,
+    462.6
+   ],
+   "dur": 1.08,
+   "heard": "mi goreng daging,"
+  },
+  "item_mee_goreng_mamak": {
+   "text": "mee goreng mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    455.46,
+    456.36
+   ],
+   "dur": 1.09,
+   "heard": "Mi goreng mamak,"
+  },
+  "item_mee_goreng_ayam_mamak": {
+   "text": "mee goreng ayam mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    458.7,
+    459.84
+   ],
+   "dur": 1.19,
+   "heard": "mi goreng ayam mamak,"
+  },
+  "item_mee_goreng": {
+   "text": "mee goreng",
+   "kind": "item",
+   "src": [
+    "up1",
+    136.61,
+    137.23
+   ],
+   "dur": 1.06,
+   "heard": "Mi goreng"
+  },
+  "item_mee_goreng_tampa": {
+   "text": "mee goreng tampa",
+   "kind": "item",
+   "src": [
+    "base",
+    467.99,
+    468.83
+   ],
+   "dur": 0.87,
+   "heard": "mi goreng tempah,"
+  },
+  "item_mee_campur_bihun": {
+   "text": "mee campur bihun",
+   "kind": "item",
+   "src": [
+    "base",
+    474.57,
+    475.57
+   ],
+   "dur": 0.97,
+   "heard": "mi campur bihun,"
+  },
+  "item_mee_sup": {
+   "text": "mee sup",
+   "kind": "item",
+   "src": [
+    "base",
+    472.27,
+    472.65
+   ],
+   "dur": 0.57,
+   "heard": "mi sup,"
+  },
+  "item_rojak_mee": {
+   "text": "rojak mee",
+   "kind": "item",
+   "src": [
+    "base",
+    421.49,
+    422.13
+   ],
+   "dur": 0.7,
+   "heard": "Rojak mie."
+  },
+  "item_bihun_goreng_telur_mata": {
+   "text": "bihun goreng telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    479.84,
+    481.02
+   ],
+   "dur": 1.52,
+   "heard": "bihun goreng telur mata,"
+  },
+  "item_bihun_goreng_mamak": {
+   "text": "bihun goreng mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    478.68,
+    479.64
+   ],
+   "dur": 0.96,
+   "heard": "bihun goreng mamak,"
+  },
+  "item_bihun_goreng": {
+   "text": "bihun goreng",
+   "kind": "item",
+   "src": [
+    "up1",
+    150.88,
+    151.62
+   ],
+   "dur": 0.89,
+   "heard": "Mihun goreng."
+  },
+  "item_bihun_goreng_ayam_mamak": {
+   "text": "bihun goreng ayam mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    481.18,
+    482.4
+   ],
+   "dur": 1.36,
+   "heard": "bihun goreng ayam mamak,"
+  },
+  "item_bihun_goreng_basa": {
+   "text": "bihun goreng basa",
+   "kind": "item",
+   "src": [
+    "base",
+    484.38,
+    485.42
+   ],
+   "dur": 1.04,
+   "heard": "Bihun goreng basah,"
+  },
+  "item_bihun_goreng_singapore": {
+   "text": "bihun goreng singapore",
+   "kind": "item",
+   "src": [
+    "base",
+    488.15,
+    489.39
+   ],
+   "dur": 1.38,
+   "heard": "bihun goreng Singapore,"
+  },
+  "item_bihun_goreng_tomyam": {
+   "text": "bihun goreng tomyam",
+   "kind": "item",
+   "src": [
+    "base",
+    489.41,
+    490.35
+   ],
+   "dur": 1.12,
+   "heard": "bihun goreng tom yum,"
+  },
+  "item_bihun_sup": {
+   "text": "bihun sup",
+   "kind": "item",
+   "src": [
+    "base",
+    492.07,
+    492.61
+   ],
+   "dur": 0.7,
+   "heard": "bihun soup,"
+  },
+  "item_bihun_tomyam": {
+   "text": "bihun tomyam",
+   "kind": "item",
+   "src": [
+    "base",
+    492.79,
+    493.45
+   ],
+   "dur": 1.06,
+   "heard": "bihun tom yum,"
+  },
+  "item_kuey_teow_goreng_mamak": {
+   "text": "kuey teow goreng mamak",
+   "kind": "item",
+   "src": [
+    "base",
+    496.79,
+    498.18
+   ],
+   "dur": 1.55,
+   "heard": "kueh teo goreng mama,"
+  },
+  "item_kuey_teow_goreng_basa": {
+   "text": "kuey teow goreng basa",
+   "kind": "item",
+   "src": [
+    "base",
+    507.62,
+    508.93
+   ],
+   "dur": 1.53,
+   "heard": "kueh teo goreng basah,"
+  },
+  "item_kuey_teow_goreng_telur_mata": {
+   "text": "kuey teow goreng telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    498.5,
+    499.9
+   ],
+   "dur": 1.84,
+   "heard": "kueh teo goreng telur mata,"
+  },
+  "item_kuey_teow_goreng": {
+   "text": "kuey teow goreng",
+   "kind": "item",
+   "src": [
+    "up1",
+    147.43,
+    148.28
+   ],
+   "dur": 1.22,
+   "heard": "kueh tiao goreng."
+  },
+  "item_kuey_teow_tomyam": {
+   "text": "kuey teow tomyam",
+   "kind": "item",
+   "src": [
+    "base",
+    515.05,
+    515.97
+   ],
+   "dur": 1.16,
+   "heard": "kueh teow tum yum,"
+  },
+  "item_kuey_teow_kungfu": {
+   "text": "kuey teow kungfu",
+   "kind": "item",
+   "src": [
+    "base",
+    512.41,
+    513.25
+   ],
+   "dur": 1.17,
+   "heard": "kueh teo kung fu,"
+  },
+  "item_kuey_teow_ladna": {
+   "text": "kuey teow ladna",
+   "kind": "item",
+   "src": [
+    "base",
+    513.35,
+    514.21
+   ],
+   "dur": 0.96,
+   "heard": "kueh teo ladna."
+  },
+  "item_indomee_goreng": {
+   "text": "indomee goreng",
+   "kind": "item",
+   "src": [
+    "base",
+    517.47,
+    518.29
+   ],
+   "dur": 1.21,
+   "heard": "indomie goreng,"
+  },
+  "item_indomee_double": {
+   "text": "indomee double",
+   "kind": "item",
+   "src": [
+    "base",
+    519.8,
+    520.64
+   ],
+   "dur": 1.31,
+   "heard": "indomie double,"
+  },
+  "item_indomee_kosong": {
+   "text": "indomee kosong",
+   "kind": "item",
+   "src": [
+    "base",
+    522.12,
+    522.92
+   ],
+   "dur": 0.78,
+   "heard": "Indomie kosong"
+  },
+  "item_indomee_ayam_dbl": {
+   "text": "indomee ayam dbl",
+   "kind": "item",
+   "src": [
+    "base",
+    520.88,
+    522.1
+   ],
+   "dur": 1.27,
+   "heard": "indomie ayam double."
+  },
+  "item_ayam_goreng": {
+   "text": "ayam goreng",
+   "kind": "item",
+   "src": [
+    "base",
+    345.94,
+    346.64
+   ],
+   "dur": 0.66,
+   "heard": "Ayam goreng,"
+  },
+  "item_ayam_goreng_kunyit": {
+   "text": "ayam goreng kunyit",
+   "kind": "item",
+   "src": [
+    "base",
+    351.72,
+    352.66
+   ],
+   "dur": 1.09,
+   "heard": "ayam goreng kunyit,"
+  },
+  "item_ayam_bawang": {
+   "text": "ayam bawang",
+   "kind": "item",
+   "src": [
+    "base",
+    346.94,
+    347.64
+   ],
+   "dur": 0.98,
+   "heard": "ayam bawang,"
+  },
+  "item_ayam_tandoori": {
+   "text": "ayam tandoori",
+   "kind": "item",
+   "src": [
+    "base",
+    347.72,
+    348.46
+   ],
+   "dur": 0.77,
+   "heard": "ayam tandori,"
+  },
+  "item_ayam_rendang": {
+   "text": "ayam rendang",
+   "kind": "item",
+   "src": [
+    "base",
+    349.42,
+    350.16
+   ],
+   "dur": 0.84,
+   "heard": "ayam rendang,"
+  },
+  "item_ayam_kari": {
+   "text": "ayam kari",
+   "kind": "item",
+   "src": [
+    "base",
+    352.88,
+    353.42
+   ],
+   "dur": 0.79,
+   "heard": "ayam kari,"
+  },
+  "item_daging_rendang": {
+   "text": "daging rendang",
+   "kind": "item",
+   "src": [
+    "base",
+    356.95,
+    357.75
+   ],
+   "dur": 0.94,
+   "heard": "daging rendangan,"
+  },
+  "item_telur_mata": {
+   "text": "telur mata",
+   "kind": "item",
+   "src": [
+    "base",
+    369.2,
+    369.82
+   ],
+   "dur": 0.95,
+   "heard": "telur mata,"
+  },
+  "item_telur_1_2_masak": {
+   "text": "telur 1/2 masak",
+   "kind": "item",
+   "src": [
+    "base",
+    375.4,
+    376.5
+   ],
+   "dur": 1.27,
+   "heard": "telur separuh masak,"
+  },
+  "item_telur_3_4_masak": {
+   "text": "telur 3/4 masak",
+   "kind": "item",
+   "src": [
+    "base",
+    378.27,
+    379.45
+   ],
+   "dur": 1.22,
+   "heard": "telur tiga suku masak,"
+  },
+  "item_telur_dadar": {
+   "text": "telur dadar",
+   "kind": "item",
+   "src": [
+    "base",
+    370.14,
+    370.76
+   ],
+   "dur": 0.86,
+   "heard": "telur dadar,"
+  },
+  "item_telur_goreng": {
+   "text": "telur goreng",
+   "kind": "item",
+   "src": [
+    "base",
+    373.56,
+    374.28
+   ],
+   "dur": 0.96,
+   "heard": "telur goreng,"
+  },
+  "item_telur_masin": {
+   "text": "telur masin",
+   "kind": "item",
+   "src": [
+    "base",
+    379.51,
+    380.23
+   ],
+   "dur": 0.98,
+   "heard": "telur masin,"
+  },
+  "item_telur_rebus": {
+   "text": "telur rebus",
+   "kind": "item",
+   "src": [
+    "base",
+    374.5,
+    375.18
+   ],
+   "dur": 0.92,
+   "heard": "telur rebus,"
+  },
+  "item_telur_sambal": {
+   "text": "telur sambal",
+   "kind": "item",
+   "src": [
+    "base",
+    380.45,
+    381.23
+   ],
+   "dur": 0.75,
+   "heard": "telur sambal,"
+  },
+  "item_telur_sotong_besar": {
+   "text": "telur sotong besar",
+   "kind": "item",
+   "src": [
+    "base",
+    387.33,
+    388.35
+   ],
+   "dur": 1.12,
+   "heard": "telur sotong besar,"
+  },
+  "item_telur_sotong_medium": {
+   "text": "telur sotong medium",
+   "kind": "item",
+   "src": [
+    "base",
+    388.43,
+    389.4
+   ],
+   "dur": 1.16,
+   "heard": "telur sotong medium."
+  },
+  "item_telur_ikan_besar": {
+   "text": "telur ikan besar",
+   "kind": "item",
+   "src": [
+    "base",
+    381.27,
+    382.21
+   ],
+   "dur": 1.04,
+   "heard": "telur ikan besar,"
+  },
+  "item_telur_ikan_medium": {
+   "text": "telur ikan medium",
+   "kind": "item",
+   "src": [
+    "base",
+    382.29,
+    383.17
+   ],
+   "dur": 0.9,
+   "heard": "telur ikan medium,"
+  },
+  "item_paprik_ayam": {
+   "text": "paprik ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    414.78,
+    415.52
+   ],
+   "dur": 0.95,
+   "heard": "Paprik ayam."
+  },
+  "item_sup_kosong": {
+   "text": "sup kosong",
+   "kind": "item",
+   "src": [
+    "base",
+    586.92,
+    587.54
+   ],
+   "dur": 0.66,
+   "heard": "sup kosong,"
+  },
+  "item_sup_sayur": {
+   "text": "sup sayur",
+   "kind": "item",
+   "src": [
+    "base",
+    584.79,
+    585.43
+   ],
+   "dur": 0.98,
+   "heard": "sup sayur,"
+  },
+  "item_tomyam_ayam": {
+   "text": "tomyam ayam",
+   "kind": "item",
+   "src": [
+    "base",
+    576.23,
+    576.99
+   ],
+   "dur": 1.07,
+   "heard": "Tomiam ayam,"
+  },
+  "item_tomyam_campur": {
+   "text": "tomyam campur",
+   "kind": "item",
+   "src": [
+    "base",
+    577.27,
+    578.15
+   ],
+   "dur": 1.25,
+   "heard": "tomiam campur,"
+  },
+  "item_tomyam_seafood": {
+   "text": "tomyam seafood",
+   "kind": "item",
+   "src": [
+    "base",
+    578.55,
+    579.35
+   ],
+   "dur": 0.85,
+   "heard": "tomiam seafood,"
+  },
+  "item_chicken_chop": {
+   "text": "chicken chop",
+   "kind": "item",
+   "src": [
+    "base",
+    588.82,
+    589.42
+   ],
+   "dur": 0.58,
+   "heard": "chicken chop,"
+  },
+  "item_french_fries": {
+   "text": "french fries",
+   "kind": "item",
+   "src": [
+    "base",
+    422.23,
+    422.89
+   ],
+   "dur": 0.92,
+   "heard": "French fries."
+  },
+  "item_idly_1pc": {
+   "text": "idly 1pc",
+   "kind": "item",
+   "src": [
+    "up1",
+    60.21,
+    60.46
+   ],
+   "dur": 0.5,
+   "heard": "Idli"
+  },
+  "item_rojak_biasa": {
+   "text": "rojak biasa",
+   "kind": "item",
+   "src": [
+    "base",
+    419.52,
+    420.28
+   ],
+   "dur": 0.97,
+   "heard": "Rojak biasa."
+  },
+  "item_milo": {
+   "text": "milo",
+   "kind": "item",
+   "src": [
+    "base",
+    695.56,
+    695.8
+   ],
+   "dur": 0.41,
+   "heard": "milo,"
+  },
+  "item_milo_ais": {
+   "text": "milo ais",
+   "kind": "item",
+   "src": [
+    "base",
+    693.37,
+    693.97
+   ],
+   "dur": 1.01,
+   "heard": "milo ais,"
+  },
+  "item_milo_panas": {
+   "text": "milo panas",
+   "kind": "item",
+   "src": [
+    "base",
+    695.56,
+    695.8
+   ],
+   "dur": 0.41,
+   "heard": "milo,"
+  },
+  "item_teh": {
+   "text": "teh",
+   "kind": "item",
+   "src": [
+    "up2",
+    45.84,
+    46.4
+   ],
+   "dur": 0.81,
+   "heard": "teh biasa,"
+  },
+  "item_teh_ais": {
+   "text": "teh ais",
+   "kind": "item",
+   "src": [
+    "base",
+    659.92,
+    660.38
+   ],
+   "dur": 0.66,
+   "heard": "teh ais"
+  },
+  "item_teh_ais_jumbo": {
+   "text": "teh ais jumbo",
+   "kind": "item",
+   "src": [
+    "base",
+    659.92,
+    660.7
+   ],
+   "dur": 1.11,
+   "heard": "teh ais jumbo."
+  },
+  "item_teh_halia": {
+   "text": "teh halia",
+   "kind": "item",
+   "src": [
+    "base",
+    642.99,
+    643.53
+   ],
+   "dur": 1.03,
+   "heard": "teh halia,"
+  },
+  "item_teh_masala": {
+   "text": "teh masala",
+   "kind": "item",
+   "src": [
+    "base",
+    667.29,
+    667.87
+   ],
+   "dur": 0.72,
+   "heard": "Teh masala"
+  },
+  "item_teh_o": {
+   "text": "teh o",
+   "kind": "item",
+   "src": [
+    "base",
+    630.12,
+    630.9
+   ],
+   "dur": 1.01,
+   "heard": "Teh o panas."
+  },
+  "item_teh_o_ais": {
+   "text": "teh o ais",
+   "kind": "item",
+   "src": [
+    "base",
+    629.17,
+    629.92
+   ],
+   "dur": 0.9,
+   "heard": "Teh o ais."
+  },
+  "item_teh_o_ais_jumbo": {
+   "text": "teh o ais jumbo",
+   "kind": "item",
+   "src": [
+    "base",
+    657.26,
+    658.12
+   ],
+   "dur": 1.17,
+   "heard": "Teh o ais jumbo."
+  },
+  "item_teh_o_ais_limau_jumbo": {
+   "text": "teh o ais limau jumbo",
+   "kind": "item",
+   "src": [
+    "base",
+    658.22,
+    659.66
+   ],
+   "dur": 1.47,
+   "heard": "Teh o limau ais jumbo,"
+  },
+  "item_teh_o_lemon_ais": {
+   "text": "teh o lemon ais",
+   "kind": "item",
+   "src": [
+    "base",
+    635.64,
+    636.52
+   ],
+   "dur": 0.99,
+   "heard": "Teh o lemon ais."
+  },
+  "item_teh_o_lemon_panas": {
+   "text": "teh o lemon panas",
+   "kind": "item",
+   "src": [
+    "base",
+    636.68,
+    637.66
+   ],
+   "dur": 1.05,
+   "heard": "Teh o lemon panas."
+  },
+  "item_teh_o_limau": {
+   "text": "teh o limau",
+   "kind": "item",
+   "src": [
+    "base",
+    631.18,
+    632.0
+   ],
+   "dur": 1.09,
+   "heard": "Teh o limau."
+  },
+  "item_teh_tarik": {
+   "text": "teh tarik",
+   "kind": "item",
+   "src": [
+    "base",
+    627.71,
+    628.11
+   ],
+   "dur": 0.36,
+   "heard": "Teh tarik"
+  },
+  "item_kopi": {
+   "text": "kopi",
+   "kind": "item",
+   "src": [
+    "base",
+    670.87,
+    671.13
+   ],
+   "dur": 0.32,
+   "heard": "Kopi,"
+  },
+  "item_kopi_ais": {
+   "text": "kopi ais",
+   "kind": "item",
+   "src": [
+    "base",
+    673.7,
+    674.3
+   ],
+   "dur": 0.93,
+   "heard": "kopi ais,"
+  },
+  "item_kopi_o_ais": {
+   "text": "kopi o ais",
+   "kind": "item",
+   "src": [
+    "base",
+    672.73,
+    673.48
+   ],
+   "dur": 0.71,
+   "heard": "kopi o ais,"
+  },
+  "item_kopi_panas": {
+   "text": "kopi panas",
+   "kind": "item",
+   "src": [
+    "up2",
+    61.0,
+    61.28
+   ],
+   "dur": 0.32,
+   "heard": "kopi,"
+  },
+  "item_nescafe": {
+   "text": "nescafe",
+   "kind": "item",
+   "src": [
+    "base",
+    701.5,
+    702.04
+   ],
+   "dur": 0.66,
+   "heard": "Nescafe."
+  },
+  "item_nescafe_ais": {
+   "text": "nescafe ais",
+   "kind": "item",
+   "src": [
+    "base",
+    702.16,
+    703.16
+   ],
+   "dur": 1.28,
+   "heard": "Nescafe ais."
+  },
+  "item_nescafe_c": {
+   "text": "nescafe c",
+   "kind": "item",
+   "src": [
+    "base",
+    705.57,
+    706.31
+   ],
+   "dur": 0.84,
+   "heard": "Nescafe se."
+  },
+  "item_nescafe_o": {
+   "text": "nescafe o",
+   "kind": "item",
+   "src": [
+    "base",
+    703.38,
+    704.08
+   ],
+   "dur": 0.81,
+   "heard": "Nescafe o."
+  },
+  "item_nescafe_o_ais": {
+   "text": "nescafe o ais",
+   "kind": "item",
+   "src": [
+    "base",
+    704.4,
+    705.51
+   ],
+   "dur": 1.42,
+   "heard": "Nescafe o ais."
+  },
+  "item_neslo_ais": {
+   "text": "neslo ais",
+   "kind": "item",
+   "src": [
+    "base",
+    712.03,
+    712.77
+   ],
+   "dur": 1.05,
+   "heard": "Neslo ais."
+  },
+  "item_horlicks": {
+   "text": "horlicks",
+   "kind": "item",
+   "src": [
+    "base",
+    713.35,
+    713.71
+   ],
+   "dur": 0.64,
+   "heard": "Horlix."
+  },
+  "item_bandung": {
+   "text": "bandung",
+   "kind": "item",
+   "src": [
+    "up2",
+    116.63,
+    117.19
+   ],
+   "dur": 0.63,
+   "heard": "sirap bandung"
+  },
+  "item_bandung_ais": {
+   "text": "bandung ais",
+   "kind": "item",
+   "src": [
+    "base",
+    737.71,
+    738.82
+   ],
+   "dur": 1.65,
+   "heard": "Sirap bandung ais"
+  },
+  "item_bandung_panas": {
+   "text": "bandung panas",
+   "kind": "item",
+   "src": [
+    "base",
+    739.2,
+    740.3
+   ],
+   "dur": 1.3,
+   "heard": "Sirap bandung panas"
+  },
+  "item_sirap_ais": {
+   "text": "sirap ais",
+   "kind": "item",
+   "src": [
+    "base",
+    735.77,
+    736.43
+   ],
+   "dur": 0.74,
+   "heard": "Sirap ais"
+  },
+  "item_sirap_bandung_ais": {
+   "text": "sirap bandung ais",
+   "kind": "item",
+   "src": [
+    "base",
+    737.71,
+    738.82
+   ],
+   "dur": 1.65,
+   "heard": "Sirap bandung ais"
+  },
+  "item_sirap_limau_ais": {
+   "text": "sirap limau ais",
+   "kind": "item",
+   "src": [
+    "base",
+    740.4,
+    741.46
+   ],
+   "dur": 1.18,
+   "heard": "Sirap limau ais"
+  },
+  "item_sirap_lychee_ais": {
+   "text": "sirap lychee ais",
+   "kind": "item",
+   "src": [
+    "base",
+    742.9,
+    744.12
+   ],
+   "dur": 1.35,
+   "heard": "Sirap laci ais"
+  },
+  "item_sirap_panas": {
+   "text": "sirap panas",
+   "kind": "item",
+   "src": [
+    "base",
+    736.61,
+    737.39
+   ],
+   "dur": 0.9,
+   "heard": "Sirap panas"
+  },
+  "item_barli_ais": {
+   "text": "barli ais",
+   "kind": "item",
+   "src": [
+    "base",
+    752.83,
+    753.53
+   ],
+   "dur": 0.78,
+   "heard": "Barli ais"
+  },
+  "item_barli_panas": {
+   "text": "barli panas",
+   "kind": "item",
+   "src": [
+    "base",
+    751.75,
+    752.63
+   ],
+   "dur": 1.16,
+   "heard": "Barli panas"
+  },
+  "item_barli_limau_panas": {
+   "text": "barli limau panas",
+   "kind": "item",
+   "src": [
+    "base",
+    755.29,
+    756.39
+   ],
+   "dur": 1.34,
+   "heard": "Barli limau panas"
+  },
+  "item_lemon_ais": {
+   "text": "lemon ais",
+   "kind": "item",
+   "src": [
+    "base",
+    776.69,
+    777.37
+   ],
+   "dur": 1.03,
+   "heard": "Lemon ais"
+  },
+  "item_lemon_panas": {
+   "text": "lemon panas",
+   "kind": "item",
+   "src": [
+    "base",
+    777.81,
+    778.51
+   ],
+   "dur": 1.04,
+   "heard": "Lemon panas"
+  },
+  "item_limau_ais": {
+   "text": "limau ais",
+   "kind": "item",
+   "src": [
+    "base",
+    632.52,
+    633.54
+   ],
+   "dur": 1.02,
+   "heard": "limau ais."
+  },
+  "item_limau_ais_jumbo": {
+   "text": "limau ais jumbo",
+   "kind": "item",
+   "src": [
+    "base",
+    781.98,
+    783.02
+   ],
+   "dur": 1.3,
+   "heard": "Limau ais jumbo"
+  },
+  "item_limau_panas": {
+   "text": "limau panas",
+   "kind": "item",
+   "src": [
+    "base",
+    780.91,
+    781.65
+   ],
+   "dur": 0.92,
+   "heard": "Limau panas"
+  },
+  "item_lychee_ais": {
+   "text": "lychee ais",
+   "kind": "item",
+   "src": [
+    "base",
+    787.96,
+    788.66
+   ],
+   "dur": 1.03,
+   "heard": "Lachee ais"
+  },
+  "item_air_kosong": {
+   "text": "air kosong",
+   "kind": "item",
+   "src": [
+    "base",
+    807.0,
+    807.74
+   ],
+   "dur": 1.07,
+   "heard": "Air kosong"
+  },
+  "item_air_panas": {
+   "text": "air panas",
+   "kind": "item",
+   "src": [
+    "base",
+    805.39,
+    806.32
+   ],
+   "dur": 0.93,
+   "heard": "air panas"
+  },
+  "item_air_suam": {
+   "text": "air suam",
+   "kind": "item",
+   "src": [
+    "base",
+    806.48,
+    806.94
+   ],
+   "dur": 0.45,
+   "heard": "Air suam"
+  },
+  "item_ais_batu": {
+   "text": "ais batu",
+   "kind": "item",
+   "src": [
+    "base",
+    808.0,
+    808.64
+   ],
+   "dur": 0.78,
+   "heard": "Air batu"
+  },
+  "item_air_tin": {
+   "text": "air tin",
+   "kind": "item",
+   "src": [
+    "base",
+    811.26,
+    811.6
+   ],
+   "dur": 0.66,
+   "heard": "Air tin"
+  },
+  "item_tube_ais": {
+   "text": "tube ais",
+   "kind": "item",
+   "src": [
+    "base",
+    799.43,
+    799.95
+   ],
+   "dur": 0.74,
+   "heard": "Tubuh ais"
+  },
+  "item_100_plus": {
+   "text": "100 plus",
+   "kind": "item",
+   "src": [
+    "base",
+    811.82,
+    812.62
+   ],
+   "dur": 0.77,
+   "heard": "Seratus plus"
+  },
+  "item_coke_tin": {
+   "text": "coke tin",
+   "kind": "item",
+   "src": [
+    "base",
+    812.88,
+    813.28
+   ],
+   "dur": 0.67,
+   "heard": "Coctin"
+  },
+  "item_apple_juice": {
+   "text": "apple juice",
+   "kind": "item",
+   "src": [
+    "base",
+    769.96,
+    770.75
+   ],
+   "dur": 1.0,
+   "heard": "Apple juice"
+  },
+  "item_orange_juice": {
+   "text": "orange juice",
+   "kind": "item",
+   "src": [
+    "base",
+    768.06,
+    768.66
+   ],
+   "dur": 0.82,
+   "heard": "Orange juice"
+  },
+  "item_watermelon_juice": {
+   "text": "watermelon juice",
+   "kind": "item",
+   "src": [
+    "base",
+    764.12,
+    765.46
+   ],
+   "dur": 1.44,
+   "heard": "Watermelon juice"
+  },
+  "item_kelapa_muda": {
+   "text": "kelapa muda",
+   "kind": "item",
+   "src": [
+    "base",
+    797.75,
+    798.47
+   ],
+   "dur": 0.91,
+   "heard": "Kelapa muda"
+  },
+  "item_honey_lemon": {
+   "text": "honey lemon",
+   "kind": "item",
+   "src": [
+    "base",
+    785.92,
+    786.58
+   ],
+   "dur": 1.02,
+   "heard": "Honey lemon"
+  },
+  "item_extra_joss_angur": {
+   "text": "extra joss angur",
+   "kind": "item",
+   "src": [
+    "base",
+    791.42,
+    792.39
+   ],
+   "dur": 1.17,
+   "heard": "Extra juice anggos"
+  },
+  "item_extra_joss_mangga": {
+   "text": "extra joss mangga",
+   "kind": "item",
+   "src": [
+    "base",
+    792.53,
+    793.49
+   ],
+   "dur": 1.01,
+   "heard": "Extra juice manga"
+  },
+  "item_extra_joss_ori": {
+   "text": "extra joss ori",
+   "kind": "item",
+   "src": [
+    "base",
+    793.83,
+    794.59
+   ],
+   "dur": 0.99,
+   "heard": "Extra juice ori"
+  },
+  "item_jumbo_extra_jus": {
+   "text": "jumbo extra jus",
+   "kind": "item",
+   "src": [
+    "base",
+    794.67,
+    795.75
+   ],
+   "dur": 1.16,
+   "heard": "Jumbo extra juice"
+  },
+  "item_tea_masala": {
+   "text": "tea masala",
+   "kind": "item",
+   "src": [
+    "base",
+    667.29,
+    667.87
+   ],
+   "dur": 0.72,
+   "heard": "Teh masala"
+  },
+  "item_bru_coffee": {
+   "text": "bru coffee",
+   "kind": "item",
+   "src": [
+    "base",
+    686.55,
+    687.49
+   ],
+   "dur": 0.96,
+   "heard": "bru coffee,"
+  },
+  "item_carrot_susu": {
+   "text": "carrot susu",
+   "kind": "item",
+   "src": [
+    "base",
+    774.07,
+    774.75
+   ],
+   "dur": 1.03,
+   "heard": "Carrot susu"
+  },
+  "item_cincau": {
+   "text": "cincau",
+   "kind": "item",
+   "src": [
+    "base",
+    733.87,
+    734.63
+   ],
+   "dur": 0.82,
+   "heard": "Cincau ais"
+  },
+  "item_mineral_water_big": {
+   "text": "mineral water big",
+   "kind": "item",
+   "src": [
+    "base",
+    808.94,
+    809.96
+   ],
+   "dur": 1.36,
+   "heard": "Mineral water big"
+  },
+  "item_mineral_water_small": {
+   "text": "mineral water small",
+   "kind": "item",
+   "src": [
+    "base",
+    810.2,
+    811.18
+   ],
+   "dur": 1.04,
+   "heard": "Mineral water small"
+  },
+  "item_jumbo_glass": {
+   "text": "jumbo glass",
+   "kind": "item",
+   "src": [
+    "base",
+    796.83,
+    797.51
+   ],
+   "dur": 0.83,
+   "heard": "Jumbo glass"
+  },
+  "item_kambing_mysur": {
+   "text": "kambing mysur",
+   "kind": "item",
+   "src": [
+    "base",
+    340.19,
+    340.97
+   ],
+   "dur": 0.86,
+   "heard": "kambing mesur."
+  },
+  "item_papadom": {
+   "text": "papadom",
+   "kind": "item",
+   "src": [
+    "base",
+    413.22,
+    413.74
+   ],
+   "dur": 0.57,
+   "heard": "Papa Dom"
+  },
+  "item_ais_kosong": {
+   "text": "ais kosong",
+   "kind": "item",
+   "src": [
+    "base",
+    819.55,
+    820.17
+   ],
+   "dur": 0.72,
+   "heard": "Ais kosong"
+  },
+  "num_1": {
+   "text": "satu",
+   "kind": "number",
+   "src": [
+    "base",
+    824.73,
+    825.05
+   ],
+   "dur": 0.59,
+   "heard": "1,"
+  },
+  "num_2": {
+   "text": "dua",
+   "kind": "number",
+   "src": [
+    "base",
+    825.48,
+    825.66
+   ],
+   "dur": 0.57,
+   "heard": "2,"
+  },
+  "num_3": {
+   "text": "tiga",
+   "kind": "number",
+   "src": [
+    "base",
+    826.02,
+    826.3
+   ],
+   "dur": 0.7,
+   "heard": "3,"
+  },
+  "num_4": {
+   "text": "empat",
+   "kind": "number",
+   "src": [
+    "base",
+    826.58,
+    826.84
+   ],
+   "dur": 0.31,
+   "heard": "4,"
+  },
+  "num_5": {
+   "text": "lima",
+   "kind": "number",
+   "src": [
+    "base",
+    827.02,
+    827.24
+   ],
+   "dur": 0.42,
+   "heard": "5,"
+  },
+  "num_6": {
+   "text": "enam",
+   "kind": "number",
+   "src": [
+    "base",
+    827.24,
+    827.64
+   ],
+   "dur": 0.55,
+   "heard": "6,"
+  },
+  "num_7": {
+   "text": "tujuh",
+   "kind": "number",
+   "src": [
+    "base",
+    827.88,
+    828.14
+   ],
+   "dur": 0.52,
+   "heard": "7,"
+  },
+  "num_8": {
+   "text": "lapan",
+   "kind": "number",
+   "src": [
+    "base",
+    828.32,
+    828.58
+   ],
+   "dur": 0.26,
+   "heard": "8,"
+  },
+  "num_9": {
+   "text": "sembilan",
+   "kind": "number",
+   "src": [
+    "base",
+    828.58,
+    829.2
+   ],
+   "dur": 0.67,
+   "heard": "9,"
+  },
+  "num_10": {
+   "text": "sepuluh",
+   "kind": "number",
+   "src": [
+    "base",
+    829.36,
+    829.62
+   ],
+   "dur": 0.42,
+   "heard": "10,"
+  },
+  "greet_pagi": {
+   "text": "Selamat pagi, nak order apa hari ini?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    8.73,
+    10.69
+   ],
+   "dur": 2.16,
+   "heard": "Selamat pagi, nak order apa hari ini?"
+  },
+  "greet_tengahari": {
+   "text": "Selamat tengah hari, nak makan apa?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    10.89,
+    12.55
+   ],
+   "dur": 1.8,
+   "heard": "Selamat tengah hari, nak makan apa?"
+  },
+  "greet_petang": {
+   "text": "Selamat petang, jemput order.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    12.69,
+    14.07
+   ],
+   "dur": 1.72,
+   "heard": "Selamat petang, jemput order."
+  },
+  "greet_malam": {
+   "text": "Selamat malam.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    14.51,
+    15.09
+   ],
+   "dur": 0.6,
+   "heard": "Selamat malam,"
+  },
+  "ask_order": {
+   "text": "Nak order apa?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    16.37,
+    17.3
+   ],
+   "dur": 0.9,
+   "heard": "Nak order apa?"
+  },
+  "intro": {
+   "text": "Saya Aisha. Boleh saya ambil pesanan anda?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    6.39,
+    8.55
+   ],
+   "dur": 2.28,
+   "heard": "saya Aisyah. Boleh saya ambil pesanan anda?"
+  },
+  "recommend": {
+   "text": "Bestseller kami nasi ayam bawang, roti canai dan maggi goreng.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    61.7,
+    64.9
+   ],
+   "dur": 3.67,
+   "heard": "bestseller kami nasi ayam bawang, roti canai dan magi goreng."
+  },
+  "ack_catat": {
+   "text": "Okey, saya catat.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    877.6,
+    878.6
+   ],
+   "dur": 1.22,
+   "heard": "okey, saya catat."
+  },
+  "ack_noted": {
+   "text": "Okey, noted.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    918.76,
+    919.3
+   ],
+   "dur": 0.72,
+   "heard": "Okey, noted."
+  },
+  "ack_baik": {
+   "text": "Baik.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    875.88,
+    876.08
+   ],
+   "dur": 0.27,
+   "heard": "Baik,"
+  },
+  "more_1": {
+   "text": "Ada lagi tak?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    885.33,
+    885.97
+   ],
+   "dur": 0.96,
+   "heard": "ada lagi tak?"
+  },
+  "more_2": {
+   "text": "Nak tambah apa-apa lagi?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    883.85,
+    885.01
+   ],
+   "dur": 1.36,
+   "heard": "nak tambah apa-apa lagi,"
+  },
+  "more_3": {
+   "text": "Apa lagi nak order?",
+   "kind": "phrase",
+   "src": [
+    "up2",
+    189.17,
+    190.06
+   ],
+   "dur": 1.26,
+   "heard": "Apa lagi nak order?"
+  },
+  "more_4": {
+   "text": "Ada apa-apa lagi nak order?",
+   "kind": "phrase",
+   "src": [
+    "up2",
+    184.69,
+    186.09
+   ],
+   "dur": 1.46,
+   "heard": "Ada apa-apa lagi nak order?"
+  },
+  "takpe": {
+   "text": "Okey, takpe.",
+   "kind": "phrase",
+   "src": [
+    "up2",
+    186.35,
+    186.91
+   ],
+   "dur": 1.04,
+   "heard": "Ok, takpe."
+  },
+  "readback": {
+   "text": "Saya ulang pesanan ya.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    879.98,
+    881.13
+   ],
+   "dur": 1.44,
+   "heard": "Saya ulang pesanan ya,"
+  },
+  "order_is": {
+   "text": "Baik, pesanan anda ialah",
+   "kind": "phrase",
+   "src": [
+    "base",
+    875.88,
+    877.3
+   ],
+   "dur": 1.52,
+   "heard": "Baik, pesanan anda ialah,"
+  },
+  "is_correct": {
+   "text": "Betul ke pesanan ni?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    881.43,
+    882.45
+   ],
+   "dur": 1.14,
+   "heard": "betul ke pesanan ni."
+  },
+  "that_all": {
+   "text": "Itu sahaja?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    886.25,
+    886.89
+   ],
+   "dur": 1.15,
+   "heard": "Itu sahaja."
+  },
+  "confirmed": {
+   "text": "Pesanan anda sudah confirm.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    888.61,
+    889.93
+   ],
+   "dur": 1.76,
+   "heard": "pesanan anda sudah confirm."
+  },
+  "sent_kitchen": {
+   "text": "Pesanan sudah dihantar ke dapur.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    892.44,
+    893.96
+   ],
+   "dur": 1.82,
+   "heard": "pesanan sudah dihantar ke dapur."
+  },
+  "wait": {
+   "text": "Tunggu sekejap ya, anggaran tunggu sepuluh hingga lima belas minit.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    894.0,
+    897.22
+   ],
+   "dur": 3.19,
+   "heard": "Tunggu sekejap ya, anggaran tunggu 10 hingga 15 minit."
+  },
+  "thanks": {
+   "text": "Terima kasih banyak-banyak.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    947.71,
+    948.97
+   ],
+   "dur": 1.42,
+   "heard": "Terima kasih banyak-banyak"
+  },
+  "cancel_that": {
+   "text": "Okey, cancel yang tu.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    913.34,
+    914.34
+   ],
+   "dur": 1.1,
+   "heard": "Okey, cancel yang tu."
+  },
+  "removed": {
+   "text": "Saya buang dari order.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    914.46,
+    915.62
+   ],
+   "dur": 1.26,
+   "heard": "Saya buang dari order."
+  },
+  "changed": {
+   "text": "Saya tukar pesanan anda.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    911.73,
+    913.05
+   ],
+   "dur": 1.74,
+   "heard": "Saya tukar pesanan anda."
+  },
+  "updated": {
+   "text": "Saya update pesanan.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    917.5,
+    918.56
+   ],
+   "dur": 1.38,
+   "heard": "saya update pesanan."
+  },
+  "added": {
+   "text": "Saya tambah dalam order.",
+   "kind": "phrase",
+   "src": [
+    "base",
+    915.9,
+    917.0
+   ],
+   "dur": 1.4,
+   "heard": "Saya tambah dalam order."
+  },
+  "unclear_1": {
+   "text": "Maaf, saya tak berapa faham. Boleh ulang?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    928.49,
+    930.73
+   ],
+   "dur": 2.44,
+   "heard": "Maaf, saya tak berapa faham. Boleh ulang."
+  },
+  "unclear_2": {
+   "text": "Boleh cakap sekali lagi?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    930.95,
+    932.11
+   ],
+   "dur": 1.28,
+   "heard": "Boleh cakap sekali lagi."
+  },
+  "unclear_3": {
+   "text": "Boleh cakap perlahan sikit?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    932.85,
+    934.03
+   ],
+   "dur": 1.3,
+   "heard": "Boleh cakap perlahan sikit"
+  },
+  "which_one": {
+   "text": "Maksud anda yang mana satu?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    936.48,
+    937.84
+   ],
+   "dur": 1.83,
+   "heard": "Maksud anda yang mana satu"
+  },
+  "hot_or_cold": {
+   "text": "Panas atau ais?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    941.54,
+    942.76
+   ],
+   "dur": 1.19,
+   "heard": "Panas atau ais"
+  },
+  "drink_first": {
+   "text": "Nak minum apa dulu?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    37.87,
+    38.76
+   ],
+   "dur": 0.92,
+   "heard": "Nak minum apa dulu?"
+  },
+  "ask_drink": {
+   "text": "Nak minum apa?",
+   "kind": "phrase",
+   "src": [
+    "base",
+    37.87,
+    38.47
+   ],
+   "dur": 0.67,
+   "heard": "Nak minum apa"
+  },
+  "add_drink": {
+   "text": "Nak tambah minuman?",
+   "kind": "phrase",
+   "src": [
+    "up2",
+    169.15,
+    170.04
+   ],
+   "dur": 1.05,
+   "heard": "Nak tambah minuman"
+  },
+  "sug_roti_canai__roti_telur": {
+   "text": "Nak try roti canai telur? Lagi sedap sikit.",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    3.12,
+    5.48
+   ],
+   "dur": 2.57,
+   "heard": "Nak try roti canai telur, lagi sedap sikit."
+  },
+  "sug_naan_biasa__naan_cheese_garlic": {
+   "text": "Naan cheese garlic memang sedap, nak upgrade?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    29.29,
+    31.31
+   ],
+   "dur": 2.23,
+   "heard": "Naan cheese garlic memang sedap nak upgrade."
+  },
+  "sug_naan_cheese__naan_cheese_double": {
+   "text": "Nak try naan cheese double? Extra cheese, lagi power.",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    35.39,
+    38.01
+   ],
+   "dur": 2.88,
+   "heard": "Nak try non-cheese double. Extra cheese lagi power."
+  },
+  "sug_naan_garlic__naan_cheese_garlic": {
+   "text": "Naan cheese garlic lagi sedap, nak tambah cheese?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    39.28,
+    41.72
+   ],
+   "dur": 2.73,
+   "heard": "Naan cheese garlic lagi sedap. Nak tambah cheese."
+  },
+  "sug_nasi_ayam__nasi_ayam_bawang": {
+   "text": "Nasi ayam bawang pun popular, nak try?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    70.52,
+    72.33
+   ],
+   "dur": 2.13,
+   "heard": "Nasi ayam bawang pun popular Nak try"
+  },
+  "sug_nasi_ayam_bawang__nasi_ayam_bawang_sayur": {
+   "text": "Tambah sayur sekali? Nasi ayam bawang sayur memang favourite ramai.",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    76.63,
+    80.51
+   ],
+   "dur": 4.04,
+   "heard": "Tambah sayur sekali Nasi ayam bawang sayur Memang favourite ramai"
+  },
+  "sug_briyani_ayam__briyani_ayam_bawang_set": {
+   "text": "Briyani ayam bawang set paling laris, nak try set?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    84.88,
+    87.74
+   ],
+   "dur": 3.08,
+   "heard": "Biryani ayam bawang set paling laris nak try set,"
+  },
+  "sug_briyani_kambing__briyani_kambing_set": {
+   "text": "Briyani kambing set datang lengkap, nak ambil set?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    99.85,
+    102.25
+   ],
+   "dur": 2.72,
+   "heard": "biryani kambing set datang lengkap, nak ambil set,"
+  },
+  "sug_nasi_goreng_biasa__nasi_goreng_kampung": {
+   "text": "Nasi goreng kampung paling popular, nak tukar?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    110.22,
+    112.56
+   ],
+   "dur": 2.4,
+   "heard": "nasi goreng kampung paling popular, nak tukar"
+  },
+  "sug_nasi_goreng_cina__nasi_goreng_seafood": {
+   "text": "Nasi goreng seafood lagi best, nak upgrade?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    130.32,
+    132.68
+   ],
+   "dur": 2.65,
+   "heard": "Nasi goreng seafood lagi best Nak upgrade"
+  },
+  "sug_nasi_goreng_mamak__nasi_goreng_pattaya": {
+   "text": "Nasi goreng pattaya lagi special, nak try?",
+   "kind": "suggest",
+   "src": [
+    "up1",
+    134.04,
+    136.27
+   ],
+   "dur": 2.41,
+   "heard": "Nasi goreng pataya lagi special Nak try"
+  },
+  "sug_teh_ais__teh_ais_jumbo": {
+   "text": "Teh ais jumbo lagi puas, nak upgrade?",
+   "kind": "suggest",
+   "src": [
+    "up2",
+    34.97,
+    36.83
+   ],
+   "dur": 2.06,
+   "heard": "teh ais jumbo lagi puas nak upgrade,"
+  },
+  "sug_teh_o_ais__teh_o_limau_ais": {
+   "text": "Teh o limau ais pun refreshing, nak try?",
+   "kind": "suggest",
+   "src": [
+    "up2",
+    40.86,
+    42.92
+   ],
+   "dur": 2.35,
+   "heard": "teh o limau ais pun refreshing nak try,"
+  },
+  "sug_naan__teh_tarik": {
+   "text": "Teh tarik dengan naan memang sedap, nak tambah?",
+   "kind": "suggest",
+   "src": [
+    "up2",
+    177.96,
+    180.21
+   ],
+   "dur": 2.46,
+   "heard": "Teh tarik dengan naan memang sedap nak tambah."
+  },
+  "sug_maggi__milo_ais": {
+   "text": "Milo ais pun best dengan maggi, nak tambah?",
+   "kind": "suggest",
+   "src": [
+    "up2",
+    174.56,
+    176.84
+   ],
+   "dur": 2.28,
+   "heard": "milo ais pun best dengan Maggi nak tambah."
+  },
+  "item_teh_o_limau_ais": {
+   "text": "teh o limau ais",
+   "kind": "item",
+   "src": [
+    "base",
+    632.08,
+    633.54
+   ],
+   "dur": 1.47,
+   "heard": "Teh o limau ais."
+  },
+  "item_kopi_o": {
+   "text": "kopi o",
+   "kind": "item",
+   "src": [
+    "base",
+    671.45,
+    672.07
+   ],
+   "dur": 1.17,
+   "heard": "kopi o,"
+  },
+  "item_jumbo_kopi_o_ais": {
+   "text": "jumbo kopi o ais",
+   "kind": "item",
+   "src": [
+    "base",
+    691.21,
+    692.51
+   ],
+   "dur": 1.44,
+   "heard": "jumbo kopi o ais,"
+  },
+  "item_teh_c": {
+   "text": "teh c",
+   "kind": "item",
+   "src": [
+    "base",
+    640.45,
+    641.21
+   ],
+   "dur": 0.8,
+   "heard": "teh sen,"
+  },
+  "item_horlicks_ais": {
+   "text": "horlicks ais",
+   "kind": "item",
+   "src": [
+    "base",
+    714.07,
+    714.97
+   ],
+   "dur": 1.1,
+   "heard": "Horlix ais."
+  }
+ },
+ "items": {
+  "roti canai susu": "item_roti_canai_susu",
+  "roti canai": "item_roti_canai",
+  "roti telur bawang": "item_roti_telur_bawang",
+  "roti telur cheese": "item_roti_telur_cheese",
+  "roti telur": "item_roti_telur",
+  "roti sardin": "item_roti_sardin",
+  "roti khawin": "item_roti_khawin",
+  "roti boom kaya": "item_roti_boom_kaya",
+  "roti boom": "item_roti_boom",
+  "roti tissue": "item_roti_tissue",
+  "roti pisang cheese": "item_roti_pisang_cheese",
+  "roti pisang": "item_roti_pisang",
+  "roti planta": "item_roti_planta",
+  "roti cheese": "item_roti_cheese",
+  "roti bawang": "item_roti_bawang",
+  "roti jantan": "item_roti_jantan",
+  "roti special double": "item_roti_special_double",
+  "roti special": "item_roti_special",
+  "roti milo": "item_roti_milo",
+  "roti kaya": "item_roti_kaya",
+  "roti bakar kaya": "item_roti_bakar_kaya",
+  "roti bakar cheese": "item_roti_bakar_cheese",
+  "roti bakar": "item_roti_bakar",
+  "roti tambal": "item_roti_tambal",
+  "murtabak ayam": "item_murtabak_ayam",
+  "murtabak daging": "item_murtabak_daging",
+  "murtabak kambing": "item_murtabak_kambing",
+  "capati kua sardin": "item_capati_kua_sardin",
+  "chappathi a": "item_chappathi_a",
+  "chappathi kua sardin a": "item_chappathi_kua_sardin_a",
+  "thosai biasa": "item_thosai_biasa",
+  "thosai paper": "item_thosai_paper",
+  "thosai telur": "item_thosai_telur",
+  "tosai biasa a": "item_tosai_biasa_a",
+  "tosai masala a": "item_tosai_masala_a",
+  "naan mozzerella cheese": "item_naan_mozzerella_cheese",
+  "naan cheese garlic": "item_naan_cheese_garlic",
+  "naan cheese double": "item_naan_cheese_double",
+  "naan cheese": "item_naan_cheese",
+  "naan garlic": "item_naan_garlic",
+  "naan butter garlic": "item_naan_butter_garlic",
+  "naan butter": "item_naan_butter",
+  "naan mumtaj": "item_naan_mumtaj",
+  "naan tajmahal": "item_naan_tajmahal",
+  "naan biasa": "item_naan_biasa",
+  "nasi ayam bawang sayur": "item_nasi_ayam_bawang_sayur",
+  "nasi ayam bawang": "item_nasi_ayam_bawang",
+  "nasi ayam sayur": "item_nasi_ayam_sayur",
+  "nasi ayam rendang": "item_nasi_ayam_rendang",
+  "nasi ayam": "item_nasi_ayam",
+  "nasi putih": "item_nasi_putih",
+  "nasi daging": "item_nasi_daging",
+  "nasi lemak bungkus": "item_nasi_lemak_bungkus",
+  "nasi bujang": "item_nasi_bujang",
+  "nasi goreng ayam": "item_nasi_goreng_ayam",
+  "nasi goreng ayam mamak": "item_nasi_goreng_ayam_mamak",
+  "nasi goreng ayam kunyit": "item_nasi_goreng_ayam_kunyit",
+  "nasi goreng kampung mamak": "item_nasi_goreng_kampung_mamak",
+  "nasi putih ayam rempah sayur": "item_nasi_putih_ayam_rempah_sayur",
+  "nasi putih ikan": "item_nasi_putih_ikan",
+  "nasi ikan sayur": "item_nasi_ikan_sayur",
+  "nasi sayur": "item_nasi_sayur",
+  "nasi tambah": "item_nasi_tambah",
+  "kambing nasi putih": "item_kambing_nasi_putih",
+  "kambing nasi sayur": "item_kambing_nasi_sayur",
+  "briyani ayam bawang set": "item_briyani_ayam_bawang_set",
+  "briyani ayam bawang": "item_briyani_ayam_bawang",
+  "briyani ayam goreng set": "item_briyani_ayam_goreng_set",
+  "briyani ayam": "item_briyani_ayam",
+  "briyani kambing set": "item_briyani_kambing_set",
+  "briyani kambing": "item_briyani_kambing",
+  "briyani daging set": "item_briyani_daging_set",
+  "briyani lamb shank": "item_briyani_lamb_shank",
+  "briyani ayambawang telur": "item_briyani_ayambawang_telur",
+  "briyani kambing telur": "item_briyani_kambing_telur",
+  "nasi goreng kampung": "item_nasi_goreng_kampung",
+  "nasi goreng biasa": "item_nasi_goreng_biasa",
+  "nasi goreng mamak": "item_nasi_goreng_mamak",
+  "nasi goreng pattaya": "item_nasi_goreng_pattaya",
+  "nasi goreng seafood": "item_nasi_goreng_seafood",
+  "nasi goreng cina": "item_nasi_goreng_cina",
+  "nasi goreng daging": "item_nasi_goreng_daging",
+  "nasi goreng ikan masin": "item_nasi_goreng_ikan_masin",
+  "nasi goreng paprik ayam": "item_nasi_goreng_paprik_ayam",
+  "nasi goreng telur mata": "item_nasi_goreng_telur_mata",
+  "nasi goreng tomyam": "item_nasi_goreng_tomyam",
+  "maggi goreng telur mata": "item_maggi_goreng_telur_mata",
+  "maggi goreng kambing": "item_maggi_goreng_kambing",
+  "maggi goreng daging": "item_maggi_goreng_daging",
+  "maggi goreng ayam mamak": "item_maggi_goreng_ayam_mamak",
+  "maggi goreng ayam double": "item_maggi_goreng_ayam_double",
+  "maggi goreng basa": "item_maggi_goreng_basa",
+  "maggi goreng": "item_maggi_goreng",
+  "maggi goreng double": "item_maggi_goreng_double",
+  "maggi goreng veg": "item_maggi_goreng_veg",
+  "maggi tomyam": "item_maggi_tomyam",
+  "maggi sup": "item_maggi_sup",
+  "mee goreng telur mata": "item_mee_goreng_telur_mata",
+  "mee goreng seafood": "item_mee_goreng_seafood",
+  "mee goreng daging": "item_mee_goreng_daging",
+  "mee goreng mamak": "item_mee_goreng_mamak",
+  "mee goreng ayam mamak": "item_mee_goreng_ayam_mamak",
+  "mee goreng": "item_mee_goreng",
+  "mee goreng tampa": "item_mee_goreng_tampa",
+  "mee campur bihun": "item_mee_campur_bihun",
+  "mee sup": "item_mee_sup",
+  "rojak mee": "item_rojak_mee",
+  "bihun goreng telur mata": "item_bihun_goreng_telur_mata",
+  "bihun goreng mamak": "item_bihun_goreng_mamak",
+  "bihun goreng": "item_bihun_goreng",
+  "bihun goreng ayam mamak": "item_bihun_goreng_ayam_mamak",
+  "bihun goreng basa": "item_bihun_goreng_basa",
+  "bihun goreng singapore": "item_bihun_goreng_singapore",
+  "bihun goreng tomyam": "item_bihun_goreng_tomyam",
+  "bihun sup": "item_bihun_sup",
+  "bihun tomyam": "item_bihun_tomyam",
+  "kuey teow goreng mamak": "item_kuey_teow_goreng_mamak",
+  "kuey teow goreng basa": "item_kuey_teow_goreng_basa",
+  "kuey teow goreng telur mata": "item_kuey_teow_goreng_telur_mata",
+  "kuey teow goreng": "item_kuey_teow_goreng",
+  "kuey teow tomyam": "item_kuey_teow_tomyam",
+  "kuey teow kungfu": "item_kuey_teow_kungfu",
+  "kuey teow ladna": "item_kuey_teow_ladna",
+  "indomee goreng": "item_indomee_goreng",
+  "indomee double": "item_indomee_double",
+  "indomee kosong": "item_indomee_kosong",
+  "indomee ayam dbl": "item_indomee_ayam_dbl",
+  "ayam goreng": "item_ayam_goreng",
+  "ayam goreng kunyit": "item_ayam_goreng_kunyit",
+  "ayam bawang": "item_ayam_bawang",
+  "ayam tandoori": "item_ayam_tandoori",
+  "ayam rendang": "item_ayam_rendang",
+  "ayam kari": "item_ayam_kari",
+  "daging rendang": "item_daging_rendang",
+  "telur mata": "item_telur_mata",
+  "telur 1/2 masak": "item_telur_1_2_masak",
+  "telur 3/4 masak": "item_telur_3_4_masak",
+  "telur dadar": "item_telur_dadar",
+  "telur goreng": "item_telur_goreng",
+  "telur masin": "item_telur_masin",
+  "telur rebus": "item_telur_rebus",
+  "telur sambal": "item_telur_sambal",
+  "telur sotong besar": "item_telur_sotong_besar",
+  "telur sotong medium": "item_telur_sotong_medium",
+  "telur ikan besar": "item_telur_ikan_besar",
+  "telur ikan medium": "item_telur_ikan_medium",
+  "paprik ayam": "item_paprik_ayam",
+  "sup kosong": "item_sup_kosong",
+  "sup sayur": "item_sup_sayur",
+  "tomyam ayam": "item_tomyam_ayam",
+  "tomyam campur": "item_tomyam_campur",
+  "tomyam seafood": "item_tomyam_seafood",
+  "chicken chop": "item_chicken_chop",
+  "french fries": "item_french_fries",
+  "idly 1pc": "item_idly_1pc",
+  "rojak biasa": "item_rojak_biasa",
+  "milo": "item_milo",
+  "milo ais": "item_milo_ais",
+  "milo panas": "item_milo_panas",
+  "teh": "item_teh",
+  "teh ais": "item_teh_ais",
+  "teh ais jumbo": "item_teh_ais_jumbo",
+  "teh halia": "item_teh_halia",
+  "teh masala": "item_teh_masala",
+  "teh o": "item_teh_o",
+  "teh o ais": "item_teh_o_ais",
+  "teh o ais jumbo": "item_teh_o_ais_jumbo",
+  "teh o ais limau jumbo": "item_teh_o_ais_limau_jumbo",
+  "teh o lemon ais": "item_teh_o_lemon_ais",
+  "teh o lemon panas": "item_teh_o_lemon_panas",
+  "teh o limau": "item_teh_o_limau",
+  "teh tarik": "item_teh_tarik",
+  "kopi": "item_kopi",
+  "kopi ais": "item_kopi_ais",
+  "kopi o ais": "item_kopi_o_ais",
+  "kopi panas": "item_kopi_panas",
+  "nescafe": "item_nescafe",
+  "nescafe ais": "item_nescafe_ais",
+  "nescafe c": "item_nescafe_c",
+  "nescafe o": "item_nescafe_o",
+  "nescafe o ais": "item_nescafe_o_ais",
+  "neslo ais": "item_neslo_ais",
+  "horlicks": "item_horlicks",
+  "bandung": "item_bandung",
+  "bandung ais": "item_bandung_ais",
+  "bandung panas": "item_bandung_panas",
+  "sirap ais": "item_sirap_ais",
+  "sirap bandung ais": "item_sirap_bandung_ais",
+  "sirap limau ais": "item_sirap_limau_ais",
+  "sirap lychee ais": "item_sirap_lychee_ais",
+  "sirap panas": "item_sirap_panas",
+  "barli ais": "item_barli_ais",
+  "barli panas": "item_barli_panas",
+  "barli limau panas": "item_barli_limau_panas",
+  "lemon ais": "item_lemon_ais",
+  "lemon panas": "item_lemon_panas",
+  "limau ais": "item_limau_ais",
+  "limau ais jumbo": "item_limau_ais_jumbo",
+  "limau panas": "item_limau_panas",
+  "lychee ais": "item_lychee_ais",
+  "air kosong": "item_air_kosong",
+  "air panas": "item_air_panas",
+  "air suam": "item_air_suam",
+  "ais batu": "item_ais_batu",
+  "air tin": "item_air_tin",
+  "tube ais": "item_tube_ais",
+  "100 plus": "item_100_plus",
+  "coke tin": "item_coke_tin",
+  "apple juice": "item_apple_juice",
+  "orange juice": "item_orange_juice",
+  "watermelon juice": "item_watermelon_juice",
+  "kelapa muda": "item_kelapa_muda",
+  "honey lemon": "item_honey_lemon",
+  "extra joss angur": "item_extra_joss_angur",
+  "extra joss mangga": "item_extra_joss_mangga",
+  "extra joss ori": "item_extra_joss_ori",
+  "jumbo extra jus": "item_jumbo_extra_jus",
+  "tea masala": "item_tea_masala",
+  "bru coffee": "item_bru_coffee",
+  "carrot susu": "item_carrot_susu",
+  "cincau": "item_cincau",
+  "mineral water big": "item_mineral_water_big",
+  "mineral water small": "item_mineral_water_small",
+  "jumbo glass": "item_jumbo_glass",
+  "kambing mysur": "item_kambing_mysur",
+  "papadom": "item_papadom",
+  "ais kosong": "item_ais_kosong",
+  "teh o limau ais": "item_teh_o_limau_ais",
+  "kopi o": "item_kopi_o",
+  "jumbo kopi o ais": "item_jumbo_kopi_o_ais",
+  "teh c": "item_teh_c",
+  "horlicks ais": "item_horlicks_ais"
+ },
+ "suggestions": [
+  {
+   "when": [
+    "roti canai"
+   ],
+   "clip": "sug_roti_canai__roti_telur",
+   "offer": "roti telur",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "naan biasa"
+   ],
+   "clip": "sug_naan_biasa__naan_cheese_garlic",
+   "offer": "naan cheese garlic",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "naan cheese"
+   ],
+   "clip": "sug_naan_cheese__naan_cheese_double",
+   "offer": "naan cheese double",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "naan garlic"
+   ],
+   "clip": "sug_naan_garlic__naan_cheese_garlic",
+   "offer": "naan cheese garlic",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "nasi ayam"
+   ],
+   "clip": "sug_nasi_ayam__nasi_ayam_bawang",
+   "offer": "nasi ayam bawang",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "nasi ayam bawang"
+   ],
+   "clip": "sug_nasi_ayam_bawang__nasi_ayam_bawang_sayur",
+   "offer": "nasi ayam bawang sayur",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "briyani ayam"
+   ],
+   "clip": "sug_briyani_ayam__briyani_ayam_bawang_set",
+   "offer": "briyani ayam bawang set",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "briyani kambing"
+   ],
+   "clip": "sug_briyani_kambing__briyani_kambing_set",
+   "offer": "briyani kambing set",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "nasi goreng biasa"
+   ],
+   "clip": "sug_nasi_goreng_biasa__nasi_goreng_kampung",
+   "offer": "nasi goreng kampung",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "nasi goreng cina"
+   ],
+   "clip": "sug_nasi_goreng_cina__nasi_goreng_seafood",
+   "offer": "nasi goreng seafood",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "nasi goreng mamak"
+   ],
+   "clip": "sug_nasi_goreng_mamak__nasi_goreng_pattaya",
+   "offer": "nasi goreng pattaya",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "teh ais"
+   ],
+   "clip": "sug_teh_ais__teh_ais_jumbo",
+   "offer": "teh ais jumbo",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "teh o ais"
+   ],
+   "clip": "sug_teh_o_ais__teh_o_limau_ais",
+   "offer": "teh o limau ais",
+   "mode": "swap"
+  },
+  {
+   "when": [
+    "@naan"
+   ],
+   "clip": "sug_naan__teh_tarik",
+   "offer": "teh tarik",
+   "mode": "add"
+  },
+  {
+   "when": [
+    "@maggi"
+   ],
+   "clip": "sug_maggi__milo_ais",
+   "offer": "milo ais",
+   "mode": "add"
+  }
+ ]
+}

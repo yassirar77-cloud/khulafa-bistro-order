@@ -261,7 +261,8 @@ let pendingTranscript = null; // holds speech captured during processing
 let micRetryCount = 0;
 const MIC_MAX_RETRIES = 3;
 let inCancelMode = false; // true when waiting for cancel selection
-let upsellPending = null;  // {item, upsell_item, upsell_price} when waiting for upsell response
+let waiterState = {};     // Aisha's conversation memory (suggestions made, read-back pending...)
+let confirmTapped = false;
 
 // ===== BARGE-IN STATE =====
 let bargeInAudioCtx = null;
@@ -633,11 +634,8 @@ async function processMessage(text, alternatives) {
       table_number: TABLE
     };
 
-    // If we're waiting for upsell response, include upsell context
-    if (upsellPending) {
-      payload.upsell_pending = upsellPending;
-      upsellPending = null;  // Clear after sending
-    }
+    payload.state = waiterState;
+    if (confirmTapped) { payload.confirmed = true; confirmTapped = false; }
 
     const res = await fetch('/api/voice/chat', {
       method: 'POST',
@@ -648,6 +646,7 @@ async function processMessage(text, alternatives) {
     removeTypingIndicator();
     const data = await res.json();
     console.log('[VOICE] Engine response:', data.action, data);
+    if (data.state) waiterState = data.state;
 
     // Change 7: partial-miss re-ask — bypass normal order processing.
     // NOTE: early-return here is load-bearing. Reask payloads omit action/text,
@@ -831,16 +830,6 @@ async function processMessage(text, alternatives) {
       }
       showOrderCard(order, data.total);
 
-      // If upsell audio was included, set upsell pending for next response
-      if (data.upsell && data.upsell.has_upsell && data.upsell.suggestions && data.upsell.suggestions.length > 0) {
-        const s = data.upsell.suggestions[0];
-        upsellPending = {
-          item: s.original,
-          upsell_item: s.upsell_item,
-          upsell_price: s.upsell_price,
-        };
-        console.log('[VOICE] Upsell pending:', upsellPending);
-      }
     }
 
     // Handle confirm_order — submit to Telegram
@@ -871,7 +860,9 @@ async function processMessage(text, alternatives) {
           shouldListen = false;
           try { recognition.stop(); } catch(e) {}
           showOrderSent(orderData);
-          try { await playSingleAudio('/audio/wavs/0021.wav'); } catch(e) {}
+          waiterState = {};
+          const bye = data.audio_matches && data.audio_matches[0] && data.audio_matches[0].audio_path;
+          if (bye) { try { await playSingleAudio(bye); } catch(e) {} }
           setTimeout(() => {
             document.getElementById('orderSent').classList.remove('show');
             document.getElementById('app').style.display = '';
@@ -933,6 +924,7 @@ async function processMessage(text, alternatives) {
 async function confirmOrder() {
   document.querySelectorAll('.order-card').forEach(c => c.remove());
   pauseMic();
+  confirmTapped = true;
   await processMessage('confirm pesanan', []);
 }
 
@@ -1022,6 +1014,7 @@ function cancelItemByIndex(idx) {
 
 function cancelAll() {
   order = [];
+  waiterState = {};
   inCancelMode = false;
   const cb = document.getElementById('cancelButtons');
   if (cb) cb.remove();

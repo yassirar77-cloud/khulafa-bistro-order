@@ -1,0 +1,380 @@
+"""
+Aisha's table manners.
+
+The AI pipeline in main.py works out WHAT the customer wants.  This module
+decides HOW Aisha answers, the way a trained waiter would:
+
+  * short acknowledgement, repeat the item, then ONE follow-up
+    (either a suggestion or "ada lagi?", never both)
+  * at most two suggestions per order, none after the customer says no,
+    never something already on the order
+  * "ya" to an upgrade swaps the item, it does not add a second one
+  * before closing: offer a drink once if there is none, read the order
+    back, and only send it after the customer confirms
+
+Everything she says is built from clips in static/audio/clips (cut from the
+original voice recordings), so the text on screen and the voice always match.
+"""
+import io
+import json
+import re
+import wave
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+
+CLIP_DIR = Path(__file__).parent / "static" / "audio" / "clips"
+MAX_SUGGESTIONS_PER_ORDER = 2
+
+try:
+    _M = json.loads((CLIP_DIR / "manifest.json").read_text(encoding="utf-8"))
+except Exception as e:  # library missing -> Aisha stays text-only
+    print(f"[Waiter] clip manifest not loaded: {e}")
+    _M = {"clips": {}, "items": {}, "suggestions": []}
+
+CLIPS = _M["clips"]
+ITEM_CLIP = _M["items"]
+SUGGESTIONS = _M["suggestions"]
+
+YES = r"\b(ya|yup|yes|ok|okay|okey|boleh|nak|mau|mahu|betul|confirm|jom|can|try|tambah|upgrade|tukar|hantar|setuju)\b"
+NO = r"\b(tak|x|tidak|takpe|taknak|takyah|no|cukup|skip|pass|jangan|salah|bukan|tu\s*je|itu\s*je|itu\s*sahaja)\b"
+
+
+def _menu():
+    from order_engine import MENU
+    return MENU
+
+
+def _key(name):
+    return (name or "").lower().strip()
+
+
+def _is_drink(name):
+    item = _menu().get(_key(name))
+    return bool(item) and item.get("category") == "drink"
+
+
+def has_drink(order):
+    return any(_is_drink(i.get("name")) for i in order)
+
+
+def yes_no(speech):
+    """'yes' / 'no' for a short answer, None when the customer said something else."""
+    s = _key(speech)
+    s = re.sub(r"[^\w\s]", " ", s)
+    if len(s.split()) > 5:
+        return None
+    no = bool(re.search(NO, s))
+    yes = bool(re.search(YES, s))
+    if no:
+        return "no"
+    if yes:
+        return "yes"
+    return None
+
+
+# ── speech building ─────────────────────────────────────────────────────
+
+def say_url(clip_ids):
+    ids = [c for c in clip_ids if c in CLIPS]
+    return "/api/voice/say?c=" + ",".join(ids) if ids else None
+
+
+def audio_matches(clip_ids):
+    url = say_url(clip_ids)
+    return [{"audio_path": url, "audio_exists": True}] if url else []
+
+
+@lru_cache(maxsize=512)
+def render(ids_csv):
+    """Join clips into one WAV so Aisha speaks in one breath, not clip by clip."""
+    ids = [c for c in ids_csv.split(",") if c in CLIPS]
+    if not ids:
+        return None
+    out = io.BytesIO()
+    params = None
+    frames = []
+    prev_kind = None
+    for cid in ids:
+        with wave.open(str(CLIP_DIR / f"{cid}.wav"), "rb") as w:
+            if params is None:
+                params = (w.getnchannels(), w.getsampwidth(), w.getframerate())
+            kind = CLIPS[cid].get("kind")
+            if prev_kind is not None:
+                # item + its quantity run together; a new sentence gets a breath
+                gap = 0.05 if kind == "number" else 0.11 if (kind == "item" and prev_kind in ("item", "number")) else 0.2
+                frames.append(b"\x00" * (int(params[2] * gap) * params[0] * params[1]))
+            frames.append(w.readframes(w.getnframes()))
+            prev_kind = kind
+    with wave.open(out, "wb") as w:
+        w.setnchannels(params[0]); w.setsampwidth(params[1]); w.setframerate(params[2])
+        w.writeframes(b"".join(frames))
+    return out.getvalue()
+
+
+def item_clips(name, qty=1):
+    cid = ITEM_CLIP.get(_key(name))
+    if not cid:
+        return []
+    out = [cid]
+    if 1 < int(qty or 1) <= 10:
+        out.append(f"num_{int(qty)}")
+    return out
+
+
+def _item_text(i):
+    q = int(i.get("qty", 1) or 1)
+    return f"{i['name']} {q}" if q > 1 else i["name"]
+
+
+def _txt(cid):
+    return CLIPS.get(cid, {}).get("text", "")
+
+
+def _pick(options, state, slot):
+    """Rotate through wordings so she doesn't repeat the same line every turn."""
+    n = state.get("turn", 0)
+    opts = [o for o in options if o in CLIPS] or options
+    return opts[(n + slot) % len(opts)]
+
+
+def _more(state):
+    return _pick(["more_1", "more_2", "more_4", "more_3"], state, 0)
+
+
+def _ack(state):
+    return _pick(["ack_catat", "ack_noted"], state, 0)
+
+
+def _reply(result, clips, text, state, action=None, **extra):
+    result = dict(result)
+    result.pop("upsell", None)
+    result.pop("upsell_audio", None)
+    result["text"] = text
+    result["audio_matches"] = audio_matches(clips)
+    result["has_audio"] = bool(result["audio_matches"])
+    if action:
+        result["action"] = action
+    state["turn"] = state.get("turn", 0) + 1
+    result["state"] = state
+    result["waiter"] = True
+    result.update(extra)
+    return result
+
+
+def _base(order):
+    return {"new_items": [], "extracted_items": [], "order": order,
+            "total": round(sum(i["price"] * i["qty"] for i in order), 2), "pipeline": "waiter"}
+
+
+# ── suggestions ─────────────────────────────────────────────────────────
+
+def pick_suggestion(new_items, order, state):
+    if len(new_items) != 1 or state.get("declined"):
+        return None
+    if state.get("n_sug", 0) >= MAX_SUGGESTIONS_PER_ORDER:
+        return None
+    key = _key(new_items[0]["name"])
+    in_order = {_key(i["name"]) for i in order}
+    offered = set(state.get("offered", []))
+    menu = _menu()
+
+    def ok(s):
+        return s["offer"] in menu and s["offer"] not in in_order and s["offer"] not in offered and s["clip"] in CLIPS
+
+    for s in SUGGESTIONS:                       # exact upgrade for this item
+        if key in s["when"] and ok(s):
+            return s
+    if _is_drink(key) or has_drink(order):
+        return None
+    for s in SUGGESTIONS:                       # drink pairing for a food family
+        fam = [w[1:] for w in s["when"] if w.startswith("@")]
+        if any(key.startswith(f) for f in fam) and ok(s):
+            return s
+    return None
+
+
+# ── replies ─────────────────────────────────────────────────────────────
+
+def greeting():
+    hour = datetime.now(timezone(timedelta(hours=8))).hour   # Malaysia time
+    if 5 <= hour < 12:
+        clips = ["greet_pagi"]
+    elif 12 <= hour < 15:
+        clips = ["greet_tengahari"]
+    elif 15 <= hour < 19:
+        clips = ["greet_petang", "ask_order"]
+    else:
+        clips = ["greet_malam", "ask_order"]
+    text = " ".join(_txt(c) for c in clips) or "Selamat datang ke Khulafa Bistro! Nak order apa?"
+    return {"text": text, "audio_matches": audio_matches(clips), "has_audio": bool(say_url(clips))}
+
+
+def _readback(order, state):
+    state["awaiting"] = "confirm"
+    clips = ["readback"]
+    for i in order:
+        clips += item_clips(i["name"], i.get("qty", 1))
+    clips.append("is_correct")
+    text = "Saya ulang pesanan ya: " + ", ".join(_item_text(i) for i in order) + ". Betul ke pesanan ni?"
+    return _reply(_base(order), clips, text, state, action="readback")
+
+
+def _close(order, state):
+    """Customer is done: offer a drink once, then read the order back."""
+    if not order:
+        return _reply(_base(order), ["ask_order"], _txt("ask_order"), state, action="none")
+    if not has_drink(order) and not state.get("drink_asked"):
+        state["drink_asked"] = True
+        state["awaiting"] = "drink"
+        return _reply(_base(order), ["add_drink"], _txt("add_drink"), state, action="ask_drink")
+    return _readback(order, state)
+
+
+def _send(order, state):
+    clips = ["sent_kitchen", "wait", "thanks"]
+    text = " ".join(_txt(c) for c in clips)
+    r = _reply(_base(order), clips, text, {}, action="confirm_order")
+    r["state"] = {}                                  # next customer starts fresh
+    return r
+
+
+def before(speech, order, state, confirmed=False):
+    """Handle answers to Aisha's own questions. Returns a reply, or None to
+    let the AI pipeline understand the message."""
+    order = list(order or [])
+    if confirmed:                                   # tapped the Confirm button
+        return _send(order, state) if order else _close(order, state)
+
+    offer = state.pop("offer", None)
+    awaiting = state.pop("awaiting", None)
+    ans = yes_no(speech)
+
+    if offer:
+        if ans == "yes":
+            menu = _menu()
+            okey, trig = offer["offer"], offer.get("trigger")
+            new = {"name": okey.title(), "qty": 1, "price": menu[okey]["price"], "modifiers": []}
+            if offer.get("mode") == "swap":
+                for idx, it in enumerate(order):
+                    if _key(it["name"]) == trig:
+                        new["qty"] = it.get("qty", 1)
+                        new["modifiers"] = it.get("modifiers", [])
+                        order[idx] = new
+                        break
+                else:
+                    order.append(new)
+            else:
+                order.append(new)
+            ack = _ack(state)
+            more = _more(state)
+            clips = [ack] + item_clips(new["name"], new["qty"]) + [more]
+            text = f"{_txt(ack)} {_item_text(new)}. {_txt(more)}"
+            r = _base(order)
+            r["new_items"] = [new]
+            return _reply(r, clips, text, state, action="add_items", upsell_accepted=True)
+        if ans == "no":
+            state["declined"] = True
+            more = _more(state)
+            return _reply(_base(order), ["takpe", more], f"{_txt('takpe')} {_txt(more)}", state, action="upsell_declined")
+        return None                                 # they moved on; so do we
+
+    if awaiting == "drink":
+        if ans == "no":
+            return _readback(order, state)
+        if ans == "yes":
+            state["awaiting"] = "drink"
+            return _reply(_base(order), ["ask_drink"], _txt("ask_drink"), state, action="ask_drink")
+        return None
+
+    if awaiting == "confirm":
+        if ans == "yes":
+            return _send(order, state)
+        if ans == "no":
+            return _reply(_base(order), ["ack_noted", "more_2"], f"{_txt('ack_noted')} {_txt('more_2')}", state, action="none")
+        return None
+    return None
+
+
+def after(result, speech, state):
+    """Re-voice the AI pipeline's result as a waiter would say it."""
+    if not isinstance(result, dict) or result.get("status") == "reask":
+        return result
+    action = result.get("action")
+    order = result.get("order") or []
+    new_items = result.get("new_items") or []
+    s = _key(speech)
+
+    if action == "add_items" and new_items:
+        ack = _ack(state)
+        clips = [ack]
+        for i in new_items:
+            clips += item_clips(i["name"], i.get("qty", 1))
+        text = f"{_txt(ack)} " + ", ".join(_item_text(i) for i in new_items) + "."
+        sug = pick_suggestion(new_items, order, state)
+        if sug:
+            state["offer"] = {"offer": sug["offer"], "mode": sug["mode"], "trigger": _key(new_items[0]["name"])}
+            state["n_sug"] = state.get("n_sug", 0) + 1
+            state["offered"] = state.get("offered", []) + [sug["offer"]]
+            clips.append(sug["clip"])
+            text += " " + _txt(sug["clip"])
+        else:
+            more = _more(state)
+            clips.append(more)
+            text += " " + _txt(more)
+        return _reply(result, clips, text, state)
+
+    if action in ("confirm_order", "confirm"):
+        return _close(order, state)
+
+    if action in ("cancel_item", "cancel_by_index"):
+        more = _more(state)
+        tail = [more] if order else ["ask_order"]
+        clips = ["cancel_that"] + tail
+        return _reply(result, clips, " ".join(_txt(c) for c in clips), state)
+
+    if action == "cancel_all":
+        clips = ["removed", "ask_order"]
+        r = _reply(result, clips, " ".join(_txt(c) for c in clips), {})
+        r["state"] = {}
+        return r
+
+    if action == "change_item":
+        add = result.get("add_item") or {}
+        more = _more(state)
+        clips = ["changed"] + item_clips(add.get("name"), add.get("qty", 1)) + [more]
+        text = _txt("changed") + (f" {_item_text(add)}." if add.get("name") else "") + " " + _txt(more)
+        return _reply(result, clips, text, state)
+
+    if action == "cancel_request":
+        if not order:
+            return _reply(result, ["ask_order"], _txt("ask_order"), state)
+        return _reply(result, ["which_one"], _txt("which_one"), state)
+
+    if action == "disambiguate":
+        result = dict(result)
+        result["audio_matches"] = audio_matches(["which_one"])
+        result["has_audio"] = bool(result["audio_matches"])
+        result["state"] = state
+        return result
+
+    if action == "unclear":
+        c = _pick(["unclear_1", "unclear_2", "unclear_3"], state, 0)
+        return _reply(result, [c], _txt(c), state)
+
+    # free conversation: use a recorded line where one fits, else text only
+    if re.search(r"\b(sedap|recommend|cadang|best|popular|laris|special)\b", s):
+        return _reply(result, ["recommend"], _txt("recommend"), state)
+    if re.search(r"\b(terima\s*kasih|thank|thanks|tq)\b", s):
+        return _reply(result, ["thanks"], _txt("thanks"), state)
+    if re.search(r"\b(hi|hello|helo|hey|assalamualaikum|salam|selamat)\b", s):
+        c = "ask_order" if not order else _more(state)
+        return _reply(result, [c], _txt(c), state)
+    result = dict(result)
+    result["audio_matches"] = []        # never play the old mis-cut recordings
+    result["has_audio"] = False
+    result.pop("upsell", None)
+    result.pop("upsell_audio", None)
+    state["turn"] = state.get("turn", 0) + 1
+    result["state"] = state
+    return result
