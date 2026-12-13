@@ -23,7 +23,8 @@ services:
         sync: false
       - key: OWNER_CHAT_ID
         sync: false
-      # Supabase Postgres (session pooler URL, user bistro_app.<project-ref>).
+      # Supabase project khulafa-voice-order: Connect -> Session pooler URL.
+      # The app creates its tables (schema `bistro`) on first start.
       # Leave unset to fall back to the local SQLite file.
       - key: DATABASE_URL
         sync: false
