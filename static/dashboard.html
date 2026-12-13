@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khulafa Bistro — Order Dashboard</title>
+<style>
+  :root {
+    --bg: #111418; --panel: #1b2027; --card: #222831; --line: #2f3742;
+    --text: #eef1f5; --muted: #9aa5b4;
+    --new: #3b82f6; --prep: #f59e0b; --ready: #22c55e; --late: #ef4444; --done: #64748b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel);
+           border-bottom: 1px solid var(--line); padding: 10px 14px;
+           display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  h1 { font-size: 18px; margin: 0 12px 0 0; white-space: nowrap; }
+  .tabs button, .ctl, select { background: var(--card); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 8px 12px; font-size: 15px; cursor: pointer; }
+  .tabs button.on { background: var(--text); color: var(--bg); font-weight: 700; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+          padding: 4px 10px; font-size: 13px; color: var(--muted); }
+  .stat b { color: var(--text); font-size: 16px; margin-left: 4px; }
+  #clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; }
+  #conn { width: 10px; height: 10px; border-radius: 50%; background: var(--ready); display: inline-block; }
+  #conn.off { background: var(--late); }
+
+  main { padding: 14px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .empty { color: var(--muted); text-align: center; padding: 60px 0; font-size: 20px; }
+
+  .ticket { background: var(--card); border: 1px solid var(--line); border-top: 6px solid var(--new);
+            border-radius: 10px; display: flex; flex-direction: column; min-height: 220px; }
+  .ticket.preparing { border-top-color: var(--prep); }
+  .ticket.ready { border-top-color: var(--ready); }
+  .ticket.completed, .ticket.cancelled { border-top-color: var(--done); opacity: .85; }
+  .ticket.fresh { animation: flash 1s ease-in-out 3; }
+  @keyframes flash { 50% { box-shadow: 0 0 0 4px var(--new); } }
+
+  .t-head { display: flex; align-items: baseline; justify-content: space-between;
+            padding: 10px 12px 6px; gap: 8px; }
+  .t-table { font-size: 30px; font-weight: 800; letter-spacing: .5px; }
+  .t-queue { font-size: 13px; color: var(--muted); }
+  .t-timer { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .t-timer.warn { color: var(--prep); }
+  .t-timer.late { color: var(--late); }
+  .t-meta { padding: 0 12px 8px; font-size: 12px; color: var(--muted);
+            display: flex; justify-content: space-between; border-bottom: 1px dashed var(--line); }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }
+  .badge.pending { background: var(--new); }
+  .badge.preparing { background: var(--prep); color: #111; }
+  .badge.ready { background: var(--ready); color: #111; }
+  .badge.completed, .badge.cancelled { background: var(--done); }
+
+  ul.items { list-style: none; margin: 0; padding: 8px 12px; flex: 1; }
+  ul.items li { padding: 5px 0; font-size: 17px; display: flex; gap: 8px; border-bottom: 1px solid #262d36; }
+  ul.items li:last-child { border-bottom: 0; }
+  .qty { font-weight: 800; min-width: 34px; color: #fff; }
+  .note { display: block; font-size: 13px; color: #fbbf24; }
+  .t-total { padding: 4px 12px 8px; font-size: 13px; color: var(--muted); text-align: right; }
+
+  .actions { display: flex; gap: 6px; padding: 0 10px 10px; }
+  .actions button { flex: 1; border: 0; border-radius: 8px; padding: 12px 6px; font-size: 16px;
+                    font-weight: 700; cursor: pointer; color: #111; }
+  .b-prep { background: var(--prep); }
+  .b-ready { background: var(--ready); }
+  .b-done { background: #e2e8f0; }
+  .b-cancel { flex: 0 0 auto !important; background: transparent !important; color: var(--muted) !important;
+              border: 1px solid var(--line) !important; font-size: 13px !important; }
+  .b-recall { background: var(--new); color: #fff !important; }
+  button:disabled { opacity: .5; cursor: wait; }
+
+  #pinbox { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none;
+            align-items: center; justify-content: center; z-index: 20; }
+  #pinbox form { background: var(--panel); padding: 24px; border-radius: 12px; display: grid; gap: 12px; width: 280px; }
+  #pinbox input { font-size: 22px; padding: 10px; border-radius: 8px; border: 1px solid var(--line);
+                  background: var(--card); color: var(--text); text-align: center; letter-spacing: 6px; }
+  #pinbox button { padding: 10px; font-size: 16px; border-radius: 8px; border: 0; background: var(--ready); font-weight: 700; }
+  #pinerr { color: var(--late); font-size: 13px; min-height: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ Khulafa Bistro <span id="conn" title="Connection"></span></h1>
+  <div class="tabs">
+    <button id="tab-active" class="on">Aktif</button>
+    <button id="tab-done">Selesai hari ini</button>
+  </div>
+  <select id="tableFilter" aria-label="Filter meja"><option value="">Semua meja</option></select>
+  <button class="ctl" id="soundBtn">🔔 Bunyi: ON</button>
+  <div class="stats">
+    <div class="stat">Baru<b id="s-new">0</b></div>
+    <div class="stat">Masak<b id="s-prep">0</b></div>
+    <div class="stat">Siap<b id="s-ready">0</b></div>
+    <div class="stat">Order hari ini<b id="s-orders">0</b></div>
+    <div class="stat">Jualan<b id="s-sales">RM0.00</b></div>
+  </div>
+  <div id="clock">--:--</div>
+</header>
+
+<main>
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" style="display:none">Tiada order 🎉</div>
+</main>
+
+<div id="pinbox">
+  <form id="pinform">
+    <div style="font-weight:700">Masukkan PIN dashboard</div>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <div id="pinerr"></div>
+    <button type="submit">Masuk</button>
+  </form>
+</div>
+
+<script>
+(() => {
+  const POLL_MS = 3000;
+  const WARN_MIN = 7;   // amber after 7 minutes
+  const LATE_MIN = 12;  // red after 12 minutes
+
+  let view = 'active';
+  let pin = localStorage.getItem('kds_pin') || '';
+  let soundOn = localStorage.getItem('kds_sound') !== 'off';
+  let knownIds = null;       // Set of active order ids seen so far
+  let lastOrders = [];
+  let audioCtx = null;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ---------- sound ----------
+  function beep() {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25].forEach(t => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.type = 'sine';
+        g.gain.setValueAtTime(0.25, audioCtx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + t + 0.2);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.2);
+      });
+    } catch (e) {}
+  }
+  function renderSoundBtn() { $('soundBtn').textContent = soundOn ? '🔔 Bunyi: ON' : '🔕 Bunyi: OFF'; }
+  $('soundBtn').onclick = () => {
+    soundOn = !soundOn; localStorage.setItem('kds_sound', soundOn ? 'on' : 'off');
+    renderSoundBtn(); if (soundOn) beep();   // also unlocks audio on first tap
+  };
+  renderSoundBtn();
+
+  // ---------- api ----------
+  async function api(path, opts = {}) {
+    const headers = Object.assign({'Content-Type': 'application/json'}, opts.headers || {});
+    if (pin) headers['X-KDS-PIN'] = pin;
+    const res = await fetch(path, Object.assign({}, opts, {headers}));
+    if (res.status === 401) { askPin('PIN salah'); throw new Error('pin'); }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  function askPin(msg) {
+    $('pinerr').textContent = msg || '';
+    $('pinbox').style.display = 'flex';
+    $('pin').focus();
+  }
+  $('pinform').onsubmit = e => {
+    e.preventDefault();
+    pin = $('pin').value.trim();
+    localStorage.setItem('kds_pin', pin);
+    $('pinbox').style.display = 'none';
+    load();
+  };
+
+  // ---------- time ----------
+  function minsSince(iso) { return iso ? (Date.now() - new Date(iso).getTime()) / 60000 : 0; }
+  function fmtElapsed(iso) {
+    const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    const m = Math.floor(s / 60), r = s % 60;
+    return m >= 60 ? `${Math.floor(m/60)}j ${m%60}m` : `${m}:${String(r).padStart(2,'0')}`;
+  }
+  function fmtClock(iso) {
+    return new Date(iso).toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit'});
+  }
+
+  // ---------- render ----------
+  const LABEL = {pending: 'Baru', preparing: 'Masak', ready: 'Siap', completed: 'Selesai', cancelled: 'Batal'};
+
+  function actionButtons(o) {
+    if (view === 'done') {
+      return `<button class="b-recall" data-id="${o.id}" data-to="ready">↩ Recall</button>`;
+    }
+    const cancel = `<button class="b-cancel" data-id="${o.id}" data-to="cancelled" data-confirm="1">✕</button>`;
+    if (o.status === 'pending')   return `<button class="b-prep"  data-id="${o.id}" data-to="preparing">Mula masak</button>${cancel}`;
+    if (o.status === 'preparing') return `<button class="b-ready" data-id="${o.id}" data-to="ready">Siap ✓</button>${cancel}`;
+    if (o.status === 'ready')     return `<button class="b-done"  data-id="${o.id}" data-to="completed">Dah hantar</button>${cancel}`;
+    return '';
+  }
+
+  function ticketHtml(o, fresh) {
+    const items = o.items.map(i => `
+      <li><span class="qty">${esc(i.qty)}×</span>
+        <span>${esc(i.name)}${i.note ? `<span class="note">⚠ ${esc(i.note)}</span>` : ''}</span></li>`).join('');
+    const tableLabel = o.table_number ? `Meja ${esc(o.table_number)}` : esc(o.customer_name || o.order_type || '—');
+    const timer = view === 'done' ? '' :
+      `<div class="t-timer" data-created="${esc(o.created_at)}">${fmtElapsed(o.created_at)}</div>`;
+    return `
+      <div class="ticket ${esc(o.status)} ${fresh ? 'fresh' : ''}">
+        <div class="t-head">
+          <div>
+            <div class="t-table">${tableLabel}</div>
+            <div class="t-queue">${o.queue_no ? '#' + o.queue_no + ' · ' : ''}${esc(o.order_number)}</div>
+          </div>
+          ${timer}
+        </div>
+        <div class="t-meta">
+          <span>${o.created_at ? fmtClock(o.created_at) : ''}${o.order_source === 'voice_qr' ? ' · 🎤 voice' : ''}</span>
+          <span class="badge ${esc(o.status)}">${LABEL[o.status] || esc(o.status)}</span>
+        </div>
+        <ul class="items">${items || '<li style="color:var(--muted)">(tiada item)</li>'}</ul>
+        <div class="t-total">RM${Number(o.total || 0).toFixed(2)}</div>
+        <div class="actions">${actionButtons(o)}</div>
+      </div>`;
+  }
+
+  function render(orders, freshIds) {
+    const grid = $('grid');
+    grid.innerHTML = orders.map(o => ticketHtml(o, freshIds.has(o.id))).join('');
+    $('empty').style.display = orders.length ? 'none' : 'block';
+    tickTimers();
+  }
+
+  function tickTimers() {
+    document.querySelectorAll('.t-timer').forEach(el => {
+      const c = el.dataset.created;
+      el.textContent = fmtElapsed(c);
+      const m = minsSince(c);
+      el.classList.toggle('late', m >= LATE_MIN);
+      el.classList.toggle('warn', m >= WARN_MIN && m < LATE_MIN);
+    });
+    $('clock').textContent = new Date().toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  }
+
+  function updateTableFilter(orders) {
+    const sel = $('tableFilter'), cur = sel.value;
+    const tables = new Set([...sel.options].map(o => o.value).filter(Boolean));
+    orders.forEach(o => o.table_number && tables.add(o.table_number));
+    const sorted = [...tables].sort();
+    sel.innerHTML = '<option value="">Semua meja</option>' +
+      sorted.map(t => `<option value="${esc(t)}">Meja ${esc(t)}</option>`).join('');
+    sel.value = cur;
+  }
+
+  function renderSummary(s) {
+    $('s-new').textContent = s.new_count;
+    $('s-prep').textContent = s.preparing_count;
+    $('s-ready').textContent = s.ready_count;
+    $('s-orders').textContent = s.orders_today;
+    $('s-sales').textContent = 'RM' + Number(s.sales_today).toFixed(2);
+  }
+
+  // ---------- load ----------
+  let loading = false;
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const table = $('tableFilter').value;
+      const q = new URLSearchParams({view});
+      if (table) q.set('table', table);
+      const data = await api('/api/kds/orders?' + q);
+      $('conn').classList.remove('off');
+
+      const fresh = new Set();
+      if (view === 'active') {
+        const ids = new Set(data.orders.map(o => o.id));
+        if (knownIds) {
+          data.orders.forEach(o => { if (!knownIds.has(o.id) && o.status === 'pending') fresh.add(o.id); });
+          if (fresh.size) beep();
+        }
+        knownIds = ids;
+      }
+      lastOrders = data.orders;
+      updateTableFilter(data.orders);
+      renderSummary(data.summary);
+      render(data.orders, fresh);
+    } catch (e) {
+      if (e.message !== 'pin') $('conn').classList.add('off');
+    } finally {
+      loading = false;
+    }
+  }
+
+  // ---------- events ----------
+  $('grid').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-id]');
+    if (!b) return;
+    if (b.dataset.confirm && !confirm('Batalkan order ini?')) return;
+    b.disabled = true;
+    try {
+      await api(`/api/kds/orders/${b.dataset.id}/status`, {
+        method: 'POST', body: JSON.stringify({status: b.dataset.to})
+      });
+    } catch (err) {
+      if (err.message !== 'pin') alert('Gagal kemaskini. Cuba lagi.');
+    }
+    load();
+  });
+
+  function setView(v) {
+    view = v;
+    $('tab-active').classList.toggle('on', v === 'active');
+    $('tab-done').classList.toggle('on', v === 'done');
+    load();
+  }
+  $('tab-active').onclick = () => setView('active');
+  $('tab-done').onclick = () => setView('done');
+  $('tableFilter').onchange = load;
+
+  // ---------- start ----------
+  fetch('/api/kds/config').then(r => r.json()).then(cfg => {
+    if (cfg.pin_required && !pin) askPin(); else load();
+  }).catch(load);
+  setInterval(load, POLL_MS);
+  setInterval(tickTimers, 1000);
+})();
+</script>
+</body>
+</html>

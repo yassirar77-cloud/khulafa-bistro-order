@@ -39,6 +39,13 @@ def migrate():
     except sqlite3.OperationalError:
         pass  # Column already exists
 
+    # Store the spoken item name on each order line so the kitchen dashboard
+    # can show items that didn't match a menu_items row (menu_item_id = 0).
+    try:
+        cursor.execute('ALTER TABLE order_items ADD COLUMN item_name TEXT')
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+
     conn.commit()
     conn.close()
     print("Migration completed: restaurant_tables created, orders table updated.")

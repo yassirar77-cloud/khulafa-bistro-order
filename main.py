@@ -1,3 +1,4 @@
+import random
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -509,6 +510,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Kitchen / manager live order dashboard (/dashboard)
+from kds import router as kds_router
+app.include_router(kds_router)
+
 # Mount static files
 if os.path.exists("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -525,6 +530,12 @@ def read_index():
 # Create uploads directory
 if not os.path.exists("uploads"):
     os.makedirs("uploads")
+
+def new_order_number() -> str:
+    """KB + timestamp to the millisecond + random suffix, so two tables ordering
+    in the same second never collide on the UNIQUE order_number column."""
+    now = datetime.now()
+    return f"KB{now.strftime('%Y%m%d%H%M%S')}{now.microsecond // 1000:03d}{random.randint(0, 99):02d}"
 
 # Database helper
 def get_db():
@@ -595,7 +606,7 @@ async def create_order(order: CreateOrder):
     cursor = conn.cursor()
 
     # Generate order number
-    order_number = f"KB{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    order_number = new_order_number()
 
     # Calculate total price
     total_price = 0
@@ -2273,7 +2284,7 @@ async def submit_voice_order(request: Request):
     # Save order to database
     conn = get_db()
     cursor = conn.cursor()
-    order_number = f"KB{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    order_number = new_order_number()
 
     total_price = sum(i.get('price', 0) * i.get('qty', 1) for i in items)
 
@@ -2294,9 +2305,9 @@ async def submit_voice_order(request: Request):
         item_note = ', '.join(i.get('modifiers', [])) if i.get('modifiers') else None
 
         cursor.execute('''
-            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (order_id, menu_item_id, i.get('qty', 1), item_price, item_note))
+            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note, item_name)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (order_id, menu_item_id, i.get('qty', 1), item_price, item_note, i.get('name')))
 
     conn.commit()
     conn.close()
@@ -2353,7 +2364,7 @@ async def voice_submit_order(req: VoiceSubmitOrder):
         conn.close()
         raise HTTPException(status_code=404, detail="Table not found")
 
-    order_number = f"KB{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    order_number = new_order_number()
 
     # Calculate total from items
     total_price = sum(item.price * item.quantity for item in req.items)
@@ -2377,9 +2388,9 @@ async def voice_submit_order(req: VoiceSubmitOrder):
         item_note = ', '.join(item.modifiers) if item.modifiers else None
 
         cursor.execute('''
-            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (order_id, menu_item_id, item.quantity, item_price, item_note))
+            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note, item_name)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (order_id, menu_item_id, item.quantity, item_price, item_note, item.name))
 
     conn.commit()
     conn.close()
