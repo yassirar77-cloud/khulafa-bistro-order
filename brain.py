@@ -248,6 +248,43 @@ def repair(data, speech):
     return data
 
 
+def no_stand_ins(data, speech, alternatives=None):
+    """"ikan bakar satu" when the menu has no ikan bakar: the AI may report it as not on the menu AND
+    add "ikan goreng" in its place ("nasi ayam penyet" -> "nasi ayam"). A dish the customer did not
+    name is never added as a stand-in: an added item that shares a word with an unmatched dish, and
+    was not said anywhere outside that dish's own words, is dropped."""
+    unmatched = [hearing.words(str(u)) for u in data.get("unmatched") or []]
+    if not unmatched:
+        return data
+
+    def outside_unmatched(text):
+        """The words of the sentence that are not part of the unmatched dishes themselves."""
+        toks = hearing.words(text)
+        for u in unmatched:
+            for i in range(len(toks) - len(u) + 1):
+                if u and toks[i:i + len(u)] == u:
+                    toks = toks[:i] + toks[i + len(u):]
+                    break
+        return set(toks) | set(hearing.as_menu_words(toks))
+
+    heard = outside_unmatched(speech)
+    for a in alternatives or []:
+        heard |= outside_unmatched(str((a.get("text") if isinstance(a, dict) else a) or ""))
+    hinted = {name for _, name in hearing.hints(speech)}
+    keep = []
+    for o in data.get("ops") or []:
+        name = str(o.get("item") or "").lower()
+        if o.get("op") == "add" and name and name not in hinted:
+            words = name.split()
+            unsaid = [w for w in words if w not in heard]
+            if unsaid and any(set(words) & set(u) for u in unmatched):
+                print(f"[Brain] '{name}' was not asked for (stand-in for {data['unmatched']}): dropped")
+                continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
 def exact_names_win(data, speech, alternatives=None):
     """The transcript says "teh c ais" word for word but the AI wrote "kopi c ais": the customer's
     words win. Only when the AI's item was not said, and an item that WAS said word for word is
@@ -349,6 +386,7 @@ def check(data, speech, alternatives, order):
         else:
             keep.append(o)
     data["ops"] = keep
+    data = no_stand_ins(data, speech, alternatives)                 # never a substitute for a dish we lack
     data = exact_names_win(data, speech, alternatives)             # names said word for word win
     data = repair(data, speech)                                    # a note that names an item is an item
     data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it

@@ -232,3 +232,22 @@ def test_checks_found_with_the_backup_ai():
     assert out["ops"][0] == {"op": "remove", "item": "teh ais", "qty": None} and out["ops"][1]["item"] == "air suam"
     out = run("eh tak jadi teh ais, bagi air suam je", [{"op": "replace", "item": "teh ais", "with": "air suam"}], [line("teh ais")])
     assert [o["op"] for o in out["ops"]] == ["replace"]
+
+
+def test_no_stand_in_for_a_dish_that_is_not_on_the_menu():
+    import brain
+    add = lambda name, **kw: dict({"op": "add", "item": name, "qty": 1, "notes": []}, **kw)
+    out = brain.check(data([add("ikan goreng"), add("teh ais")], unmatched=["ikan bakar"]),
+                      "ikan bakar satu dengan teh ais", [], [])
+    assert [o["item"] for o in out["ops"]] == ["teh ais"] and out["unmatched"] == ["ikan bakar"]
+    # items that were said, or heard as a sound-alike, stay even next to an unmatched dish
+    out = brain.check(data([add("ikan goreng"), add("teh ais")], unmatched=["ikan bakar"]),
+                      "ikan goreng satu, ikan bakar satu, teh ais", [], [])
+    assert [o["item"] for o in out["ops"]] == ["ikan goreng", "teh ais"]
+    out = brain.check(data([add("nasi ayam")], unmatched=["nasi ayam penyet"]), "nasi ayam penyet satu", [], [])
+    assert out["ops"] == [] and out["unmatched"] == ["nasi ayam penyet"]
+    out = brain.check(data([add("nasi ayam")], unmatched=["nasi ayam penyet"]), "nasi ayam satu, nasi ayam penyet satu", [], [])
+    assert [o["item"] for o in out["ops"]] == ["nasi ayam"]
+    out = brain.check(data([add("barli panas"), add("limau ais", notes=["tak nak biji"])], unmatched=["limau bali"]),
+                      "saya nak barli panas dengan lima ais tak nak biji, limau bali", [], [])
+    assert [o["item"] for o in out["ops"]] == ["barli panas", "limau ais"]
