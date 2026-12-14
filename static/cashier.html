@@ -50,6 +50,7 @@
   #pinbox input { font-size:24px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0d1014; color:var(--text); text-align:center; }
   #pinbox button, #start button { padding:14px 22px; font-size:18px; border-radius:10px; border:0; background:var(--go); color:#fff; font-weight:700; cursor:pointer; }
   #pinerr { color:#f87171; font-size:14px; min-height:18px; }
+  #sndwarn { background:#dc2626; color:#fff; font-weight:800; font-size:20px; text-align:center; padding:14px; cursor:pointer; }
   .onote { margin: 0 14px 10px; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; font-size: 16px; }
 </style>
 </head>
@@ -65,6 +66,7 @@
     <span id="conn"></span><span id="clock"></span>
   </div>
 </header>
+<div id="sndwarn" hidden>🔇 Bunyi belum hidup — TEKAN SINI untuk hidupkan bunyi</div>
 <main><div id="grid" class="grid"></div><div id="empty" class="empty" hidden></div></main>
 
 <div id="start"><button id="startBtn">Tekan untuk mula (hidupkan bunyi)</button></div>
@@ -94,14 +96,33 @@
     $('pinbox').style.display = 'none'; unlock(); load(); };
 
   function unlock() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
-  function ding() {
+  // Loud two-tone bell, then a spoken "Order baru, meja 5"
+  function bell(times) {
     if (!sound || !actx) return;
-    [0, .22, .44].forEach(d => { const o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
-      const t = actx.currentTime + d; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .02);
-      g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.start(t); o.stop(t + .2); });
+    try { actx.resume(); } catch (e) {}
+    for (let k = 0; k < times; k++) [[0, 988], [.28, 784]].forEach(([d, f]) => ['square', 'sine'].forEach(type => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + k * .7 + d, peak = type === 'square' ? .35 : .9;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.start(t); o.stop(t + .28); }));
   }
-  $('snd').onclick = () => { sound = !sound; localStorage.setItem('cashier_sound', sound ? 'on' : 'off'); paintSnd(); unlock(); if (sound) ding(); };
+  function speak(text, delay) {
+    if (!sound || !window.speechSynthesis) return;
+    setTimeout(() => { try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ms-MY'; u.volume = 1; speechSynthesis.speak(u); } catch (e) {} }, delay);
+  }
+  const mejaNo = o => String(o.table_number || '').replace(/^T0?/, '');
+  function ding(newOrders) {                       // a new order came in
+    bell(3);
+    if (newOrders && newOrders.length) speak('Order baru, meja ' + newOrders.map(mejaNo).join(', meja '), 2200);
+  }
+  let lastAlert = 0, waiting = 0;
+  function remind() {                              // every 30 s while orders are still not keyed in
+    document.title = waiting ? `(${waiting}) ORDER BARU — Khulafa` : 'Khulafa Bistro — Order Suara ke POS';
+    $('sndwarn').hidden = !(sound && waiting && (!actx || actx.state !== 'running'));
+    if (waiting && Date.now() - lastAlert > 30000) { lastAlert = Date.now(); bell(1); speak(waiting + ' order belum key in', 800); }
+  }
+  $('snd').onclick = () => { sound = !sound; localStorage.setItem('cashier_sound', sound ? 'on' : 'off'); paintSnd(); unlock(); if (sound) bell(2); else if (window.speechSynthesis) speechSynthesis.cancel(); };
   const paintSnd = () => $('snd').textContent = sound ? '🔔 Bunyi: ON' : '🔕 Bunyi: OFF';
 
   const mins = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -138,11 +159,16 @@
       $('cNew').textContent = (s.new_count || 0) + (s.preparing_count || 0) + (s.ready_count || 0);
       $('cDone').textContent = s.completed_count || 0;
       let fresh = new Set();
-      if (view === 'active') {
-        const ids = new Set(orders.map(o => o.id));
-        if (seen) { fresh = new Set([...ids].filter(i => !seen.has(i))); if (fresh.size) ding(); }
-        seen = ids;
+      // new orders are detected on both tabs, so the bell rings even while looking at "Sudah key in"
+      const active = view === 'active' ? orders : (await api('/api/kds/orders?view=active')).orders;
+      const ids = new Set(active.map(o => o.id));
+      if (seen) {
+        fresh = new Set([...ids].filter(i => !seen.has(i)));
+        if (fresh.size) { lastAlert = Date.now(); ding(active.filter(o => fresh.has(o.id))); }
       }
+      seen = ids;
+      waiting = ids.size;
+      remind();
       render(fresh);
     } catch (e) { if (e.message !== 'pin') $('conn').classList.add('off'); }
   }
@@ -156,10 +182,12 @@
   });
   const tab = v => { view = v; $('tabNew').classList.toggle('on', v === 'active'); $('tabDone').classList.toggle('on', v === 'done'); load(); };
   $('tabNew').onclick = () => tab('active'); $('tabDone').onclick = () => tab('done');
-  $('startBtn').onclick = () => { $('start').style.display = 'none'; unlock(); ding(); };
+  $('startBtn').onclick = () => { $('start').style.display = 'none'; unlock(); bell(2); speak('Bunyi sudah hidup', 1500); };
 
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'}), 1000);
+  $('sndwarn').onclick = () => { unlock(); bell(2); setTimeout(remind, 300); };
   setInterval(load, 4000);
+  setInterval(remind, 5000);
   paintSnd();
   fetch('/api/kds/config').then(r => r.json()).then(cfg => {
     if (cfg.pin_required && !pin) askPin(); else { $('start').style.display = 'flex'; load(); }
