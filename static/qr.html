@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khulafa Bistro — Kod QR Meja</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef0f3; color: #111; }
+  .bar { position: sticky; top: 0; background: #14181d; color: #fff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bar b { font-size: 17px; margin-right: auto; }
+  .bar button, .bar select { font-size: 15px; padding: 9px 14px; border-radius: 8px; border: 0; cursor: pointer; }
+  .bar button { background: #16a34a; color: #fff; font-weight: 700; }
+  .sheet { display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); gap: 6mm; padding: 8mm; max-width: 210mm; margin: 0 auto; }
+  .card { background: #fff; border: 1.5px dashed #999; border-radius: 4mm; padding: 6mm 5mm; text-align: center; break-inside: avoid; }
+  .brand { font-weight: 800; letter-spacing: .12em; font-size: 13pt; }
+  .card img { width: 100%; max-width: 62mm; display: block; margin: 3mm auto; }
+  .meja { font-size: 30pt; font-weight: 900; line-height: 1; }
+  .meja small { display: block; font-size: 10pt; font-weight: 700; letter-spacing: .2em; color: #555; }
+  .how { margin-top: 3mm; font-size: 10.5pt; line-height: 1.35; }
+  .how b { display: block; font-size: 12pt; }
+  .url { margin-top: 2mm; font-size: 7pt; color: #666; word-break: break-all; }
+  @page { size: A4; margin: 8mm; }
+  @media print { .bar { display: none; } body { background: #fff; } .sheet { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Kod QR meja 1–<span id="n">80</span></b>
+  <select id="cols"><option value="2">Besar (4 sehelai A4)</option><option value="3">Sederhana (9 sehelai)</option><option value="4">Kecil (16 sehelai)</option></select>
+  <button onclick="print()">🖨 Cetak semua</button>
+</div>
+<div class="sheet" id="sheet"></div>
+<script>
+(async () => {
+  let count = 80;
+  try { count = (await (await fetch('/api/kds/config')).json()).tables || 80; } catch (e) {}
+  document.getElementById('n').textContent = count;
+  const sheet = document.getElementById('sheet'), base = location.origin;
+  for (let i = 1; i <= count; i++) {
+    const t = 'T' + String(i).padStart(2, '0');
+    sheet.insertAdjacentHTML('beforeend', `<div class="card">
+      <div class="brand">KHULAFA BISTRO</div>
+      <img src="/api/qr/${t}.svg" alt="QR meja ${i}">
+      <div class="meja"><small>MEJA</small>${i}</div>
+      <div class="how"><b>Scan &amp; order dengan suara</b>Imbas kod, cakap pesanan anda kepada Aisha.</div>
+      <div class="url">${base}/table/${t}</div></div>`);
+  }
+  const cols = document.getElementById('cols');
+  cols.onchange = () => sheet.style.setProperty('--cols', cols.value);
+})();
+</script>
+</body>
+</html>

@@ -306,6 +306,31 @@ MENU = {k: {"audio_id": v[0], "price": v[1], "popularity": v[2], "category": v[3
 
 
 # ================================================================
+# POS PRICE LIST — menu_pos.json is the source of truth for prices
+# ================================================================
+# Built from the outlet's myPos daily sales reports (item name, qty, amount).
+# Every item the outlet sold is on the menu at the price it was sold for.
+# "pos_name" is the exact button name on the POS, shown to the cashier.
+def _load_pos_menu(menu: dict) -> dict:
+    import json
+    from pathlib import Path
+    try:
+        data = json.loads((Path(__file__).parent / "menu_pos.json").read_text(encoding="utf-8"))["items"]
+    except Exception as e:
+        print(f"[Menu] menu_pos.json not loaded, keeping built-in prices: {e}")
+        return menu
+    for key, row in data.items():
+        item = menu.setdefault(key, {"audio_id": "", "category": row["category"], "popularity": 0})
+        item["price"] = row["price"]
+        item["pos_name"] = row["pos_name"]
+        item["popularity"] = row["popularity"]
+    return menu
+
+
+_load_pos_menu(MENU)
+
+
+# ================================================================
 # ICONIC_DRINKS_FLOOR — workaround for missing POS SKUs
 # ================================================================
 # The 06-Apr-2026 POS export (source for the popularity field above)

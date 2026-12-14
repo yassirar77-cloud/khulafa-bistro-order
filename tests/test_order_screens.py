@@ -99,7 +99,7 @@ def test_manager_summary_counts_sales(client):
     t = d["totals"]
     assert t["orders"] == before["totals"]["orders"] + 1
     assert t["cancelled"] == before["totals"]["cancelled"] + 1
-    assert t["sales"] == pytest.approx(before["totals"]["sales"] + 6.0)
+    assert t["sales"] == pytest.approx(before["totals"]["sales"] + 5.1)  # server uses the POS price (Kopi O 1.70), not the price the page sent
     assert t["avg_prep_min"] is not None
     assert len(d["hourly"]) == 24 and len(d["days"]) == 7
     assert d["days"][-1]["date"] == d["date"]
@@ -128,3 +128,33 @@ def test_table_qr_svg(client):
     assert r.headers["content-type"].startswith("image/svg+xml")
     assert b"<svg" in r.content
     assert client.get("/api/qr/evil.svg").status_code == 404
+
+
+# ---- cashier tablet, 80 tables, POS price list ---------------------------
+
+def test_tables_1_to_80_and_qr():
+    from fastapi.testclient import TestClient
+    import main
+    c = TestClient(main.app)
+    assert c.get("/table/T01").status_code == 200
+    assert c.get("/table/T80").status_code == 200
+    assert c.get("/table/T81").status_code == 404
+    assert c.get("/table/T00").status_code == 404
+    assert c.get("/api/qr/T80.svg").status_code == 200
+    assert c.get("/api/qr/T81.svg").status_code == 404
+    assert c.get("/cashier").status_code == 200
+    assert c.get("/qr").status_code == 200
+    assert c.get("/api/kds/config").json()["tables"] == 80
+
+
+def test_menu_follows_pos_price_list():
+    import json
+    from pathlib import Path
+    from order_engine import MENU
+    pos = json.loads((Path(__file__).parent.parent / "menu_pos.json").read_text())["items"]
+    assert len(pos) > 500 and len(MENU) >= len(pos)
+    for key, row in pos.items():
+        assert MENU[key]["price"] == row["price"] > 0
+        assert MENU[key]["pos_name"] == row["pos_name"]
+    assert MENU["roti canai"]["price"] == 1.70
+    assert MENU["teh o ais"]["pos_name"] == "Teh O Ais ( T )"

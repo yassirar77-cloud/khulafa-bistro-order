@@ -129,5 +129,5 @@ ON CONFLICT (method_name) DO NOTHING;
 
 INSERT INTO bistro.restaurant_tables (table_number, qr_url)
 SELECT 'T' || lpad(n::text, 2, '0'), '/table/T' || lpad(n::text, 2, '0')
-FROM generate_series(1, 20) AS n
+FROM generate_series(1, 80) AS n
 ON CONFLICT DO NOTHING;

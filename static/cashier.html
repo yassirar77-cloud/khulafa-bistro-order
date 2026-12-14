@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khulafa Bistro — Order Suara ke POS</title>
+<style>
+  :root { --bg:#101418; --panel:#1a2028; --card:#fff; --ink:#12161c; --line:#2c3541; --text:#eef1f5;
+          --muted:#9aa5b4; --go:#16a34a; --new:#2563eb; --warn:#d97706; --late:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--panel); border-bottom:1px solid var(--line);
+           padding:10px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  h1 { font-size:19px; margin:0 8px 0 0; }
+  .tabs button, .ctl { background:#242c37; color:var(--text); border:1px solid var(--line); border-radius:10px;
+           padding:10px 16px; font-size:16px; cursor:pointer; }
+  .tabs button.on { background:var(--text); color:var(--ink); font-weight:700; }
+  .tabs b { margin-left:6px; }
+  .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  #clock { font-weight:700; font-size:18px; font-variant-numeric:tabular-nums; }
+  #conn { width:11px; height:11px; border-radius:50%; background:var(--go); display:inline-block; }
+  #conn.off { background:var(--late); }
+  main { padding:14px; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); align-items:start; }
+  .empty { color:var(--muted); text-align:center; padding:70px 0; font-size:22px; }
+  .tk { background:var(--card); color:var(--ink); border-radius:14px; overflow:hidden; border-top:8px solid var(--new); }
+  .tk.done { border-top-color:#64748b; opacity:.9; }
+  .tk.fresh { animation:flash 1s ease-in-out 4; }
+  @keyframes flash { 50% { box-shadow:0 0 0 5px var(--new); } }
+  .hd { display:flex; justify-content:space-between; align-items:center; padding:12px 14px 8px; gap:10px; }
+  .tb { font-size:38px; font-weight:800; line-height:1; }
+  .tb small { display:block; font-size:13px; font-weight:600; color:#5b6573; letter-spacing:.08em; }
+  .no { text-align:right; font-size:15px; color:#5b6573; font-variant-numeric:tabular-nums; }
+  .no b { display:block; font-size:22px; color:var(--ink); }
+  .age.warn { color:var(--warn); font-weight:700; } .age.late { color:var(--late); font-weight:700; }
+  ul { list-style:none; margin:0; padding:0 14px; border-top:2px dashed #d5dae1; }
+  li { display:flex; gap:12px; padding:11px 0; border-bottom:1px solid #e6e9ee; align-items:baseline; }
+  .q { font-size:26px; font-weight:800; min-width:46px; font-variant-numeric:tabular-nums; }
+  .nm { font-size:22px; font-weight:700; line-height:1.2; flex:1; }
+  .nm em { display:block; font-style:normal; font-size:15px; font-weight:600; color:#b45309; margin-top:2px; }
+  .pr { font-size:15px; color:#5b6573; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ft { display:flex; justify-content:space-between; padding:10px 14px; font-size:16px; color:#5b6573; }
+  .ft b { color:var(--ink); font-size:18px; }
+  .act { display:flex; gap:8px; padding:0 14px 14px; }
+  .act button { border:0; border-radius:12px; font-size:19px; font-weight:800; padding:16px; cursor:pointer; }
+  .ok { flex:1; background:var(--go); color:#fff; }
+  .x { background:#e6e9ee; color:#5b6573; font-size:15px !important; font-weight:600 !important; }
+  #pinbox, #start { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:20; }
+  #pinbox form { background:var(--panel); padding:24px; border-radius:14px; display:grid; gap:12px; width:300px; }
+  #pinbox input { font-size:24px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0d1014; color:var(--text); text-align:center; }
+  #pinbox button, #start button { padding:14px 22px; font-size:18px; border-radius:10px; border:0; background:var(--go); color:#fff; font-weight:700; cursor:pointer; }
+  #pinerr { color:#f87171; font-size:14px; min-height:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Order Suara → POS</h1>
+  <div class="tabs">
+    <button id="tabNew" class="on">Belum key in<b id="cNew">0</b></button>
+    <button id="tabDone">Sudah key in<b id="cDone">0</b></button>
+  </div>
+  <div class="right">
+    <button class="ctl" id="snd">🔔 Bunyi: ON</button>
+    <span id="conn"></span><span id="clock"></span>
+  </div>
+</header>
+<main><div id="grid" class="grid"></div><div id="empty" class="empty" hidden></div></main>
+
+<div id="start"><button id="startBtn">Tekan untuk mula (hidupkan bunyi)</button></div>
+<div id="pinbox"><form id="pinform">
+  <div style="font-weight:700">Masukkan PIN</div>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+  <div id="pinerr"></div><button>Masuk</button>
+</form></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pin = localStorage.getItem('kds_pin') || '';
+  let view = 'active', seen = null, sound = localStorage.getItem('cashier_sound') !== 'off', actx = null, orders = [];
+
+  async function api(path, opts = {}) {
+    const headers = Object.assign({'Content-Type': 'application/json'}, opts.headers || {});
+    if (pin) headers['X-KDS-PIN'] = pin;
+    const res = await fetch(path, Object.assign({}, opts, {headers}));
+    if (res.status === 401) { askPin(pin ? 'PIN salah' : ''); throw new Error('pin'); }
+    if (!res.ok) throw new Error('http ' + res.status);
+    return res.json();
+  }
+  function askPin(msg) { $('pinerr').textContent = msg || ''; $('pinbox').style.display = 'flex'; $('pin').focus(); }
+  $('pinform').onsubmit = e => { e.preventDefault(); pin = $('pin').value.trim(); localStorage.setItem('kds_pin', pin);
+    $('pinbox').style.display = 'none'; unlock(); load(); };
+
+  function unlock() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }
+  function ding() {
+    if (!sound || !actx) return;
+    [0, .22, .44].forEach(d => { const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + d; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .18); o.start(t); o.stop(t + .2); });
+  }
+  $('snd').onclick = () => { sound = !sound; localStorage.setItem('cashier_sound', sound ? 'on' : 'off'); paintSnd(); unlock(); if (sound) ding(); };
+  const paintSnd = () => $('snd').textContent = sound ? '🔔 Bunyi: ON' : '🔕 Bunyi: OFF';
+
+  const mins = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  const hhmm = iso => new Date(iso).toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'});
+
+  function render(fresh) {
+    const g = $('grid');
+    g.innerHTML = orders.map(o => {
+      const m = mins(o.created_at), cls = view === 'active' ? (m >= 10 ? 'late' : m >= 5 ? 'warn' : '') : '';
+      const items = o.items.map(i => `<li><span class="q">${esc(i.qty)}×</span>
+          <span class="nm">${esc(i.pos_name || i.name)}${i.note ? `<em>⚠ ${esc(i.note)}</em>` : ''}</span>
+          <span class="pr">RM${(i.price * i.qty).toFixed(2)}</span></li>`).join('');
+      const act = view === 'active'
+        ? `<button class="ok" data-id="${o.id}" data-s="completed">✓ SUDAH KEY IN POS</button><button class="x" data-id="${o.id}" data-s="cancelled">Batal</button>`
+        : `<button class="x" style="flex:1" data-id="${o.id}" data-s="pending">Buka semula</button>`;
+      return `<div class="tk ${view === 'done' ? 'done' : ''} ${fresh.has(o.id) ? 'fresh' : ''}">
+        <div class="hd"><div class="tb"><small>MEJA</small>${esc((o.table_number || '-').replace(/^T0?/, ''))}</div>
+          <div class="no"><b>#${esc(o.display_no)}</b>${hhmm(o.created_at)} · <span class="age ${cls}">${m} min</span>${o.status === 'cancelled' ? ' · BATAL' : ''}</div></div>
+        <ul>${items}</ul>
+        <div class="ft"><span>${o.items.reduce((s, i) => s + i.qty, 0)} item</span><b>RM${Number(o.total).toFixed(2)}</b></div>
+        <div class="act">${act}</div></div>`;
+    }).join('');
+    $('empty').hidden = orders.length > 0;
+    $('empty').textContent = view === 'active' ? 'Tiada order baru. Skrin ini kemas kini sendiri.' : 'Belum ada order yang sudah di-key in hari ini.';
+  }
+
+  async function load() {
+    try {
+      const d = await api('/api/kds/orders?view=' + view);
+      $('conn').classList.remove('off');
+      orders = d.orders;
+      const s = d.summary;
+      $('cNew').textContent = (s.new_count || 0) + (s.preparing_count || 0) + (s.ready_count || 0);
+      $('cDone').textContent = s.completed_count || 0;
+      let fresh = new Set();
+      if (view === 'active') {
+        const ids = new Set(orders.map(o => o.id));
+        if (seen) { fresh = new Set([...ids].filter(i => !seen.has(i))); if (fresh.size) ding(); }
+        seen = ids;
+      }
+      render(fresh);
+    } catch (e) { if (e.message !== 'pin') $('conn').classList.add('off'); }
+  }
+
+  $('grid').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return;
+    if (b.dataset.s === 'cancelled' && !confirm('Batalkan order ini?')) return;
+    b.disabled = true;
+    try { await api(`/api/kds/orders/${b.dataset.id}/status`, {method: 'POST', body: JSON.stringify({status: b.dataset.s})}); await load(); }
+    catch (err) { b.disabled = false; if (err.message !== 'pin') alert('Gagal kemas kini. Cuba lagi.'); }
+  });
+  const tab = v => { view = v; $('tabNew').classList.toggle('on', v === 'active'); $('tabDone').classList.toggle('on', v === 'done'); load(); };
+  $('tabNew').onclick = () => tab('active'); $('tabDone').onclick = () => tab('done');
+  $('startBtn').onclick = () => { $('start').style.display = 'none'; unlock(); ding(); };
+
+  setInterval(() => $('clock').textContent = new Date().toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'}), 1000);
+  setInterval(load, 4000);
+  paintSnd();
+  fetch('/api/kds/config').then(r => r.json()).then(cfg => {
+    if (cfg.pin_required && !pin) askPin(); else { $('start').style.display = 'flex'; load(); }
+  }).catch(load);
+})();
+</script>
+</body>
+</html>

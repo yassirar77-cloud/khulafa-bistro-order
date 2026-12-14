@@ -41,6 +41,10 @@
 
   <h2 class="s">Skrin</h2>
   <div class="screens">
+    <a class="screen" href="/cashier"><div class="ic">📱</div><b>Tablet juruwang / pelayan</b>
+      <span>Order suara pelanggan masuk di sini, besar dan jelas, dengan nama butang POS. Key in ke POS, tekan "Sudah key in". Perlu PIN.</span><br><code>/cashier</code></a>
+    <a class="screen" href="/qr"><div class="ic">🔳</div><b>Cetak kod QR meja</b>
+      <span>Kod QR siap cetak untuk semua 80 meja.</span><br><code>/qr</code></a>
     <a class="screen" href="/dashboard"><div class="ic">🍳</div><b>Dapur</b>
       <span>Semua order masuk, ikut giliran. Tekan Masak → Siap → Dah hantar. Perlu PIN.</span><br><code>/dashboard</code></a>
     <a class="screen" href="/board"><div class="ic">📺</div><b>Skrin TV pelanggan</b>
@@ -57,7 +61,7 @@
 (() => {
   const base = location.origin;
   const box = document.getElementById('tables');
-  for (let n = 1; n <= 20; n++) {
+  for (let n = 1; n <= 80; n++) {
     const t = 'T' + String(n).padStart(2, '0');
     const url = `${base}/table/${t}`;
     const qr = `/api/qr/${t}.svg`;

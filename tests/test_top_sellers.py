@@ -16,7 +16,7 @@ class TestTopSellersFuzzyMatch:
         result = validate_menu_item("teh o ais")
         assert result["valid"] is True
         assert result["item_key"] == "teh o ais"
-        assert result["price"] == 2.10
+        assert result["price"] == 2.5
 
     def test_roti_canai_misspelled(self):
         """#3 best-seller: roti canai — misspelled as 'roti cana'"""
@@ -29,7 +29,7 @@ class TestTopSellersFuzzyMatch:
         result = validate_menu_item("nasi ayam")
         assert result["valid"] is True
         assert result["item_key"] == "nasi ayam"
-        assert result["price"] == 7.52
+        assert result["price"] == 8.0
 
     def test_ais_kosong_exact(self):
         """#1 best-seller: ais kosong (pop=133)"""
@@ -49,14 +49,14 @@ class TestTopSellersFuzzyMatch:
         result = validate_menu_item("nasi ayam sayur")
         assert result["valid"] is True
         assert result["item_key"] == "nasi ayam sayur"
-        assert result["price"] == 8.03
+        assert result["price"] == 9.0
 
     def test_ayam_goreng_exact(self):
         """#11 best-seller: ayam goreng (pop=25)"""
         result = validate_menu_item("ayam goreng")
         assert result["valid"] is True
         assert result["item_key"] == "ayam goreng"
-        assert result["price"] == 5.00
+        assert result["price"] == 5.5
 
     def test_maggi_goreng_misspelled(self):
         """#22 best-seller: maggi goreng — misspelled as 'magi goreng'"""

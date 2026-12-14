@@ -26,6 +26,8 @@ import db
 
 router = APIRouter()
 
+TABLE_COUNT = 80          # tables T01..T80
+
 ACTIVE_STATUSES = ("pending", "preparing", "ready")
 DONE_STATUSES = ("completed", "cancelled")
 ALLOWED_STATUSES = set(ACTIVE_STATUSES) | set(DONE_STATUSES)
@@ -48,6 +50,12 @@ def _utc_iso(ts: Optional[str]) -> Optional[str]:
     return ts.replace(" ", "T") + ("" if ts.endswith("Z") else "Z")
 
 
+def valid_table(table: str) -> bool:
+    import re
+    m = re.fullmatch(r"T(\d{2})", table or "")
+    return bool(m) and 1 <= int(m.group(1)) <= TABLE_COUNT
+
+
 def display_no(order_id: int) -> str:
     """Short number customers see (#042) - same on kitchen screen, TV board and phone."""
     return f"{order_id % 1000:03d}"
@@ -68,10 +76,13 @@ def _load_items(conn, order_ids):
         """,
         list(order_ids),
     ).fetchall()
+    from order_engine import MENU
     out: dict = {}
     for r in rows:
+        menu = MENU.get((r["name"] or "").lower().strip(), {})
         out.setdefault(r["order_id"], []).append({
             "name": r["name"],
+            "pos_name": menu.get("pos_name") or r["name"],   # the button name on the POS
             "qty": r["quantity"],
             "price": r["price"],
             "note": r["note"],
@@ -88,7 +99,7 @@ def serve_dashboard():
 @router.get("/api/kds/config")
 def kds_config():
     """Tells the page whether a PIN is needed (never reveals the PIN)."""
-    return {"pin_required": bool(os.environ.get("KDS_PIN", ""))}
+    return {"tables": TABLE_COUNT, "pin_required": bool(os.environ.get("KDS_PIN", ""))}
 
 
 @router.get("/api/kds/orders")
@@ -234,6 +245,18 @@ def serve_staff():
     return FileResponse("static/staff.html")
 
 
+@router.get("/cashier")
+def serve_cashier():
+    """Tablet screen for cashier / waiter: voice orders to key into the POS."""
+    return FileResponse("static/cashier.html")
+
+
+@router.get("/qr")
+def serve_qr_sheet():
+    """Printable QR codes for every table."""
+    return FileResponse("static/qr.html")
+
+
 @router.get("/status/{order_number}")
 def serve_status(order_number: str):
     return FileResponse("static/status.html")
@@ -248,7 +271,7 @@ def table_qr(table: str, request: Request):
     import qrcode
     import qrcode.image.svg
 
-    if not re.fullmatch(r"T\d{2}", table):
+    if not valid_table(table):
         raise HTTPException(status_code=404, detail="Unknown table")
     url = str(request.base_url).rstrip("/") + f"/table/{table}"
     if request.headers.get("x-forwarded-proto") == "https":

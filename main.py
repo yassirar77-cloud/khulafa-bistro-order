@@ -487,6 +487,18 @@ async def startup_event():
     except Exception as e:
         print(f"Voice tables migration error (may already be done): {e}")
 
+    try:   # tables T01..T80 (works on SQLite and Postgres, safe to repeat)
+        from kds import TABLE_COUNT
+        _c = get_db()
+        for _n in range(1, TABLE_COUNT + 1):
+            _c.cursor().execute(
+                'INSERT INTO restaurant_tables (table_number, qr_url) VALUES (?, ?) ON CONFLICT DO NOTHING',
+                (f'T{_n:02d}', f'/table/T{_n:02d}'))
+        _c.commit()
+        _c.close()
+    except Exception as e:
+        print(f"[Tables] seeding T01-T80 skipped: {e}")
+
     try:
         from migrate_add_tables_t04_t20 import migrate as migrate_t04_t20
         migrate_t04_t20()
@@ -1237,17 +1249,10 @@ class VoiceSubmitOrder(BaseModel):
     total: float
 
 @app.get("/table/{table_number}")
-async def serve_voice_page(table_number: str):
-    """Verify table exists and serve voice ordering page."""
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute('SELECT * FROM restaurant_tables WHERE table_number = ?', (table_number,))
-    table = cursor.fetchone()
-    conn.close()
-
-    if not table:
+async def serve_table_page(table_number: str):
+    from kds import valid_table
+    if not valid_table(table_number):
         raise HTTPException(status_code=404, detail="Table not found")
-
     return FileResponse("static/voice.html")
 
 
@@ -2306,7 +2311,7 @@ async def submit_voice_order(request: Request):
     cursor = conn.cursor()
     order_number = new_order_number()
 
-    total_price = sum(i.get('price', 0) * i.get('qty', 1) for i in items)
+    total_price = sum((MENU.get(str(i.get('name', '')).lower().strip(), i).get('price') or 0) * i.get('qty', 1) for i in items)
 
     cursor.execute('''
         INSERT INTO orders (order_number, customer_telegram_id, customer_name, customer_phone,
@@ -2321,7 +2326,8 @@ async def submit_voice_order(request: Request):
         cursor.execute('SELECT id, price FROM menu_items WHERE name = ? AND available = 1', (i['name'],))
         menu_item = cursor.fetchone()
         menu_item_id = menu_item['id'] if menu_item else 0
-        item_price = menu_item['price'] if menu_item else i.get('price', 0)
+        _pos = MENU.get(str(i.get('name', '')).lower().strip())      # POS price list wins over the old menu table
+        item_price = _pos['price'] if _pos else (i.get('price') or (menu_item['price'] if menu_item else 0))
         item_note = ', '.join(i.get('modifiers', [])) if i.get('modifiers') else None
 
         cursor.execute('''

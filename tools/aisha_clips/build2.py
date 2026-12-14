@@ -93,6 +93,13 @@ for key in MENU:
         else: problems.append((cid,txt))
     elif nk in byn:
         a,b=byn[nk]; emit(cid,"base",a,b,key,"item"); item_clip[key]=cid
+# fallback: same dish under a POS spelling variant ("tosai telur a" -> "tosai telur")
+for key in MENU:
+    if key in item_clip: continue
+    for v in {re.sub(r" a$","",key), re.sub(r" a$","",key).replace("thosai","tosai"), key.replace("thosai","tosai"), key.replace("tembikai","watermelon"), key.replace("teh khulafa","teh special")}:
+        nv=norm(v)
+        if v!=key and nv in byn:
+            a,b=byn[nv]; emit("item_"+slug(key),"base",a,b,key,"item"); item_clip[key]="item_"+slug(key); break
 # sub-phrase cuts (first words of a longer sentence)
 for key,txt,cidtxt in [("kambing mysur","kambing mesur",None),("papadom","papa dom",None),("ais kosong","ais kosong",None)]:
     f=find("base",txt)
