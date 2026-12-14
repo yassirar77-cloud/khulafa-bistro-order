@@ -294,11 +294,13 @@ def same_item_again(data, speech, order):
     """"roti bawang nak bawang sikit" while roti telur bawang is on the order: a remark about that
     item, said by a shorter name - not a second roti. Only when no number or "lagi/tambah" was said."""
     said = hearing.words(speech)
-    if not order or any(w in _MORE_WORDS or w.isdigit() for w in said):
+    if not order:
         return data
+    more = any(w in _MORE_WORDS or w.isdigit() for w in said)
     on_order = [str(l.get("name", "")).lower() for l in order]
     for op in data.get("ops", []):
-        if op.get("op") != "add" or not op.get("notes") or int(op.get("qty") or 1) != 1:
+        as_new = op.get("op") == "add" and op.get("notes") and int(op.get("qty") or 1) == 1 and not more
+        if not as_new and op.get("op") != "note":
             continue
         key = _key(op.get("item"))
         if not key or key in on_order:
@@ -316,6 +318,8 @@ def check(data, speech, alternatives, order):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
     # an "item" that is not on the menu is not an item: it is judged below as a side request or a missing dish
+    heard = set(hearing.words(speech)) | set(hearing.as_menu_words(hearing.words(speech)))
+    said_items = hearing.said_items(speech)
     keep = []
     for o in data.get("ops") or []:
         for field in ("item", "with"):
@@ -325,17 +329,29 @@ def check(data, speech, alternatives, order):
             if key:
                 o[field] = key                                     # the name exactly as the menu has it
                 wanted = field == ("with" if o.get("op") == "replace" else "item")
+                if extra and any(w not in heard for w in extra.split()):
+                    extra = None                                   # words the customer never said are not written
                 if extra and wanted and o.get("op") in ("add", "replace", "note", "set_qty") \
                         and extra not in " ".join(str(n).lower() for n in o.get("notes") or []):
                     o["notes"] = list(o.get("notes") or []) + [extra]
         if o.get("op") == "add" and o.get("item") and not _key(o.get("item")):
-            if str(o["item"]) not in data["unmatched"]:
+            made_up = hearing.as_menu_words(hearing.words(str(o["item"])))
+            taken = {str(x.get("item") or "").lower() for x in keep}
+            really = [y for y in said_items if y not in taken and set(y.split()) <= set(made_up)]
+            if really and any(w not in heard for w in made_up):
+                # the AI invented part of this name ("roti canai kuah sardin"): use the item that was said
+                print(f"[Brain] AI wrote '{o['item']}', which nobody said: using '{max(really, key=len)}'")
+                o["item"] = max(really, key=len)
+                o["notes"] = [n for n in (o.get("notes") or []) if all(w in heard for w in hearing.words(str(n)))]
+                keep.append(o)
+            elif str(o["item"]) not in data["unmatched"]:
                 data["unmatched"].append(str(o["item"]))
         else:
             keep.append(o)
     data["ops"] = keep
     data = exact_names_win(data, speech, alternatives)             # names said word for word win
     data = repair(data, speech)                                    # a note that names an item is an item
+    data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
     data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
     data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
@@ -431,10 +447,19 @@ def _resolve(name):
     near = hearing.nearest(said)
     if near:
         return near[0], None                          # another spelling of a menu name
+    for n in range(len(said) - 1, 0, -1):             # a menu item followed by a side request: "roti canai kuah dal"
+        head = " ".join(said[:n])
+        if head in MENU:                              # only the longest menu name the words start with
+            if said[n] in notes_guard._SIDE and said[n] != "ais":
+                return head, " ".join(said[n:])
+            break
     if any(w not in keyw and w not in _NAME_EXTRAS and w not in hearing.NUMBER_WORDS for w in said):
         return None, None                             # a word would be swapped or lost: not on the menu
-    extra = " ".join(w for w in said if w not in keyw and w in _NAME_EXTRAS and w != "biasa")
-    return key, (extra or None)
+    extra = [w for w in said if w not in keyw and w in _NAME_EXTRAS and w != "biasa"]
+    temp, rest = notes_guard.temperature(extra)
+    if temp and f"{key} {temp}" in MENU:              # "teh c kosong ais" is teh c ais, kosong
+        key, extra = f"{key} {temp}", rest
+    return key, (" ".join(extra) or None)
 
 
 def _key(name):

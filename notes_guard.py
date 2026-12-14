@@ -178,6 +178,48 @@ _DRINK_WORDS = {"ais", "panas", "suam", "kosong", "kaw", "pekat", "cair", "tarik
                 "tak", "nak", "gula", "susu", "besar", "kecil", "o", "c"} | hearing.NUMBER_WORDS
 
 
+_REMARK_BEFORE = {"tak", "nak", "taknak", "kurang", "lebih", "sikit", "tanpa", "jangan", "banyak", "tambah", "extra"}
+_REMARK_AFTER = {"sikit", "lebih", "banyak", "asing", "kurang", "separuh", "je", "sahaja"}
+
+
+def temperature(words):
+    """("ais" | "panas" | None, the other words) - the word counts as the drink's temperature only when it is
+    not part of a remark such as "tak nak ais" or "ais sikit"."""
+    for i, w in enumerate(words):
+        if w in ("ais", "panas") and not (i > 0 and words[i - 1] in _REMARK_BEFORE) \
+                and not (i + 1 < len(words) and words[i + 1] in _REMARK_AFTER):
+            return w, words[:i] + words[i + 1:]
+    return None, list(words)
+
+
+def cancel_kept(data, speech, order):
+    """"eh tak jadi teh ais, bagi air suam" - the cancelled item must leave the order even if the AI
+    only added the new one."""
+    tokens = hearing.as_menu_words(hearing.words(speech))
+    ops = data.get("ops") or []
+    on_order = {str(l.get("name", "")).lower() for l in order or []}
+    if not on_order or any(o.get("op") == "clear" for o in ops):
+        return data
+    touched = {str(o.get(f) or "").lower() for o in ops for f in ("item", "with")}
+    for i in range(len(tokens)):
+        two = " ".join(tokens[i:i + 2])
+        n = 2 if two in ("tak jadi", "tak mahu", "tak nak") else 1 if tokens[i] in ("cancel", "batal", "batalkan", "buang") else 0
+        if not n:
+            continue
+        for k in range(5, 0, -1):
+            name = " ".join(tokens[i + n:i + n + k])
+            if name in on_order and name not in touched:
+                if any(name != other and other.startswith(name + " ") for other in MENU
+                       if " ".join(tokens[i + n:i + n + len(other.split())]) == other):
+                    break                             # a longer menu name starts here: not this item
+                print(f"[Guard] '{two if n == 2 else tokens[i]} {name}' was said: removing {name}")
+                ops.insert(0, {"op": "remove", "item": name, "qty": None})
+                touched.add(name)
+                break
+    data["ops"] = ops
+    return data
+
+
 def temperature_kept(data, speech):
     """"teh c kosong ais" written as plain "teh c": the "ais" said after the drink is never lost.
     The iced / hot menu item is used when there is one, otherwise it is written as a note."""
@@ -194,7 +236,19 @@ def temperature_kept(data, speech):
     taken = {i for a, b, _ in spans if a is not None for i in range(a, b)}
     for a, b, o in spans:
         name = name_of(o)
-        if a is None or MENU.get(name, {}).get("category") != "drink" or {"ais", "panas"} & set(name.split()):
+        if MENU.get(name, {}).get("category") != "drink" or {"ais", "panas"} & set(name.split()):
+            continue
+        field = "with" if o.get("op") == "replace" else "item"
+        moved = False
+        for idx, n in enumerate(list(o.get("notes") or [])):      # the AI parked it in a note: "kosong ais"
+            temp, rest = temperature(hearing.words(str(n)))
+            if temp and f"{name} {temp}" in MENU:
+                print(f"[Guard] '{name}' with note '{n}': using '{name} {temp}'")
+                o[field] = f"{name} {temp}"
+                o["notes"] = [x for k, x in enumerate(o["notes"]) if k != idx] + ([" ".join(rest)] if rest else [])
+                moved = True
+                break
+        if moved or a is None:
             continue
         j = b
         while j < len(tokens) and j not in taken and tokens[j] in _DRINK_WORDS:
@@ -205,7 +259,6 @@ def temperature_kept(data, speech):
                 notes = [str(n).lower() for n in o.get("notes") or []]
                 if any(word in n.split() for n in notes):
                     break
-                field = "with" if o.get("op") == "replace" else "item"
                 if f"{name} {word}" in MENU:
                     print(f"[Guard] '{name}' was said with '{word}': using '{name} {word}'")
                     o[field] = f"{name} {word}"

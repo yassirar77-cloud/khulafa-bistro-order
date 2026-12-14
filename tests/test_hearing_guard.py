@@ -208,3 +208,27 @@ def test_ais_said_after_a_drink_is_kept():
     assert run("teh o kurang ais", [add("teh o", notes=["kurang ais"])]) == [("teh o", ["kurang ais"])]
     assert run("teh c, ais kosong satu", [add("teh c"), add("ais kosong")]) == [("teh c", []), ("ais kosong", [])]
     assert run("roti canai satu teh ais satu", [add("roti canai"), add("teh ais")]) == [("roti canai", []), ("teh ais", [])]
+
+
+def test_checks_found_with_the_backup_ai():
+    import brain
+    add = lambda name, **kw: dict({"op": "add", "item": name, "qty": 1, "notes": []}, **kw)
+    line = lambda n: {"name": n.title(), "qty": 1, "price": 1.0, "modifiers": []}
+    run = lambda speech, ops, order=(): brain.check(data(ops), speech, [], list(order))
+    # a remark aimed at a shorter name goes on the item already ordered
+    out = run("roti bawang nak bawang sikit", [{"op": "note", "item": "roti bawang", "notes": ["bawang sikit"]}],
+              [line("roti canai"), line("roti telur bawang")])
+    assert out["ops"] == [{"op": "note", "item": "roti telur bawang", "notes": ["bawang sikit"]}]
+    # a name the AI made up falls back to the item that was said, with the customer's own request
+    out = run("roti canai kuah dal asing", [add("roti canai kuah sardin", notes=["kuah asing"])])
+    assert out["ops"][0]["item"] == "roti canai" and "kuah dal asing" in out["ops"][0]["notes"] and out["unmatched"] == []
+    assert not any("sardin" in n for n in out["ops"][0]["notes"])
+    # "ais" inside the name or a note picks the iced drink
+    assert run("teh si kosong ais satu", [add("teh c kosong ais")])["ops"] == [add("teh c ais", notes=["kosong"])]
+    assert run("teh si kosong ais satu", [add("teh c", notes=["kosong ais"])])["ops"] == [add("teh c ais", notes=["kosong"])]
+    assert run("teh o kurang ais", [add("teh o kurang ais")])["ops"] == [add("teh o", notes=["kurang ais"])]
+    # a cancelled item leaves the order even when the AI only added the new one
+    out = run("eh tak jadi teh ais, bagi air suam je", [add("air suam")], [line("teh ais"), line("nasi goreng kampung")])
+    assert out["ops"][0] == {"op": "remove", "item": "teh ais", "qty": None} and out["ops"][1]["item"] == "air suam"
+    out = run("eh tak jadi teh ais, bagi air suam je", [{"op": "replace", "item": "teh ais", "with": "air suam"}], [line("teh ais")])
+    assert [o["op"] for o in out["ops"]] == ["replace"]
