@@ -611,6 +611,40 @@ async function restartListening() {
   }
 }
 
+// ===== SEND ORDER =====
+// One key per order: if the reply is lost on weak wifi and the phone sends again,
+// the server answers with the first order instead of making a second one.
+let orderKey = null;
+async function sendOrder(body) {
+  if (!orderKey) orderKey = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  // the key also carries the order's content: if the customer changes the order and sends again, it is a new order
+  const content = JSON.stringify([body.items, body.order_note || '']);
+  let h = 5381;
+  for (let i = 0; i < content.length; i++) h = ((h * 33) ^ content.charCodeAt(i)) >>> 0;
+  body.client_key = orderKey + '-' + h.toString(36);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ctl = new AbortController();
+    const giveUp = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const res = await fetch('/api/voice/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctl.signal
+      });
+      if (res.ok) return await res.json();
+      lastErr = new Error('HTTP ' + res.status);
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      clearTimeout(giveUp);
+    }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  throw lastErr;
+}
+
 // ===== PROCESS MESSAGE =====
 async function processMessage(text, alternatives) {
   if (!text || text.length < 2) return;
@@ -638,11 +672,20 @@ async function processMessage(text, alternatives) {
     payload.state = waiterState;
     if (confirmTapped) { payload.confirmed = true; confirmTapped = false; }
 
-    const res = await fetch('/api/voice/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    // weak restaurant wifi: give up after 25 s instead of spinning forever
+    const ctl = new AbortController();
+    const giveUp = setTimeout(() => ctl.abort(), 25000);
+    let res;
+    try {
+      res = await fetch('/api/voice/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctl.signal
+      });
+    } finally {
+      clearTimeout(giveUp);
+    }
 
     removeTypingIndicator();
     const data = await res.json();
@@ -875,19 +918,15 @@ async function processMessage(text, alternatives) {
       const orderTotal = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
 
       try {
-        const orderRes = await fetch('/api/voice/order', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            table_number: TABLE,
-            items: orderItems,
-            total: orderTotal,
-            order_note: orderNote
-          })
+        const orderData = await sendOrder({
+          table_number: TABLE,
+          items: orderItems,
+          total: orderTotal,
+          order_note: orderNote
         });
-        const orderData = await orderRes.json();
 
         if (orderData.status === 'sent') {
+          orderKey = null;
           shouldListen = false;
           try { recognition.stop(); } catch(e) {}
           showOrderSent(orderData);
@@ -911,11 +950,13 @@ async function processMessage(text, alternatives) {
           }, 20000);
           return;
         } else {
-          addAiMsg('Maaf, terdapat masalah menghantar pesanan. Sila cuba sekali lagi.');
+          addAiMsg('Maaf, terdapat masalah menghantar pesanan. Tekan Confirm Order untuk cuba sekali lagi.');
+          showOrderCard(order, orderTotal);
         }
       } catch(orderErr) {
         console.error('[VOICE] Order fetch error:', orderErr);
-        addAiMsg('Maaf, terdapat masalah menghantar pesanan. Sila cuba sekali lagi.');
+        addAiMsg('Maaf, internet lemah — pesanan belum dihantar. Tekan Confirm Order untuk cuba sekali lagi.');
+        showOrderCard(order, orderTotal);
       }
     }
 

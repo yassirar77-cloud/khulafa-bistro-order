@@ -37,7 +37,8 @@ ITEM_CLIP = _M["items"]
 SUGGESTIONS = _M["suggestions"]
 
 YES = r"\b(ya|yup|yes|ok|okay|okey|boleh|nak|mau|mahu|betul|confirm|jom|can|try|tambah|upgrade|tukar|hantar|setuju)\b"
-NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan|salah|bukan)\b"
+NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan)\b"
+WRONG = r"\b(tak\s*betul|x\s*betul|bukan\s*(tu|itu|ni|ini|macam\s*tu)?|salah|silap|wrong|not\s*right|eh)\b"
 DONE = r"\b(tu\s*je|itu\s*je|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
 
 
@@ -63,7 +64,7 @@ _FILLER = r"(la|lah|je|jer|ya|yea|ye|dik|kak|bang|boss|bos|tu|itu|ni|dah|saja|sa
 
 
 def yes_no(speech):
-    """'yes' / 'no' only when the customer said nothing else; anything more
+    """'yes' / 'no' / 'done' / 'wrong' only when the customer said nothing else; anything more
     ("tak nak, bagi teh ais") goes to the AI so no words are lost."""
     s = re.sub(r"[^\w\s]", " ", _key(speech))
     words = s.split()
@@ -72,6 +73,12 @@ def yes_no(speech):
     after_done = re.sub(DONE, " ", s)
     if after_done != s and not re.sub(r"\b(" + _FILLER[1:-1] + r"|ok|okay|okey|ya|tak|x)\b", " ", after_done).strip():
         return "done"                    # "tu je", "cukup", "tak ada dah"
+    after_wrong = re.sub(WRONG, " ", s)
+    if re.search(r"\b(tak|x|takde|tiada)\s*(ada\s*)?(yang\s*)?(salah|silap)\b", s):
+        return None                      # "tak ada salah" means it is right: the AI reads it
+    if after_wrong != s and re.search(r"\b(salah|silap|bukan|wrong|betul|right)\b", s) \
+            and not re.sub(r"\b(" + _FILLER[1:-1] + r"|tak|x|no|order|pesanan|semua)\b", " ", after_wrong).strip():
+        return "wrong"                   # "salah", "bukan tu", "eh salah la": something was written wrongly
     rest = re.sub(NO, " ", s)
     is_no = rest != s
     rest2 = re.sub(YES, " ", rest)
@@ -243,6 +250,20 @@ def _close(order, state):
     return _readback(order, state)
 
 
+FIX_TEXT = "Maaf ya. Yang mana satu salah? Sebut nama item tu, saya betulkan."
+CHATTER_TEXT = "Baik. Kalau nak order, sebut je nama makanan atau minuman."
+CONFIRM_HINT_TEXT = "Kalau pesanan dah betul, cakap \"betul\" atau tekan Confirm Order."
+HARD_TO_HEAR_TEXT = "Maaf, saya susah nak dengar. Cuba dekatkan telefon dan sebut nama makanan satu-satu."
+MAX_SPOKEN_UNCLEAR = 2          # after this many in a row she stops talking over a noisy table
+
+
+def _which_wrong(order, state):
+    """The customer says the order is wrong but not what: ask, and keep everything as it is."""
+    if not order:
+        return _reply(_base(order), ["ask_order"], _txt("ask_order"), state, action="none")
+    return _reply(_base(order), ["which_one"], FIX_TEXT, state, action="sync", fixing=True)
+
+
 def _send(order, state):
     clips = ["sent_kitchen", "wait", "thanks"]
     text = " ".join(_txt(c) for c in clips)
@@ -263,6 +284,13 @@ def before(speech, order, state, confirmed=False):
         return None                                 # more than yes/no: the AI reads the whole sentence
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
+    state.pop("unclear_n", None)
+
+    if ans == "wrong":
+        if offer or awaiting == "drink":            # "bukan" to a suggestion is just a no
+            ans = "no"
+        else:
+            return _which_wrong(order, state)
 
     if ans == "done":                               # finished ordering
         if awaiting == "confirm":
@@ -318,7 +346,7 @@ def before(speech, order, state, confirmed=False):
         if ans == "yes":
             return _send(order, state)
         if ans == "no":
-            return _reply(_base(order), ["ack_noted", "more_2"], f"{_txt('ack_noted')} {_txt('more_2')}", state, action="none")
+            return _which_wrong(order, state)
         return None
     return None
 
@@ -445,9 +473,17 @@ def respond(understood, order, state, speech):
     order = list(order or [])
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
+    unclear_n = state.pop("unclear_n", 0)
     ans = understood.get("answer_to_aisha")
     intent = understood.get("intent")
     changes = []
+
+    def still_asking():
+        """Nothing was understood: whatever Aisha asked is still waiting for its answer."""
+        if offer:
+            state["offer"] = offer
+        if awaiting:
+            state["awaiting"] = awaiting
 
     if offer and ans == "yes":
         order, new = _accept_offer(order, offer)
@@ -487,7 +523,7 @@ def respond(understood, order, state, speech):
             r["order_note"] = keep
             return r
         if awaiting == "confirm" and ans == "no":
-            return done(_reply(base, ["ack_noted", "more_2"], f"{_txt('ack_noted')} {_txt('more_2')}", state, action="none"))
+            return done(_which_wrong(order, state))
         if awaiting == "drink" and ans == "no":
             return done(_readback(order, state))
         if awaiting == "drink" and ans == "yes":
@@ -512,10 +548,15 @@ def respond(understood, order, state, speech):
         if intent == "greeting":
             c = "ask_order" if not order else _more(state)
             return done(_reply(base, [c], _txt(c), state, action="sync"))
-        if intent == "other" and order:
-            more = _more(state)
-            return done(_reply(base, ["ack_noted", more], f"{_txt('ack_noted')} {_txt(more)}", state, action="sync"))
-        c = _pick(["unclear_1", "unclear_2", "unclear_3"], state, 0)
+        still_asking()
+        if intent == "other":
+            # people talking to each other, or noise: nothing is written and Aisha does not interrupt
+            hint = CONFIRM_HINT_TEXT if awaiting == "confirm" else CHATTER_TEXT
+            return done(_reply(base, [], hint, state, action="sync", quiet=True))
+        state["unclear_n"] = unclear_n + 1
+        if unclear_n >= MAX_SPOKEN_UNCLEAR:
+            return done(_reply(base, [], HARD_TO_HEAR_TEXT, state, action="sync", quiet=True))
+        c = ["unclear_1", "unclear_2", "unclear_3"][unclear_n % 3]
         return done(_reply(base, [c], _txt(c), state, action="sync"))
 
     # something changed: say exactly what was written down

@@ -1,0 +1,240 @@
+"""
+Nothing the customer asked for may be lost.
+
+The AI reads the sentence (brain.py). This module then checks, with plain
+code, that every request of a common shape that was actually said -
+"kurang manis", "tak nak ais", "bawang sikit", "kuah asing", "garing" -
+ended up written on the order. A request the AI dropped is written onto the
+item it was said after, in the customer's own words.
+"""
+import hearing
+from order_engine import MENU
+
+_NEG2 = {"tak nak", "tak mahu", "tak payah", "jangan letak", "jangan bagi", "jangan taruh"}
+_NEG1 = {"taknak", "tanpa", "jangan", "no", "without"}
+_MORE = {"kurang", "lebih", "extra", "tambah", "less", "more"}
+_AFTER = {"sikit", "sedikit", "lebih", "banyak", "asing", "kurang", "separuh"}
+_STRONG = {"garing", "banjir", "bungkus", "tapau", "pedas", "kaw", "pekat", "cair", "lembik", "crispy"}
+_BOOST = {"banyak", "sangat", "langsung", "sikit", "lebih", "gila", "kurang"}
+# after "tak nak" / "kurang" / "tambah" these are not the thing being asked about
+_NOT_OBJECT = hearing.NUMBER_WORDS | {
+    "la", "lah", "dah", "tu", "itu", "ni", "yang", "pun", "je", "ya", "lagi", "apa", "bagi", "kasi", "saya",
+    "order", "ada", "jadi", "nak", "mahu", "lupa", "minum", "makan", "dulu", "semua", "tak", "ke", "kan",
+    "dengan", "dan", "sama", "tapi", "kalau", "boleh", "satu", "air", "orang", "terima", "kasih",
+    "siap", "sampai", "datang", "tunggu", "bayar", "tahu", "faham", "dengar", "cakap", "pergi", "balik", "duduk",
+    "suka", "lama", "cepat", "pasti", "sure", "ambil", "tengok", "jumpa", "kena", "sempat", "habis", "cukup",
+}
+# things a remark is normally about; needed before a remark is written with no help from the AI at all
+_FOODISH = {
+    "manis", "gula", "ais", "pedas", "cili", "cilli", "sambal", "bawang", "sayur", "telur", "kuah", "kicap", "sos",
+    "garam", "minyak", "susu", "taugeh", "timun", "kacang", "daging", "ayam", "ikan", "udang", "sotong", "nasi",
+    "mee", "cheese", "mayo", "limau", "halia", "santan", "tomato", "kobis", "sawi", "biji", "tulang", "kulit",
+    "lemak", "kari", "dal", "dhal", "lada", "belacan", "cendawan", "planta", "butter", "kaya", "madu", "straw",
+    "sweet", "sugar", "ice", "spicy", "onion", "egg", "chili", "chilli", "sauce", "gravy", "vegetable",
+} | _STRONG
+_CARRIER = {"kuah", "sambal", "sos", "air", "telur", "nasi"}      # "kuah kari asing": keep both words
+_NOT_SUBJECT = _NOT_OBJECT | _MORE | {"tak", "nak", "manis", "biasa"}
+# for these the item itself may carry the request ("tambah telur" -> telur mata, "nasi lemak bungkus")
+_ITEM_MAY_CARRY = {"tambah", "extra", "bungkus", "tapau", "kosong"}
+
+
+def _item_starts(tokens, j, heard_starts):
+    """Do the words from j on name a menu item (so this is ordering or cancelling, not a remark)?"""
+    if j in heard_starts:
+        return True
+    for k in range(4, 0, -1):
+        if j + k <= len(tokens) and " ".join(hearing.as_menu_words(tokens[j:j + k])) in MENU:
+            return True
+    return False
+
+
+def requests(speech):
+    """Requests of a common shape in the transcript: [(position, text, key word, trigger)]."""
+    t = hearing.words(speech)
+    heard_starts = set()
+    joined = " ".join(t)
+    for heard, _ in hearing.hints(speech):
+        at = joined.find(heard)
+        if at >= 0:
+            heard_starts.add(joined[:at].count(" "))
+    out, used, i = [], set(), 0
+    while i < len(t):
+        two = " ".join(t[i:i + 2])
+        neg = 2 if two in _NEG2 else 1 if t[i] in _NEG1 else 0
+        if neg and i + neg < len(t):
+            j = i + neg
+            if t[j] not in _NOT_OBJECT and not _item_starts(t, j, heard_starts):
+                end = j + 1
+                if end < len(t) and t[end] in _BOOST:
+                    end += 1
+                out.append((i, " ".join(t[i:end]), t[j], "neg"))
+                used.update(range(i, end))
+                i = end
+                continue
+        if t[i] in _MORE and i + 1 < len(t) and i not in used:
+            j = i + 1
+            if t[j] not in _NOT_OBJECT and t[j] not in _AFTER and not _item_starts(t, j, heard_starts):
+                out.append((i, " ".join(t[i:j + 1]), t[j], t[i]))
+                used.update((i, j))
+                i = j + 1
+                continue
+        if t[i] in _AFTER and i > 0 and i not in used and (i - 1) not in used and t[i - 1] not in _NOT_SUBJECT:
+            if t[i - 1] in _STRONG:
+                out.append((i - 1, " ".join(t[i - 1:i + 1]), t[i - 1], t[i - 1]))
+            else:
+                start = i - 2 if i >= 2 and t[i - 2] in _CARRIER and (i - 2) not in used else i - 1
+                out.append((start, " ".join(t[start:i + 1]), t[i - 1], "after"))
+                used.add(start)
+            used.update((i - 1, i))
+            i += 1
+            continue
+        if t[i] in _STRONG and i not in used and not (i + 1 < len(t) and t[i + 1] in _AFTER):
+            end = i + 2 if i + 1 < len(t) and t[i + 1] == "gila" else i + 1
+            out.append((i, " ".join(t[i:end]), t[i], t[i]))
+            used.update(range(i, end))
+            i = end
+            continue
+        i += 1
+    return out
+
+
+def _where(tokens, name, hints_by_item):
+    """Position in the transcript where this menu item was said, or None."""
+    want = hearing.words(name)
+    norm = hearing.as_menu_words(tokens)
+    for src in (tokens, norm):
+        for i in range(len(src) - len(want) + 1):
+            if src[i:i + len(want)] == want:
+                return i if src is tokens else min(i, len(tokens) - 1)
+    heard = hints_by_item.get(name)
+    if heard:
+        at = " ".join(tokens).find(heard)
+        if at >= 0:
+            return " ".join(tokens)[:at].count(" ")
+    return None
+
+
+def keep_requests(data, speech, order):
+    """Write back any common-shaped request that was said but is nowhere in the AI's result."""
+    ops = data.get("ops") or []
+    if any(o.get("op") in ("remove", "clear") for o in ops):
+        return data                                   # cancelling: their words describe what goes
+    if data.get("intent") in ("question", "recommend", "greeting", "thanks"):
+        return data
+    item_ops = [o for o in ops if o.get("op") in ("add", "note", "set_qty", "replace")]
+    if not item_ops and (data.get("answer_to_aisha") or not order):
+        return data                                   # an answer to Aisha, or nothing to write it on
+    said = requests(speech)
+    if not said:
+        return data
+
+    notes_text = " ".join(str(n).lower() for o in item_ops for n in (o.get("notes") or []))
+    notes_text += " " + str(data.get("order_note") or "").lower()
+    notes_text += " " + " ".join(str(u).lower() for u in data.get("unmatched") or [])
+    notes_text += " " + " ".join(str(m).lower() for l in order or [] for m in (l.get("modifiers") or []))
+    names_text = " ".join(str(o.get("with") or o.get("item") or "").lower() for o in item_ops)
+
+    tokens = hearing.words(speech)
+    hints_by_item = {name: heard for heard, name in hearing.hints(speech)}
+    spots = []
+    for o in item_ops:
+        name = str(o.get("with") if o.get("op") == "replace" else o.get("item") or "").lower()
+        spots.append((_where(tokens, name, hints_by_item), o))
+
+    kept = []
+    for pos, text, key, trigger in said:
+        if key in notes_text or (trigger in _ITEM_MAY_CARRY and key in names_text):
+            continue
+        if text in notes_text:
+            continue
+        if item_ops:
+            before = [(p, o) for p, o in spots if p is not None and p <= pos]
+            target = max(before, key=lambda x: x[0])[1] if before else item_ops[-1] if len(item_ops) == 1 \
+                else next((o for p, o in spots if p is not None), item_ops[-1])
+        else:
+            if key not in _FOODISH:
+                continue                              # the AI saw no order here: only clear food remarks count
+            target = {"op": "note", "item": str(order[-1].get("name", "")).lower(), "notes": []}
+            ops.append(target)
+            item_ops.append(target)
+            spots.append((None, target))
+        if pos > 0 and tokens[pos - 1] in hearing.NUMBER_WORDS and int(target.get("qty") or 1) >= 2:
+            text = tokens[pos - 1] + " " + text          # "dua teh ais, satu kurang manis"
+        target["notes"] = list(target.get("notes") or []) + [text]
+        notes_text += " " + text
+        kept.append(text)
+        if len(kept) >= 4:
+            break
+    if kept:
+        data["ops"] = ops
+        data["_kept"] = kept
+        if data.get("intent") in ("unclear", "other", None):
+            data["intent"] = "order"
+    return data
+
+
+# asked for with a dish, never ordered on their own: "kuah kari campur dal", "sambal lebih", "sos cili"
+_SIDE = {"kuah", "sambal", "kicap", "sos", "sauce", "cili", "chili", "chilli", "gravy", "mayo", "mayonis",
+         "mayonnaise", "garam", "gula", "bawang", "timun", "straw", "ais", "lada"}
+
+
+def sides_are_notes(data, speech, order):
+    """A "food not on the menu" that is really a side request ("kuah kari campur dal") is written
+    on the dish it was said with - never answered with "tak ada dalam menu"."""
+    left, moved = [], []
+    ops = data.get("ops") or []
+    item_ops = [o for o in ops if o.get("op") in ("add", "note", "set_qty", "replace")]
+    tokens = hearing.words(speech)
+    said = " ".join(tokens)
+    hints_by_item = {name: heard for heard, name in hearing.hints(speech)}
+    for u in data.get("unmatched") or []:
+        w = hearing.words(u)
+        if not w or w[0] not in _SIDE or len(w) > 6 or " ".join(hearing.as_menu_words(w)) in MENU:
+            left.append(u)
+            continue
+        text = " ".join(w)
+        at = said.find(text)
+        pos = said[:at].count(" ") if at >= 0 else len(tokens)
+        target = None
+        if item_ops:
+            spots = []
+            for o in item_ops:
+                name = str(o.get("with") if o.get("op") == "replace" else o.get("item") or "").lower()
+                spots.append((_where(tokens, name, hints_by_item), o))
+            before = [(p_, o) for p_, o in spots if p_ is not None and p_ <= pos]
+            target = max(before, key=lambda x: x[0])[1] if before else item_ops[-1]
+        elif order:
+            target = {"op": "note", "item": str(order[-1].get("name", "")).lower(), "notes": []}
+            ops.append(target)
+            item_ops.append(target)
+        if target is None:
+            left.append(u)
+            continue
+        have = " ".join(str(n).lower() for n in target.get("notes") or [])
+        if text not in have:
+            target["notes"] = list(target.get("notes") or []) + [text]
+        moved.append(text)
+    if moved:
+        data["ops"] = ops
+        data["unmatched"] = left
+        print(f"[Guard] side requests written as notes, not 'not on the menu': {moved}")
+        if data.get("intent") in ("unclear", "other", None):
+            data["intent"] = "order"
+    return data
+
+
+_FILLER = {"senarai", "china", "cina", "sana", "saya", "nak", "aku", "kami", "bagi", "order", "tolong", "please",
+           "kak", "bang", "boss", "bos", "dik", "eh", "ah", "em", "emm", "hmm", "ok", "okay", "ya", "la", "lah"}
+
+
+def real_unmatched(items):
+    """Only real foods that are not on the menu - not filler words, not things that are on the menu."""
+    out = []
+    for u in items or []:
+        w = hearing.words(u)
+        if not w or all(x in _FILLER or x in hearing.NUMBER_WORDS for x in w):
+            continue
+        if " ".join(hearing.as_menu_words(w)) in MENU:
+            continue
+        out.append(str(u))
+    return out
