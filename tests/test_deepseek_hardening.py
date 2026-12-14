@@ -39,6 +39,12 @@ def client():
             yield c
 
 
+@pytest.fixture(autouse=True)
+def _older_pipeline_only(monkeypatch):
+    """These tests guard the fallback pipeline, so the newer AI step is switched off."""
+    monkeypatch.setenv("AISHA_BRAIN", "off")
+
+
 def _build_ds_response(payload):
     """Wrap a JSON payload in the OpenAI-SDK response envelope."""
     msg = MagicMock()

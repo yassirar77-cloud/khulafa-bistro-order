@@ -87,7 +87,15 @@ def test_other_reply_to_suggestion_falls_through():
     r = waiter.after(added(["roti canai"]), "roti canai", {})
     st = r["state"]
     assert waiter.before("teh tarik satu", r["order"], st) is None
-    assert "offer" not in st
+    assert "offer" in st                     # kept so the AI knows what Aisha had asked
+    waiter.after(added(["teh tarik"], r["order"]), "teh tarik satu", st)
+    assert st.get("offer", {}).get("trigger") != "roti canai"
+
+
+def test_bare_no_with_nothing_asked_means_finished_not_cancel():
+    order = [item("roti canai"), item("teh tarik")]
+    r = waiter.before("tak nak", order, {})
+    assert r["action"] == "readback" and len(r["order"]) == 2
 
 
 def test_never_suggest_what_is_ordered_and_cap_two():

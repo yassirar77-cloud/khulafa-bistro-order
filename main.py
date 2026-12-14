@@ -1310,6 +1310,29 @@ async def voice_chat(request: Request, background_tasks: BackgroundTasks):
     handled = waiter.before(speech, body.get("order", []), state, confirmed=bool(body.get("confirmed")))
     if handled is not None:
         return handled
+    # Main path: one AI call understands the sentence against the current order
+    # (items, notes, changes, questions); waiter.py words the reply.
+    try:
+        import brain
+        if os.getenv("AISHA_BRAIN", "on").lower() in ("off", "0", "false"):
+            raise RuntimeError("switched off (AISHA_BRAIN)")
+        understood = await asyncio.to_thread(
+            brain.understand, speech, body.get("alternatives", []), body.get("order", []),
+            waiter.asked(state), brain.default_clients(get_qwen_client(), get_deepseek_client()))
+        if understood is not None:
+            result = waiter.respond(understood, body.get("order", []), state, speech)
+            try:
+                log_order_pipeline(table_number=body.get("table_number", "T01"), whisper_transcript=speech,
+                                   deepseek_raw=json.dumps(understood, ensure_ascii=False), deepseek_parsed=understood.get("ops"),
+                                   validated_result={}, final_order=result.get("order"),
+                                   pipeline=result.get("pipeline", "brain"), qwen_reply=result.get("text"))
+            except Exception as log_err:
+                print(f"[OrderLog] Logging failed (non-blocking): {log_err}")
+            return result
+    except Exception as e:
+        print(f"[Brain] error, using the older pipeline: {e}")
+
+    # Fallback: the older two-step pipeline
     result = await _voice_chat_pipeline(request, background_tasks)
     return waiter.after(result, speech, state)
 
@@ -2348,6 +2371,16 @@ async def submit_voice_order(request: Request):
         ''', (order_id, menu_item_id, i.get('qty', 1), item_price, item_note, i.get('name')))
 
     conn.commit()
+
+    # Whole-order remark ("semua bungkus"); saved after the order itself so it can never block it
+    order_note = str(body.get("order_note") or "").strip()[:300]
+    if order_note:
+        try:
+            cursor.execute("INSERT INTO order_tracking (order_id, status, notes) VALUES (?, ?, ?)",
+                           (order_id, 'customer_note', order_note))
+            conn.commit()
+        except Exception as note_err:
+            print(f"[VoiceOrder] order note not stored: {note_err}")
     conn.close()
 
     # Build Telegram message
@@ -2361,6 +2394,7 @@ async def submit_voice_order(request: Request):
         f"📋 Order #: {order_number}\n"
         f"⏰ {datetime.now().strftime('%I:%M %p')}\n\n"
         f"{items_text}\n\n"
+        + (f"📝 NOTA: {order_note}\n\n" if order_note else "") +
         f"💰 TOTAL: RM{total_price:.2f}\n\n"
         f"➡️ Sila key into POS"
     )

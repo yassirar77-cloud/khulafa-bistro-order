@@ -261,6 +261,7 @@ let pendingTranscript = null; // holds speech captured during processing
 let micRetryCount = 0;
 const MIC_MAX_RETRIES = 3;
 let inCancelMode = false; // true when waiting for cancel selection
+let orderNote = '';       // whole-order remark ("semua bungkus")
 let waiterState = {};     // Aisha's conversation memory (suggestions made, read-back pending...)
 let confirmTapped = false;
 
@@ -792,6 +793,35 @@ async function processMessage(text, alternatives) {
       return;
     }
 
+    if (typeof data.order_note !== 'undefined') orderNote = data.order_note || '';
+
+    // AI-understood turn: the server's order is the truth (notes, changes, removals)
+    if (data.action === 'sync' || data.action === 'ask_drink' || data.action === 'readback') {
+      order = data.order || [];
+      inCancelMode = false;
+      const cb2 = document.getElementById('cancelButtons');
+      if (cb2) cb2.remove();
+      document.querySelectorAll('.order-card').forEach(c => c.remove());
+      if (order.length > 0) showOrderCard(order, data.total);
+      if (data.speak) {                 // an answer with no recording: the phone's own voice says it
+        isPlaying = true;
+        setStatus('Aisha bercakap...');
+        try { await speakTTS(data.speak); } catch (e) {}
+        isPlaying = false;
+      }
+      if (data.has_audio && data.audio_matches && data.audio_matches.length) {
+        isPlaying = true;
+        setStatus('Aisha bercakap...');
+        await playAudioSequence(data.audio_matches);
+        isPlaying = false;
+      }
+      isProcessing = false;
+      setMicState('idle');
+      setStatus('Bersedia');
+      setTimeout(() => resumeMic(), 800);
+      return;
+    }
+
     // Handle upsell accept/decline responses
     if (data.action === 'upsell_declined' || data.upsell_accepted) {
       order = data.order || order;
@@ -851,7 +881,8 @@ async function processMessage(text, alternatives) {
           body: JSON.stringify({
             table_number: TABLE,
             items: orderItems,
-            total: orderTotal
+            total: orderTotal,
+            order_note: orderNote
           })
         });
         const orderData = await orderRes.json();
@@ -861,6 +892,7 @@ async function processMessage(text, alternatives) {
           try { recognition.stop(); } catch(e) {}
           showOrderSent(orderData);
           waiterState = {};
+          orderNote = '';
           const bye = data.audio_matches && data.audio_matches[0] && data.audio_matches[0].audio_path;
           if (bye) { try { await playSingleAudio(bye); } catch(e) {} }
           setTimeout(() => {
@@ -1196,6 +1228,7 @@ function showOrderCard(items, total) {
   e.className = 'order-card';
   e.innerHTML =
     '<div class="order-card-title">📋 Pesanan Anda</div>' + ih +
+    (orderNote ? '<div style="margin:6px 0;padding:6px 8px;border-radius:8px;background:#fef3c7;color:#78350f;font-size:0.9em;">📝 ' + esc(orderNote) + '</div>' : '') +
     '<div class="order-total">' +
     '<span class="order-total-label">Jumlah</span>' +
     '<span class="order-total-amount">RM' + tv.toFixed(2) + '</span>' +

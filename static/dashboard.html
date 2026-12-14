@@ -226,6 +226,7 @@
           <span class="badge ${esc(o.status)}">${LABEL[o.status] || esc(o.status)}</span>
         </div>
         <ul class="items">${items || '<li style="color:var(--muted)">(tiada item)</li>'}</ul>
+        ${o.note ? `<div class="note" style="margin:6px 0;font-weight:700">📝 ${esc(o.note)}</div>` : ''}
         <div class="t-total">RM${Number(o.total || 0).toFixed(2)}</div>
         <div class="actions">${actionButtons(o)}</div>
       </div>`;

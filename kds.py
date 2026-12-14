@@ -91,6 +91,20 @@ def _load_items(conn, order_ids):
     return out
 
 
+def _load_order_notes(conn, order_ids):
+    """Whole-order remarks the customer gave Aisha ("semua bungkus", "cepat sikit")."""
+    if not order_ids:
+        return {}
+    try:
+        marks = ",".join("?" * len(order_ids))
+        rows = conn.execute(
+            f"SELECT order_id, notes FROM order_tracking WHERE status = 'customer_note' "
+            f"AND order_id IN ({marks}) ORDER BY id", list(order_ids)).fetchall()
+        return {r["order_id"]: r["notes"] for r in rows}
+    except Exception:
+        return {}                                   # tracking table not present (older DB)
+
+
 @router.get("/dashboard")
 def serve_dashboard():
     return FileResponse("static/dashboard.html")
@@ -151,6 +165,7 @@ def kds_orders(
         ).fetchall()
 
         items = _load_items(conn, [r["id"] for r in rows])
+        notes = _load_order_notes(conn, [r["id"] for r in rows])
         orders = []
         for idx, r in enumerate(rows, start=1):
             orders.append({
@@ -167,6 +182,7 @@ def kds_orders(
                 "created_at": _utc_iso(r["created_at"]),
                 "updated_at": _utc_iso(r["updated_at"]),
                 "items": items.get(r["id"], []),
+                "note": notes.get(r["id"]),
             })
 
         summary = conn.execute(

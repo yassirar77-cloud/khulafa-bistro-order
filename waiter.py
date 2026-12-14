@@ -37,7 +37,8 @@ ITEM_CLIP = _M["items"]
 SUGGESTIONS = _M["suggestions"]
 
 YES = r"\b(ya|yup|yes|ok|okay|okey|boleh|nak|mau|mahu|betul|confirm|jom|can|try|tambah|upgrade|tukar|hantar|setuju)\b"
-NO = r"\b(tak|x|tidak|takpe|taknak|takyah|no|cukup|skip|pass|jangan|salah|bukan|tu\s*je|itu\s*je|itu\s*sahaja)\b"
+NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan|salah|bukan)\b"
+DONE = r"\b(tu\s*je|itu\s*je|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
 
 
 def _menu():
@@ -58,19 +59,28 @@ def has_drink(order):
     return any(_is_drink(i.get("name")) for i in order)
 
 
+_FILLER = r"(la|lah|je|jer|ya|yea|ye|dik|kak|bang|boss|bos|tu|itu|ni|dah|saja|sahaja|please|pls|terima|kasih|thanks|thank|you|tq|k)"
+
+
 def yes_no(speech):
-    """'yes' / 'no' for a short answer, None when the customer said something else."""
-    s = _key(speech)
-    s = re.sub(r"[^\w\s]", " ", s)
-    if len(s.split()) > 5:
+    """'yes' / 'no' only when the customer said nothing else; anything more
+    ("tak nak, bagi teh ais") goes to the AI so no words are lost."""
+    s = re.sub(r"[^\w\s]", " ", _key(speech))
+    words = s.split()
+    if not words or len(words) > 5:
         return None
-    no = bool(re.search(NO, s))
-    yes = bool(re.search(YES, s))
-    if no:
+    after_done = re.sub(DONE, " ", s)
+    if after_done != s and not re.sub(r"\b(" + _FILLER[1:-1] + r"|ok|okay|okey|ya|tak|x)\b", " ", after_done).strip():
+        return "done"                    # "tu je", "cukup", "tak ada dah"
+    rest = re.sub(NO, " ", s)
+    is_no = rest != s
+    rest2 = re.sub(YES, " ", rest)
+    is_yes = rest2 != rest
+    if re.sub(r"\b" + _FILLER + r"\b", " ", rest2).strip():
+        return None                      # there is more in the sentence than yes/no
+    if is_no:
         return "no"
-    if yes:
-        return "yes"
-    return None
+    return "yes" if is_yes else None
 
 
 # ── speech building ─────────────────────────────────────────────────────
@@ -248,9 +258,24 @@ def before(speech, order, state, confirmed=False):
     if confirmed:                                   # tapped the Confirm button
         return _send(order, state) if order else _close(order, state)
 
+    ans = yes_no(speech)
+    if ans is None:
+        return None                                 # more than yes/no: the AI reads the whole sentence
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
-    ans = yes_no(speech)
+
+    if ans == "done":                               # finished ordering
+        if awaiting == "confirm":
+            return _send(order, state)
+        if offer:
+            state["declined"] = True
+        return _readback(order, state) if awaiting == "drink" else _close(order, state)
+
+    if not offer and not awaiting:                  # a bare yes/no after "Ada lagi tak?"
+        if ans == "no":
+            return _close(order, state)
+        c = _more(state) if order else "ask_order"
+        return _reply(_base(order), [c], _txt(c), state, action="none")
 
     if offer:
         if ans == "yes":
@@ -302,6 +327,8 @@ def after(result, speech, state):
     """Re-voice the AI pipeline's result as a waiter would say it."""
     if not isinstance(result, dict) or result.get("status") == "reask":
         return result
+    state.pop("offer", None)                        # an unanswered question is dropped: they moved on
+    state.pop("awaiting", None)
     action = result.get("action")
     order = result.get("order") or []
     new_items = result.get("new_items") or []
@@ -380,3 +407,182 @@ def after(result, speech, state):
     state["turn"] = state.get("turn", 0) + 1
     result["state"] = state
     return result
+
+
+# ── replies built from the AI's understanding (brain.py) ────────────────
+
+def asked(state):
+    """What Aisha last asked, in words the AI can use as context."""
+    if state.get("offer"):
+        sug = next((x for x in SUGGESTIONS if x["offer"] == state["offer"]["offer"]), None)
+        return "Suggested an item: " + (_txt(sug["clip"]) if sug else state["offer"]["offer"])
+    if state.get("awaiting") == "drink":
+        return "Nak tambah minuman? / Nak minum apa?"
+    if state.get("awaiting") == "confirm":
+        return "Read the whole order back and asked: Betul ke pesanan ni?"
+    return None
+
+
+def _accept_offer(order, offer):
+    menu = _menu()
+    okey, trig = offer["offer"], offer.get("trigger")
+    new = {"name": okey.title(), "qty": 1, "price": menu[okey]["price"], "modifiers": []}
+    order = list(order)
+    if offer.get("mode") == "swap":
+        for idx, it in enumerate(order):
+            if _key(it["name"]) == trig:
+                new["qty"] = it.get("qty", 1)
+                new["modifiers"] = it.get("modifiers", [])
+                order[idx] = new
+                return order, new
+    order.append(new)
+    return order, new
+
+
+def respond(understood, order, state, speech):
+    """Turn what the AI understood into the new order + Aisha's reply."""
+    import brain
+    order = list(order or [])
+    offer = state.pop("offer", None)
+    awaiting = state.pop("awaiting", None)
+    ans = understood.get("answer_to_aisha")
+    intent = understood.get("intent")
+    changes = []
+
+    if offer and ans == "yes":
+        order, new = _accept_offer(order, offer)
+        changes.append({"kind": "added", "line": new})
+    elif offer and ans == "no":
+        state["declined"] = True
+
+    order, ch, unmatched = brain.apply(understood.get("ops"), order)
+    changes += ch
+    unmatched += [u for u in understood.get("unmatched", []) if u not in unmatched]
+    if intent not in ("order", "unclear", None):
+        unmatched = [u for u in unmatched if len(u.split()) <= 3 and intent == "question"]
+
+    note = understood.get("order_note")
+    if note:
+        notes = [n for n in state.get("order_notes", [])]
+        for n in brain.clean_notes([note]):
+            if n not in notes:
+                notes.append(n)
+        state["order_notes"] = notes[:5]
+        changes.append({"kind": "order_note", "note": note})
+
+    def done(r):
+        r["order_note"] = "; ".join(state.get("order_notes", [])) or None
+        if r.get("action") == "confirm_order":
+            r["state"] = {}
+        return r
+
+    base = _base(order)
+    base["pipeline"] = "brain:" + str(understood.get("_by", ""))
+
+    # answers to Aisha's own questions, when the customer changed nothing else
+    if not changes:
+        if awaiting == "confirm" and ans == "yes":
+            keep = "; ".join(state.get("order_notes", [])) or None
+            r = _send(order, state)
+            r["order_note"] = keep
+            return r
+        if awaiting == "confirm" and ans == "no":
+            return done(_reply(base, ["ack_noted", "more_2"], f"{_txt('ack_noted')} {_txt('more_2')}", state, action="none"))
+        if awaiting == "drink" and ans == "no":
+            return done(_readback(order, state))
+        if awaiting == "drink" and ans == "yes":
+            state["awaiting"] = "drink"
+            return done(_reply(base, ["ask_drink"], _txt("ask_drink"), state, action="ask_drink"))
+        if offer and ans == "no":
+            more = _more(state)
+            return done(_reply(base, ["takpe", more], f"{_txt('takpe')} {_txt(more)}", state, action="sync"))
+        if intent == "done":
+            return done(_close(order, state))
+        if unmatched:
+            more = _more(state) if order else "ask_order"
+            sorry = "Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami."
+            return done(_reply(base, [more], sorry + " " + _txt(more), state, action="sync", speak=sorry))
+        if intent == "question" and understood.get("answer"):
+            ans_text = str(understood["answer"])[:240]
+            return done(_reply(base, [], ans_text, state, action="sync", speak=ans_text))
+        if intent == "recommend":
+            return done(_reply(base, ["recommend"], _txt("recommend"), state, action="sync"))
+        if intent == "thanks":
+            return done(_reply(base, ["thanks"], _txt("thanks"), state, action="sync"))
+        if intent == "greeting":
+            c = "ask_order" if not order else _more(state)
+            return done(_reply(base, [c], _txt(c), state, action="sync"))
+        if intent == "other" and order:
+            more = _more(state)
+            return done(_reply(base, ["ack_noted", more], f"{_txt('ack_noted')} {_txt(more)}", state, action="sync"))
+        c = _pick(["unclear_1", "unclear_2", "unclear_3"], state, 0)
+        return done(_reply(base, [c], _txt(c), state, action="sync"))
+
+    # something changed: say exactly what was written down
+    added = [c["line"] for c in changes if c["kind"] == "added"]
+    parts, clips = [], []
+    only_notes = all(c["kind"] in ("noted", "order_note") for c in changes)
+    if any(c["kind"] == "cleared" for c in changes) and not order:
+        clips = ["removed", "ask_order"]
+        r = _reply(base, clips, " ".join(_txt(c) for c in clips), state, action="sync")
+        r["state"] = {}
+        r["order_note"] = None
+        return r
+    if only_notes and "can_do" in CLIPS:
+        clips.append("can_do")
+        parts.append(_txt("can_do"))
+    elif any(c["kind"] == "removed" for c in changes) and not added:
+        clips.append("cancel_that")
+        parts.append(_txt("cancel_that"))
+    elif any(c["kind"] == "replaced" for c in changes) and not added:
+        clips.append("changed")
+        parts.append(_txt("changed"))
+    else:
+        ack = _ack(state)
+        clips.append(ack)
+        parts.append(_txt(ack))
+    for c in changes:
+        k = c["kind"]
+        if k == "added":
+            clips += item_clips(c["line"]["name"], c["line"].get("qty", 1))
+            parts.append(_item_text(c["line"]) + ".")
+        elif k == "noted":
+            parts.append(f"{c['line']['name']}: {', '.join(c['line']['modifiers'])}.")
+        elif k == "qty":
+            clips += item_clips(c["line"]["name"], c["line"].get("qty", 1))
+            parts.append(_item_text(c["line"]) + ".")
+        elif k == "replaced":
+            clips += item_clips(c["line"]["name"], c["line"].get("qty", 1))
+            parts.append(f"{c['old']['name']} → {_item_text(c['line'])}.")
+        elif k == "removed" and added:
+            parts.append(f"Buang {c['line']['name']}.")
+        elif k == "order_note":
+            parts.append(f"Nota: {c['note']}.")
+    if unmatched:
+        parts.append("Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami.")
+
+    if intent == "done" and order:
+        # they ordered and finished in one breath: go straight to closing
+        closing = _close(order, state)
+        closing["text"] = " ".join(parts) + " " + closing["text"]
+        url = closing["audio_matches"][0]["audio_path"].split("c=")[1].split(",") if closing["audio_matches"] else []
+        closing["audio_matches"] = audio_matches(clips + url)
+        closing["new_items"] = added
+        return done(closing)
+
+    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added else None
+    if sug:
+        state["offer"] = {"offer": sug["offer"], "mode": sug["mode"], "trigger": _key(added[0]["name"])}
+        state["n_sug"] = state.get("n_sug", 0) + 1
+        state["offered"] = state.get("offered", []) + [sug["offer"]]
+        clips.append(sug["clip"])
+        parts.append(_txt(sug["clip"]))
+    else:
+        more = _more(state) if order else "ask_order"
+        clips.append(more)
+        parts.append(_txt(more))
+    r = _reply(base, clips, " ".join(parts), state, action="sync")
+    r["new_items"] = added
+    if unmatched:                                   # no recording for this: the phone's own voice says it
+        r["speak"] = "Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami."
+    return done(r)

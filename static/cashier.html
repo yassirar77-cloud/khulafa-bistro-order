@@ -50,6 +50,7 @@
   #pinbox input { font-size:24px; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0d1014; color:var(--text); text-align:center; }
   #pinbox button, #start button { padding:14px 22px; font-size:18px; border-radius:10px; border:0; background:var(--go); color:#fff; font-weight:700; cursor:pointer; }
   #pinerr { color:#f87171; font-size:14px; min-height:18px; }
+  .onote { margin: 0 14px 10px; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -120,6 +121,7 @@
         <div class="hd"><div class="tb"><small>MEJA</small>${esc((o.table_number || '-').replace(/^T0?/, ''))}</div>
           <div class="no"><b>#${esc(o.display_no)}</b>${hhmm(o.created_at)} · <span class="age ${cls}">${m} min</span>${o.status === 'cancelled' ? ' · BATAL' : ''}</div></div>
         <ul>${items}</ul>
+        ${o.note ? `<div class="onote">📝 ${esc(o.note)}</div>` : ''}
         <div class="ft"><span>${o.items.reduce((s, i) => s + i.qty, 0)} item</span><b>RM${Number(o.total).toFixed(2)}</b></div>
         <div class="act">${act}</div></div>`;
     }).join('');
