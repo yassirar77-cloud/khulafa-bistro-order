@@ -15,6 +15,7 @@ import json
 import os
 import re
 import time
+from functools import lru_cache
 
 import hearing
 import notes_guard
@@ -272,9 +273,10 @@ def exact_names_win(data, speech, alternatives=None):
         if not x or x in said or x in hinted:
             continue                                  # the AI's item was said (or sounds like what was said)
         xs = set(x.split())
+        others = {w for z in chosen if z and z != x for w in z.split()}
         for y in missing:
             ys = set(y.split())
-            dropped_a_word = xs < ys                                  # "kopi o ais" written as "kopi ais"
+            dropped_a_word = xs < ys and not ((ys - xs) & others)     # "kopi o ais" written as "kopi ais"
             swapped_a_word = (not xs <= heard and len(xs) == len(ys)  # "teh c ais" written as "kopi c ais"
                               and len(xs & ys) == len(xs) - 1)
             if dropped_a_word or swapped_a_word:
@@ -310,6 +312,38 @@ def same_item_again(data, speech, order):
     return data
 
 
+def check(data, speech, alternatives, order):
+    """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
+    sure the customer's own words are what ends up on the order."""
+    # an "item" that is not on the menu is not an item: it is judged below as a side request or a missing dish
+    keep = []
+    for o in data.get("ops") or []:
+        for field in ("item", "with"):
+            if not o.get(field):
+                continue
+            key, extra = _resolve(o[field])
+            if key:
+                o[field] = key                                     # the name exactly as the menu has it
+                wanted = field == ("with" if o.get("op") == "replace" else "item")
+                if extra and wanted and o.get("op") in ("add", "replace", "note", "set_qty") \
+                        and extra not in " ".join(str(n).lower() for n in o.get("notes") or []):
+                    o["notes"] = list(o.get("notes") or []) + [extra]
+        if o.get("op") == "add" and o.get("item") and not _key(o.get("item")):
+            if str(o["item"]) not in data["unmatched"]:
+                data["unmatched"].append(str(o["item"]))
+        else:
+            keep.append(o)
+    data["ops"] = keep
+    data = exact_names_win(data, speech, alternatives)             # names said word for word win
+    data = repair(data, speech)                                    # a note that names an item is an item
+    data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
+    data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
+    data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
+    data = same_item_again(data, speech, order)                    # a remark about an item already ordered
+    data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"))
+    return data
+
+
 TIMEOUT_S = float(os.getenv("BRAIN_TIMEOUT", "6"))      # longest wait for one model
 BUDGET_S = float(os.getenv("BRAIN_BUDGET", "11"))       # longest wait for all models together
 
@@ -336,12 +370,7 @@ def understand(speech, alternatives, order, asked, clients):
             )
             data = _parse(resp.choices[0].message.content)
             if data is not None:
-                data = exact_names_win(data, speech, alternatives)
-                data = repair(data, speech)
-                data = same_item_again(data, speech, order)
-                data = notes_guard.keep_requests(data, speech, order)
-                data = notes_guard.sides_are_notes(data, speech, order)
-                data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"))
+                data = check(data, speech, alternatives, order)
                 data["_by"] = f"{label}:{model}"
                 print(f"[Brain] {label}:{model} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
                 return data
@@ -371,9 +400,45 @@ def clean_notes(notes):
     return out[:MAX_NOTES_PER_LINE]
 
 
+# words an AI-written name may carry besides the menu name; they are kept as a note
+_NAME_EXTRAS = {"kosong", "garing", "tarik", "kaw", "pekat", "cair", "panas", "ais", "suam", "besar", "kecil", "biasa",
+                "kurang", "manis", "lebih", "pedas", "tak", "nak", "sikit", "banjir", "bungkus", "tapau", "special",
+                "spesial", "gula", "susu", "ice", "hot"}
+
+
+@lru_cache(maxsize=4096)
+def _resolve(name):
+    """(menu key, extra words to keep as a note) for a name the AI wrote; (None, None) when it is not
+    on the menu. The older menu checker guesses freely ("ayam masak lemak" -> "ayam masak madu",
+    "ikan bakar" -> "ikan masak kari"); here a guess is accepted only when no word of the name is
+    swapped or silently dropped."""
+    raw = str(name or "").lower().strip()
+    if not raw:
+        return None, None
+    r = validate_menu_item(raw)
+    if not r.get("valid"):
+        return None, None
+    key = r["item_key"]
+    if not r.get("corrected_from"):
+        return key, None                              # on the menu as written (or a known alias)
+    said = hearing.as_menu_words(hearing.words(raw))
+    if " ".join(said) in MENU:
+        return " ".join(said), None
+    shuffled = hearing._SAME_WORDS.get(tuple(sorted(said)))
+    if shuffled:
+        return shuffled, None                         # same words in another order ("teh o ais limau")
+    keyw = key.split()
+    near = hearing.nearest(said)
+    if near:
+        return near[0], None                          # another spelling of a menu name
+    if any(w not in keyw and w not in _NAME_EXTRAS and w not in hearing.NUMBER_WORDS for w in said):
+        return None, None                             # a word would be swapped or lost: not on the menu
+    extra = " ".join(w for w in said if w not in keyw and w in _NAME_EXTRAS and w != "biasa")
+    return key, (extra or None)
+
+
 def _key(name):
-    r = validate_menu_item(str(name or "").lower().strip())
-    return r["item_key"] if r.get("valid") else None
+    return _resolve(name)[0]
 
 
 def _qty(v, default=1):

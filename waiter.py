@@ -287,9 +287,12 @@ def before(speech, order, state, confirmed=False):
     state.pop("unclear_n", None)
 
     if ans == "wrong":
-        if offer or awaiting == "drink":            # "bukan" to a suggestion is just a no
-            ans = "no"
+        says_wrong = re.search(r"\b(salah|silap|wrong|betul|right)\b", _key(speech))
+        if (offer or awaiting == "drink") and not says_wrong:
+            ans = "no"                              # a bare "bukan" to a suggestion is just a no
         else:
+            if offer:
+                state["declined"] = True            # "salah" is about the order, and no more suggestions
             return _which_wrong(order, state)
 
     if ans == "done":                               # finished ordering

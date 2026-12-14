@@ -155,10 +155,13 @@ def test_a_bare_salah_never_closes_or_sends_the_order():
     assert waiter.yes_no("betul") == "yes" and waiter.yes_no("tak") == "no" and waiter.yes_no("tu je") == "done"
 
 
-def test_bukan_to_a_suggestion_is_just_a_no():
+def test_bukan_to_a_suggestion_is_just_a_no_but_salah_is_about_the_order():
     order = [item("teh ais")]
-    r = waiter.before("bukan", order, {"offer": {"offer": "teh ais jumbo", "mode": "swap", "trigger": "teh ais"}})
+    offer = {"offer": "teh ais jumbo", "mode": "swap", "trigger": "teh ais"}
+    r = waiter.before("bukan", order, {"offer": dict(offer)})
     assert r["order"] == order and clips_of(r)[0] == "takpe"
+    r = waiter.before("eh salah", order, {"offer": dict(offer)})
+    assert r["order"] == order and clips_of(r) == ["which_one"] and r["state"].get("declined") is True
 
 
 def test_background_talk_is_not_answered_aloud_and_keeps_the_question_open():

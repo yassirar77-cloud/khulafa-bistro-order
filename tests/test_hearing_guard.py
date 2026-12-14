@@ -170,3 +170,41 @@ def test_the_customers_exact_words_beat_the_ai_s_item_choice():
     assert fix("milo ais, eh bukan, teh ais", [add("teh ais")]) == ["teh ais"]
     assert fix("teh tarik tu buat ais", [{"op": "replace", "item": "teh tarik", "with": "teh ais"}]) == ["teh ais"]
     assert fix("kopi c ais satu", [add("teh c ais")], [{"text": "teh c ais satu"}]) == ["teh c ais"]   # another hearing said it
+
+
+def test_a_dish_that_is_not_on_the_menu_is_never_swapped_for_a_lookalike():
+    import brain
+    for name in ("ayam masak lemak", "ikan bakar", "roti john", "nasi ayam penyet", "sup tulang", "char kuey teow", "pizza"):
+        assert brain._key(name) is None, name
+    out = brain.check(data([{"op": "add", "item": "mee goreng mamak", "qty": 1, "notes": []},
+                            {"op": "add", "item": "ayam masak lemak", "qty": 1, "notes": []}]),
+                      "mee goreng mamak satu dengan ayam masak lemak", [], [])
+    assert [o["item"] for o in out["ops"]] == ["mee goreng mamak"] and out["unmatched"] == ["ayam masak lemak"]
+
+
+def test_names_the_ai_spells_differently_still_find_their_menu_item():
+    import brain
+    assert all(brain._resolve(k) == (k, None) for k in brain.MENU)
+    assert brain._resolve("roti chanai") == ("roti canai", None)
+    assert brain._resolve("teh o ais limau") == ("teh o limau ais", None)
+    assert brain._resolve("kuetiau goreng") == ("kuey teow goreng", None)
+    assert brain._resolve("Teh Ais") == ("teh ais", None)
+    # extra words that only describe the item are kept as a note, not lost
+    assert brain._resolve("teh c kosong") == ("teh c", "kosong")
+    assert brain._resolve("roti canai (garing)") == ("roti canai", "garing")
+    out = brain.check(data([{"op": "add", "item": "teh ais kurang manis", "qty": 2, "notes": []}]), "teh ais dua kurang manis", [], [])
+    assert out["ops"] == [{"op": "add", "item": "teh ais", "qty": 2, "notes": ["kurang manis"]}]
+
+
+def test_ais_said_after_a_drink_is_kept():
+    import brain
+    add = lambda name, **kw: dict({"op": "add", "item": name, "qty": 1, "notes": []}, **kw)
+    run = lambda speech, ops: [(o["item"], o["notes"]) for o in brain.check(data(ops), speech, [], [])["ops"]]
+    assert run("teh si kosong ais satu", [add("teh c")]) == [("teh c ais", ["kosong"])]
+    assert run("kopi o kaw ais satu", [add("kopi o", notes=["kaw"])]) == [("kopi o ais", ["kaw"])]
+    assert run("milo kurang manis ais dua", [add("milo", qty=2, notes=["kurang manis"])]) == [("milo ais", ["kurang manis"])]
+    # remarks about ice, and ice that belongs to the next item, change nothing
+    assert run("teh tarik tak nak ais", [add("teh tarik", notes=["tak nak ais"])]) == [("teh tarik", ["tak nak ais"])]
+    assert run("teh o kurang ais", [add("teh o", notes=["kurang ais"])]) == [("teh o", ["kurang ais"])]
+    assert run("teh c, ais kosong satu", [add("teh c"), add("ais kosong")]) == [("teh c", []), ("ais kosong", [])]
+    assert run("roti canai satu teh ais satu", [add("roti canai"), add("teh ais")]) == [("roti canai", []), ("teh ais", [])]

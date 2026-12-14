@@ -14,7 +14,7 @@ _NEG2 = {"tak nak", "tak mahu", "tak payah", "jangan letak", "jangan bagi", "jan
 _NEG1 = {"taknak", "tanpa", "jangan", "no", "without"}
 _MORE = {"kurang", "lebih", "extra", "tambah", "less", "more"}
 _AFTER = {"sikit", "sedikit", "lebih", "banyak", "asing", "kurang", "separuh"}
-_STRONG = {"garing", "banjir", "bungkus", "tapau", "pedas", "kaw", "pekat", "cair", "lembik", "crispy"}
+_STRONG = {"garing", "banjir", "bungkus", "tapau", "pedas", "kaw", "pekat", "cair", "lembik", "crispy", "kosong"}
 _BOOST = {"banyak", "sangat", "langsung", "sikit", "lebih", "gila", "kurang"}
 # after "tak nak" / "kurang" / "tambah" these are not the thing being asked about
 _NOT_OBJECT = hearing.NUMBER_WORDS | {
@@ -170,6 +170,50 @@ def keep_requests(data, speech, order):
         data["_kept"] = kept
         if data.get("intent") in ("unclear", "other", None):
             data["intent"] = "order"
+    return data
+
+
+# said after a drink, these describe it; "ais" / "panas" among them choose the iced or hot drink
+_DRINK_WORDS = {"ais", "panas", "suam", "kosong", "kaw", "pekat", "cair", "tarik", "kurang", "manis", "lebih", "sikit",
+                "tak", "nak", "gula", "susu", "besar", "kecil", "o", "c"} | hearing.NUMBER_WORDS
+
+
+def temperature_kept(data, speech):
+    """"teh c kosong ais" written as plain "teh c": the "ais" said after the drink is never lost.
+    The iced / hot menu item is used when there is one, otherwise it is written as a note."""
+    tokens = hearing.as_menu_words(hearing.words(speech))
+    ops = [o for o in data.get("ops") or [] if o.get("op") in ("add", "replace")]
+    if not ops or not ({"ais", "panas"} & set(tokens)):
+        return data
+    name_of = lambda o: str(o.get("with") if o.get("op") == "replace" else o.get("item") or "").lower()
+    spans = []
+    for o in ops:
+        want = hearing.words(name_of(o))
+        at = next((i for i in range(len(tokens) - len(want) + 1) if want and tokens[i:i + len(want)] == want), None)
+        spans.append((at, at + len(want) if at is not None else None, o))
+    taken = {i for a, b, _ in spans if a is not None for i in range(a, b)}
+    for a, b, o in spans:
+        name = name_of(o)
+        if a is None or MENU.get(name, {}).get("category") != "drink" or {"ais", "panas"} & set(name.split()):
+            continue
+        j = b
+        while j < len(tokens) and j not in taken and tokens[j] in _DRINK_WORDS:
+            word = tokens[j]
+            if word in ("ais", "panas"):
+                if j > b and tokens[j - 1] in ("nak", "kurang", "lebih", "tak", "sikit"):
+                    break                             # "tak nak ais", "kurang ais": a remark, not the iced drink
+                notes = [str(n).lower() for n in o.get("notes") or []]
+                if any(word in n.split() for n in notes):
+                    break
+                field = "with" if o.get("op") == "replace" else "item"
+                if f"{name} {word}" in MENU:
+                    print(f"[Guard] '{name}' was said with '{word}': using '{name} {word}'")
+                    o[field] = f"{name} {word}"
+                elif word == "ais":
+                    print(f"[Guard] '{name}' was said with 'ais': written as a note")
+                    o["notes"] = list(o.get("notes") or []) + ["ais"]
+                break
+            j += 1
     return data
 
 
