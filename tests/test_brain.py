@@ -1,4 +1,5 @@
 """Aisha writes down whatever the customer says: notes, changes, removals."""
+import pytest
 import brain
 import waiter
 
@@ -104,3 +105,20 @@ def test_understand_survives_a_broken_ai_reply():
                 def create(**kw):
                     raise RuntimeError("down")
     assert brain.understand("teh ais", [], [], None, [("x", Bad, "m")]) is None
+
+
+@pytest.mark.parametrize("ai_item,speech,want,notes", [
+    ("kopi panas", "kopi o panas dua", "kopi o", []),          # found on 14 Dec: the "o" was lost
+    ("kopi o panas", "kopi o panas dua", "kopi o", ["panas"]),
+    ("kopi panas", "kopi c panas", "kopi c", []),
+    ("milo panas", "milo o panas", "milo o", []),
+    ("kopi panas", "kopi panas dua", "kopi panas", []),        # really said: left alone
+    ("kopi ais", "kopi o ais", "kopi o ais", []),
+])
+def test_o_and_c_are_part_of_the_drink(ai_item, speech, want, notes):
+    import brain
+    d = brain.check({"intent": "order", "ops": [{"op": "add", "item": ai_item, "qty": 2, "notes": []}], "unmatched": []},
+                    speech, [], [])
+    assert [(o["item"], o.get("notes") or []) for o in d["ops"]] == [(want, notes)]
+    import hearing
+    assert not [h for h in hearing.hints(speech) if h[1] in ("kopi panas", "milo panas")]

@@ -16,6 +16,7 @@ import time
 import threading
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from enhanced_routes import setup_enhanced_routes
 from order_engine import get_engine, MENU, _SORTED_KEYS
@@ -1306,6 +1307,9 @@ def should_trigger_partial_miss(text: str, extracted_count: int) -> tuple[bool, 
     return (False, estimated, extracted_count)
 
 
+OLD_PIPELINE_CAP_S = float(os.getenv("OLD_PIPELINE_CAP_S", "10"))
+
+
 @app.post("/api/voice/chat")
 async def voice_chat(request: Request, background_tasks: BackgroundTasks):
     """Aisha's turn: waiter.py answers her own questions (suggestion yes/no,
@@ -1313,9 +1317,11 @@ async def voice_chat(request: Request, background_tasks: BackgroundTasks):
     and is then re-voiced the way a waiter would say it."""
     import waiter
     body = await request.json()
+    if not isinstance(body, dict):
+        body = {}
     state = body.get("state")
     state = dict(state) if isinstance(state, dict) else {}
-    speech = body.get("message", "")
+    speech = str(body.get("message") or "")
     handled = waiter.before(speech, body.get("order", []), state, confirmed=bool(body.get("confirmed")))
     if handled is not None:
         return handled
@@ -1325,8 +1331,8 @@ async def voice_chat(request: Request, background_tasks: BackgroundTasks):
         import brain
         if os.getenv("AISHA_BRAIN", "on").lower() in ("off", "0", "false"):
             raise RuntimeError("switched off (AISHA_BRAIN)")
-        understood = await asyncio.to_thread(
-            brain.understand, speech, body.get("alternatives", []), body.get("order", []),
+        understood = await asyncio.get_running_loop().run_in_executor(
+            _AI_POOL, brain.understand, speech, body.get("alternatives", []), body.get("order", []),
             waiter.asked(state), brain.default_clients(get_qwen_client(), get_deepseek_client()))
         if understood is not None:
             result = waiter.respond(understood, body.get("order", []), state, speech)
@@ -1338,12 +1344,24 @@ async def voice_chat(request: Request, background_tasks: BackgroundTasks):
             except Exception as log_err:
                 print(f"[OrderLog] Logging failed (non-blocking): {log_err}")
             return result
+        # No AI answered inside the time limit. The older pipeline asks the same AI services again,
+        # so the customer is asked to repeat now instead of waiting even longer. The order is kept.
+        print("[VoiceChat] no AI answer in time; asking the customer to repeat")
+        return waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech)
     except Exception as e:
         print(f"[Brain] error, using the older pipeline: {e}")
 
-    # Fallback: the older two-step pipeline
-    result = await _voice_chat_pipeline(request, background_tasks)
-    return waiter.after(result, speech, state)
+    # Fallback: the older two-step pipeline. It waits on the AI without a short time limit, so it runs
+    # in its own thread with a cap: a slow AI can make one table wait, never freeze the other tables.
+    try:
+        result = await asyncio.wait_for(
+            asyncio.get_running_loop().run_in_executor(
+                _AI_POOL, lambda: asyncio.run(_voice_chat_pipeline(request, background_tasks))),
+            timeout=OLD_PIPELINE_CAP_S)
+        return waiter.after(result, speech, state)
+    except Exception as e:
+        print(f"[VoiceChat] no AI answer in time ({type(e).__name__}: {e}); asking the customer to repeat")
+        return waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech)
 
 
 @app.get("/api/voice/say")
@@ -2340,69 +2358,111 @@ async def voice_greeting():
     import waiter
     return waiter.greeting()
 
+_ORDER_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="order")     # saving orders
+_AI_POOL = ThreadPoolExecutor(max_workers=48, thread_name_prefix="aisha")       # waiting for the AI's answer
+_ORDER_LOCKS = {}                   # client_key -> lock while that order is being saved
 _SENT_ORDERS = OrderedDict()        # client_key -> (time, reply): a retry on weak wifi never makes a second order
 SENT_ORDER_MEMORY_S = 900
+
+
+def _clean_items(items):
+    """Only well-formed lines reach the database: a name, a quantity 1-99, notes as text."""
+    out = []
+    for i in items if isinstance(items, list) else []:
+        if not isinstance(i, dict) or not str(i.get("name") or "").strip():
+            continue
+        try:
+            qty = max(1, min(99, int(i.get("qty") or 1)))
+        except (TypeError, ValueError):
+            qty = 1
+        try:
+            price = float(i.get("price") or 0)
+        except (TypeError, ValueError):
+            price = 0
+        mods = i.get("modifiers") or []
+        mods = [mods] if isinstance(mods, str) else mods if isinstance(mods, list) else []
+        out.append({"name": str(i["name"]).strip()[:120], "qty": qty, "price": price,
+                    "modifiers": [str(m)[:200] for m in mods if str(m).strip()][:20]})
+    return out[:100]
+
+
+def _save_voice_order(table, items, order_note):
+    """Write one order, all of it or nothing (runs in a worker thread).
+    Returns (order_id, order_number, total_price)."""
+    total_price = sum((MENU.get(i['name'].lower(), i).get('price') or 0) * i['qty'] for i in items)
+    conn = get_db()
+    try:
+        for attempt in range(5):
+            order_number = new_order_number()
+            try:
+                with db.transaction(conn):
+                    cursor = conn.cursor()
+                    cursor.execute('''
+                        INSERT INTO orders (order_number, customer_telegram_id, customer_name, customer_phone,
+                                           order_type, total_price, status, table_number, order_source)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''', (order_number, 'voice_qr', f'Table {table}', '',
+                          'dine_in', total_price, 'pending', table, 'voice_qr'))
+                    order_id = cursor.lastrowid
+                    for i in items:
+                        cursor.execute('SELECT id, price FROM menu_items WHERE name = ? AND available = 1', (i['name'],))
+                        menu_item = cursor.fetchone()
+                        menu_item_id = menu_item['id'] if menu_item else 0
+                        _pos = MENU.get(i['name'].lower())      # POS price list wins over the old menu table
+                        item_price = _pos['price'] if _pos else (i['price'] or (menu_item['price'] if menu_item else 0))
+                        item_note = ', '.join(i['modifiers']) if i['modifiers'] else None
+                        cursor.execute('''
+                            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note, item_name)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        ''', (order_id, menu_item_id, i['qty'], item_price, item_note, i['name']))
+                    # Whole-order remark ("semua bungkus")
+                    if order_note:
+                        cursor.execute("INSERT INTO order_tracking (order_id, status, notes) VALUES (?, ?, ?)",
+                                       (order_id, 'customer_note', order_note))
+                return order_id, order_number, total_price
+            except sqlite3.IntegrityError as e:
+                # two tables drew the same order number in the same millisecond: take a new number
+                if attempt == 4 or "order_number" not in str(e):
+                    raise
+                print(f"[VoiceOrder] order number {order_number} already taken, trying another")
+    finally:
+        conn.close()
 
 
 @app.post("/api/voice/order")
 async def submit_voice_order(request: Request, background_tasks: BackgroundTasks):
     body = await request.json()
-    table = body.get("table_number", "T01")
-    items = body.get("items", [])
-    total = body.get("total", 0)
+    if not isinstance(body, dict):
+        return {"status": "error", "message": "No items"}
+    table = str(body.get("table_number") or "T01")[:12]
+    items = _clean_items(body.get("items"))
 
     if not items:
         return {"status": "error", "message": "No items"}
 
-    # The phone sends the same key again when it retries (lost reply, double tap): answer with the first order
+    # The phone sends the same key again when it retries (lost reply, double tap): answer with the first order.
+    # The lock makes a second copy that arrives while the first is still being saved wait for it.
     client_key = str(body.get("client_key") or "")[:64]
-    if client_key:
-        seen = _SENT_ORDERS.get(client_key)
-        if seen and time.time() - seen[0] < SENT_ORDER_MEMORY_S:
-            print(f"[VoiceOrder] repeat of {seen[1].get('order_number')} from table {table}: not saved twice")
-            return dict(seen[1], duplicate=True)
+    if not client_key:
+        return await _place_voice_order(body, table, items, "", background_tasks)
+    lock = _ORDER_LOCKS.setdefault(client_key, asyncio.Lock())
+    try:
+        async with lock:
+            seen = _SENT_ORDERS.get(client_key)
+            if seen and time.time() - seen[0] < SENT_ORDER_MEMORY_S:
+                print(f"[VoiceOrder] repeat of {seen[1].get('order_number')} from table {table}: not saved twice")
+                return dict(seen[1], duplicate=True)
+            return await _place_voice_order(body, table, items, client_key, background_tasks)
+    finally:
+        if not lock.locked() and not getattr(lock, "_waiters", None):
+            _ORDER_LOCKS.pop(client_key, None)
 
-    # Save order to database
-    conn = get_db()
-    cursor = conn.cursor()
-    order_number = new_order_number()
 
-    total_price = sum((MENU.get(str(i.get('name', '')).lower().strip(), i).get('price') or 0) * i.get('qty', 1) for i in items)
-
-    cursor.execute('''
-        INSERT INTO orders (order_number, customer_telegram_id, customer_name, customer_phone,
-                           order_type, total_price, status, table_number, order_source)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (order_number, 'voice_qr', f'Table {table}', '',
-          'dine_in', total_price, 'pending', table, 'voice_qr'))
-
-    order_id = cursor.lastrowid
-
-    for i in items:
-        cursor.execute('SELECT id, price FROM menu_items WHERE name = ? AND available = 1', (i['name'],))
-        menu_item = cursor.fetchone()
-        menu_item_id = menu_item['id'] if menu_item else 0
-        _pos = MENU.get(str(i.get('name', '')).lower().strip())      # POS price list wins over the old menu table
-        item_price = _pos['price'] if _pos else (i.get('price') or (menu_item['price'] if menu_item else 0))
-        item_note = ', '.join(i.get('modifiers', [])) if i.get('modifiers') else None
-
-        cursor.execute('''
-            INSERT INTO order_items (order_id, menu_item_id, quantity, price, note, item_name)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ''', (order_id, menu_item_id, i.get('qty', 1), item_price, item_note, i.get('name')))
-
-    conn.commit()
-
-    # Whole-order remark ("semua bungkus"); saved after the order itself so it can never block it
+async def _place_voice_order(body, table, items, client_key, background_tasks):
+    # Saved in a worker thread, so one table's order never holds up another table's conversation
     order_note = str(body.get("order_note") or "").strip()[:300]
-    if order_note:
-        try:
-            cursor.execute("INSERT INTO order_tracking (order_id, status, notes) VALUES (?, ?, ?)",
-                           (order_id, 'customer_note', order_note))
-            conn.commit()
-        except Exception as note_err:
-            print(f"[VoiceOrder] order note not stored: {note_err}")
-    conn.close()
+    order_id, order_number, total_price = await asyncio.get_running_loop().run_in_executor(
+        _ORDER_POOL, _save_voice_order, table, items, order_note)
 
     # Build Telegram message (customer words are escaped: the message is sent as HTML)
     from html import escape

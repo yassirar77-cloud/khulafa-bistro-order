@@ -152,7 +152,7 @@
 
   async function load() {
     try {
-      const d = await api('/api/kds/orders?view=' + view);
+      const d = await api('/api/kds/orders?limit=300&view=' + view);
       $('conn').classList.remove('off');
       orders = d.orders;
       const s = d.summary;
@@ -160,7 +160,7 @@
       $('cDone').textContent = s.completed_count || 0;
       let fresh = new Set();
       // new orders are detected on both tabs, so the bell rings even while looking at "Sudah key in"
-      const active = view === 'active' ? orders : (await api('/api/kds/orders?view=active')).orders;
+      const active = view === 'active' ? orders : (await api('/api/kds/orders?limit=300&view=active')).orders;
       const ids = new Set(active.map(o => o.id));
       if (seen) {
         fresh = new Set([...ids].filter(i => !seen.has(i)));
