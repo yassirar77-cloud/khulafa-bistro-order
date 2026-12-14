@@ -26,7 +26,7 @@ import db
 
 router = APIRouter()
 
-TABLE_COUNT = 80          # tables T01..T80
+TABLE_COUNT = 90          # tables T01..T90
 
 ACTIVE_STATUSES = ("pending", "preparing", "ready")
 DONE_STATUSES = ("completed", "cancelled")

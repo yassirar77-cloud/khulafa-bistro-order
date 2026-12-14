@@ -487,7 +487,7 @@ async def startup_event():
     except Exception as e:
         print(f"Voice tables migration error (may already be done): {e}")
 
-    try:   # tables T01..T80 (works on SQLite and Postgres, safe to repeat)
+    try:   # tables T01..T90 (works on SQLite and Postgres, safe to repeat)
         from kds import TABLE_COUNT
         _c = get_db()
         for _n in range(1, TABLE_COUNT + 1):
@@ -497,7 +497,7 @@ async def startup_event():
         _c.commit()
         _c.close()
     except Exception as e:
-        print(f"[Tables] seeding T01-T80 skipped: {e}")
+        print(f"[Tables] seeding T01-T90 skipped: {e}")
 
     try:
         from migrate_add_tables_t04_t20 import migrate as migrate_t04_t20
@@ -874,7 +874,8 @@ async def upload_payment_slip(order_id: int, file: UploadFile = File(...)):
                         'chat_id': CASHIER_CHAT_ID,
                         'caption': f"💳 Payment Receipt\nOrder #{order['order_number']}\nCustomer: {order['customer_name']}\nTotal: RM{order['total_price']:.2f}"
                     },
-                    files={'photo': photo}
+                    files={'photo': photo},
+                    timeout=(5, 30)
                 )
                 result = resp.json()
                 if result.get("ok"):
@@ -896,7 +897,8 @@ async def upload_payment_slip(order_id: int, file: UploadFile = File(...)):
                         'chat_id': OWNER_CHAT_ID,
                         'caption': f"💳 Payment Receipt\nOrder #{order['order_number']}\nCustomer: {order['customer_name']}\nTotal: RM{order['total_price']:.2f}"
                     },
-                    files={'photo': photo}
+                    files={'photo': photo},
+                    timeout=(5, 30)
                 )
                 result = resp.json()
                 if result.get("ok"):
@@ -990,6 +992,9 @@ async def confirm_payment(order_id: int):
     return {"success": True}
 
 # Telegram Helper Functions
+TELEGRAM_TIMEOUT = (5, 10)      # seconds to connect / to answer: a slow Telegram must never hold up an order
+
+
 def send_message(chat_id, text, reply_markup=None):
     """Send a Telegram message"""
     if not BOT_TOKEN:
@@ -1020,8 +1025,12 @@ def send_message(chat_id, text, reply_markup=None):
         payload["reply_markup"] = reply_markup
 
     try:
-        response = requests.post(url, json=payload)
+        response = requests.post(url, json=payload, timeout=TELEGRAM_TIMEOUT)
         result = response.json()
+        if not result.get("ok") and result.get("error_code") == 400 and "parse" in str(result.get("description", "")).lower():
+            payload.pop("parse_mode", None)          # odd characters in a note: send it as plain text instead
+            response = requests.post(url, json=payload, timeout=TELEGRAM_TIMEOUT)
+            result = response.json()
         if result.get("ok"):
             print(f"[Telegram] ✅ Message sent successfully to {recipient_label} ({chat_id})")
         else:
@@ -2331,8 +2340,12 @@ async def voice_greeting():
     import waiter
     return waiter.greeting()
 
+_SENT_ORDERS = OrderedDict()        # client_key -> (time, reply): a retry on weak wifi never makes a second order
+SENT_ORDER_MEMORY_S = 900
+
+
 @app.post("/api/voice/order")
-async def submit_voice_order(request: Request):
+async def submit_voice_order(request: Request, background_tasks: BackgroundTasks):
     body = await request.json()
     table = body.get("table_number", "T01")
     items = body.get("items", [])
@@ -2340,6 +2353,14 @@ async def submit_voice_order(request: Request):
 
     if not items:
         return {"status": "error", "message": "No items"}
+
+    # The phone sends the same key again when it retries (lost reply, double tap): answer with the first order
+    client_key = str(body.get("client_key") or "")[:64]
+    if client_key:
+        seen = _SENT_ORDERS.get(client_key)
+        if seen and time.time() - seen[0] < SENT_ORDER_MEMORY_S:
+            print(f"[VoiceOrder] repeat of {seen[1].get('order_number')} from table {table}: not saved twice")
+            return dict(seen[1], duplicate=True)
 
     # Save order to database
     conn = get_db()
@@ -2383,18 +2404,21 @@ async def submit_voice_order(request: Request):
             print(f"[VoiceOrder] order note not stored: {note_err}")
     conn.close()
 
-    # Build Telegram message
+    # Build Telegram message (customer words are escaped: the message is sent as HTML)
+    from html import escape
+    _esc = lambda t: escape(str(t), quote=False)
+
     def _format_item_line(i):
-        mod_str = f" ({', '.join(i['modifiers'])})" if i.get('modifiers') else ""
-        return f"  • {i['name']}{mod_str} x{i.get('qty', 1)} - RM{i.get('price', 0) * i.get('qty', 1):.2f}"
+        mod_str = f" ({', '.join(str(m) for m in i['modifiers'])})" if i.get('modifiers') else ""
+        return f"  • {_esc(str(i.get('name', '')) + mod_str)} x{i.get('qty', 1)} - RM{(i.get('price') or 0) * i.get('qty', 1):.2f}"
     items_text = "\n".join([_format_item_line(i) for i in items])
 
     message = (
-        f"🎤 VOICE ORDER - MEJA {table}\n"
+        f"🎤 VOICE ORDER - MEJA {_esc(str(table))}\n"
         f"📋 Order #: {order_number}\n"
         f"⏰ {datetime.now().strftime('%I:%M %p')}\n\n"
         f"{items_text}\n\n"
-        + (f"📝 NOTA: {order_note}\n\n" if order_note else "") +
+        + (f"📝 NOTA: {_esc(order_note)}\n\n" if order_note else "") +
         f"💰 TOTAL: RM{total_price:.2f}\n\n"
         f"➡️ Sila key into POS"
     )
@@ -2412,17 +2436,23 @@ async def submit_voice_order(request: Request):
         ]
     }
 
-    # Send to cashier using module-level BOT_TOKEN and CASHIER_CHAT_ID
+    # The order is saved and already on the cashier screen. Telegram is told in the background,
+    # so the customer is answered at once and a slow Telegram never blocks other tables.
     print(f"Sending voice order {order_number} to Telegram...")
     if CASHIER_CHAT_ID:
-        send_message(CASHIER_CHAT_ID, message, reply_markup=inline_keyboard)
+        background_tasks.add_task(send_message, CASHIER_CHAT_ID, message, inline_keyboard)
 
     # Send to owner if configured and different from cashier
     if OWNER_CHAT_ID and OWNER_CHAT_ID != CASHIER_CHAT_ID:
-        send_message(OWNER_CHAT_ID, message, reply_markup=inline_keyboard)
+        background_tasks.add_task(send_message, OWNER_CHAT_ID, message, inline_keyboard)
 
-    return {"status": "sent", "table": table, "total": total_price, "order_id": order_id,
-            "order_number": order_number, "display_no": f"{order_id % 1000:03d}" if order_id else None}
+    reply = {"status": "sent", "table": table, "total": total_price, "order_id": order_id,
+             "order_number": order_number, "display_no": f"{order_id % 1000:03d}" if order_id else None}
+    if client_key:
+        _SENT_ORDERS[client_key] = (time.time(), reply)
+        while len(_SENT_ORDERS) > 500:
+            _SENT_ORDERS.popitem(last=False)
+    return reply
 
 @app.post("/api/voice/submit-order")
 async def voice_submit_order(req: VoiceSubmitOrder):

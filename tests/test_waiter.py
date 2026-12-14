@@ -133,7 +133,56 @@ def test_with_drink_goes_straight_to_readback_and_no_keeps_order_open():
     r = waiter.after({"action": "confirm_order", "order": order, "new_items": []}, "itu sahaja", {})
     assert r["action"] == "readback"
     r2 = waiter.before("salah", order, r["state"])
-    assert r2["action"] == "none" and r2["order"] == order
+    assert r2["order"] == order and clips_of(r2) == ["which_one"]      # asks which one is wrong
+    assert "awaiting" not in r2["state"]                               # and does not send anything
+
+
+def U(**kw):
+    d = {"ops": [], "answer_to_aisha": None, "intent": "order", "order_note": None, "unmatched": [], "answer": None, "_by": "test"}
+    d.update(kw)
+    return d
+
+
+def test_a_bare_salah_never_closes_or_sends_the_order():
+    order = [item("roti canai"), item("teh ais")]
+    for said in ("salah", "bukan", "eh salah la", "bukan tu", "silap", "tak betul"):
+        assert waiter.yes_no(said) == "wrong", said
+        r = waiter.before(said, order, {})
+        assert r["order"] == order and clips_of(r) == ["which_one"], said
+        assert r["action"] not in ("readback", "ask_drink", "confirm_order"), said
+    assert waiter.yes_no("bukan teh ais, teh o ais") is None           # more words: the AI reads them
+    assert waiter.yes_no("tak ada salah") is None
+    assert waiter.yes_no("betul") == "yes" and waiter.yes_no("tak") == "no" and waiter.yes_no("tu je") == "done"
+
+
+def test_bukan_to_a_suggestion_is_just_a_no_but_salah_is_about_the_order():
+    order = [item("teh ais")]
+    offer = {"offer": "teh ais jumbo", "mode": "swap", "trigger": "teh ais"}
+    r = waiter.before("bukan", order, {"offer": dict(offer)})
+    assert r["order"] == order and clips_of(r)[0] == "takpe"
+    r = waiter.before("eh salah", order, {"offer": dict(offer)})
+    assert r["order"] == order and clips_of(r) == ["which_one"] and r["state"].get("declined") is True
+
+
+def test_background_talk_is_not_answered_aloud_and_keeps_the_question_open():
+    order = [item("roti canai"), item("teh ais")]
+    r = waiter.respond(U(intent="other"), order, {"awaiting": "confirm"}, "kau nak pergi mana lepas ni")
+    assert r["order"] == order and r["audio_matches"] == [] and r["quiet"] is True and r["text"]
+    assert r["state"]["awaiting"] == "confirm"                         # "Betul ke pesanan ni?" still stands
+    assert waiter.before("betul", order, r["state"])["action"] == "confirm_order"
+
+
+def test_aisha_stops_repeating_sorry_at_a_noisy_table():
+    order, state, spoke = [item("roti canai")], {}, []
+    for _ in range(4):
+        r = waiter.respond(U(intent="unclear"), order, state, "sss")
+        state = r["state"]
+        spoke.append(bool(r["audio_matches"]))
+    assert spoke == [True, True, False, False]
+    r = waiter.respond(U(ops=[{"op": "add", "item": "teh ais", "qty": 1, "notes": []}]), order, state, "teh ais")
+    assert "unclear_n" not in r["state"]
+    r = waiter.respond(U(intent="unclear"), r["order"], r["state"], "sss")
+    assert r["audio_matches"]                                          # after a good turn she speaks again
 
 
 def test_confirm_button_sends_directly():

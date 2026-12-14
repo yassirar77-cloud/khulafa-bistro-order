@@ -26,18 +26,28 @@
 </head>
 <body>
 <div class="bar">
-  <b>Kod QR meja 1–<span id="n">80</span></b>
+  <b>Kod QR meja</b>
+  <label>dari <input id="from" type="number" min="1" style="width:4.5em"></label>
+  <label>hingga <input id="to" type="number" min="1" style="width:4.5em"></label>
   <select id="cols"><option value="2">Besar (4 sehelai A4)</option><option value="3">Sederhana (9 sehelai)</option><option value="4">Kecil (16 sehelai)</option></select>
-  <button onclick="print()">🖨 Cetak semua</button>
+  <button onclick="print()">🖨 Cetak</button>
 </div>
 <div class="sheet" id="sheet"></div>
 <script>
 (async () => {
-  let count = 80;
-  try { count = (await (await fetch('/api/kds/config')).json()).tables || 80; } catch (e) {}
-  document.getElementById('n').textContent = count;
+  let count = 90;
+  try { count = (await (await fetch('/api/kds/config')).json()).tables || 90; } catch (e) {}
   const sheet = document.getElementById('sheet'), base = location.origin;
-  for (let i = 1; i <= count; i++) {
+  const q = new URLSearchParams(location.search), fromEl = document.getElementById('from'), toEl = document.getElementById('to');
+  const clamp = v => Math.min(count, Math.max(1, parseInt(v, 10) || 1));
+  fromEl.max = toEl.max = count;
+  fromEl.value = clamp(q.get('from') || 1);
+  toEl.value = clamp(q.get('to') || count);
+  const draw = () => {
+   sheet.innerHTML = '';
+   const a = clamp(fromEl.value), b = Math.max(a, clamp(toEl.value));
+   history.replaceState(null, '', `?from=${a}&to=${b}`);      // the link remembers the range
+   for (let i = a; i <= b; i++) {
     const t = 'T' + String(i).padStart(2, '0');
     sheet.insertAdjacentHTML('beforeend', `<div class="card">
       <div class="brand">KHULAFA BISTRO</div>
@@ -45,7 +55,10 @@
       <div class="meja"><small>MEJA</small>${i}</div>
       <div class="how"><b>Scan &amp; order dengan suara</b>Imbas kod, cakap pesanan anda kepada Aisha.</div>
       <div class="url">${base}/table/${t}</div></div>`);
-  }
+   }
+  };
+  fromEl.onchange = toEl.onchange = draw;
+  draw();
   const cols = document.getElementById('cols');
   cols.onchange = () => sheet.style.setProperty('--cols', cols.value);
 })();

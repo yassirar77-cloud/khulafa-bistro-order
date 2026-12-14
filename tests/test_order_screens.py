@@ -44,6 +44,31 @@ def test_pages_served(client, path):
     assert "<html" in r.text
 
 
+def test_a_retried_order_is_saved_only_once(client):
+    """Weak wifi: the phone sends the same order again with the same key."""
+    body = {"table_number": "T07", "items": [{"name": "Teh Ais", "qty": 2, "price": 2.2}], "client_key": "abc123-xyz"}
+    with patch("main.send_message") as tg, patch("main.CASHIER_CHAT_ID", "111"), patch("main.OWNER_CHAT_ID", ""):
+        first = client.post("/api/voice/order", json=body).json()
+        again = client.post("/api/voice/order", json=body).json()
+        other_phone = client.post("/api/voice/order", json=dict(body, client_key="def456-xyz")).json()
+        no_key = client.post("/api/voice/order", json={k: v for k, v in body.items() if k != "client_key"}).json()
+    assert first["status"] == again["status"] == "sent"
+    assert again["order_id"] == first["order_id"] and again["duplicate"] is True
+    assert other_phone["order_id"] != first["order_id"]            # a second phone at the table is a real order
+    assert no_key["order_id"] not in (first["order_id"], other_phone["order_id"])
+    assert tg.call_count == 3                                      # the repeat did not message the cashier again
+
+
+def test_customer_words_cannot_break_the_telegram_message(client):
+    with patch("main.send_message") as tg, patch("main.CASHIER_CHAT_ID", "111"), patch("main.OWNER_CHAT_ID", ""):
+        r = client.post("/api/voice/order", json={
+            "table_number": "T08", "order_note": "bil asing <b> & cepat",
+            "items": [{"name": "Teh Ais", "qty": 1, "price": 2.2, "modifiers": ["gula < sikit & ais"]}]})
+    assert r.json()["status"] == "sent"
+    text = tg.call_args_list[0].args[1]
+    assert "gula &lt; sikit &amp; ais" in text and "bil asing &lt;b&gt; &amp; cepat" in text
+
+
 def test_voice_order_returns_display_no(client):
     o = _order(client, "T03", [{"name": "Teh Ais", "qty": 1, "price": 2.2}])
     assert o["display_no"] == f"{o['order_id'] % 1000:03d}"
@@ -130,21 +155,21 @@ def test_table_qr_svg(client):
     assert client.get("/api/qr/evil.svg").status_code == 404
 
 
-# ---- cashier tablet, 80 tables, POS price list ---------------------------
+# ---- cashier tablet, 90 tables, POS price list ---------------------------
 
-def test_tables_1_to_80_and_qr():
+def test_tables_1_to_90_and_qr():
     from fastapi.testclient import TestClient
     import main
     c = TestClient(main.app)
     assert c.get("/table/T01").status_code == 200
-    assert c.get("/table/T80").status_code == 200
-    assert c.get("/table/T81").status_code == 404
+    assert c.get("/table/T90").status_code == 200
+    assert c.get("/table/T91").status_code == 404
     assert c.get("/table/T00").status_code == 404
-    assert c.get("/api/qr/T80.svg").status_code == 200
-    assert c.get("/api/qr/T81.svg").status_code == 404
+    assert c.get("/api/qr/T90.svg").status_code == 200
+    assert c.get("/api/qr/T91.svg").status_code == 404
     assert c.get("/cashier").status_code == 200
     assert c.get("/qr").status_code == 200
-    assert c.get("/api/kds/config").json()["tables"] == 80
+    assert c.get("/api/kds/config").json()["tables"] == 90
 
 
 def test_menu_follows_pos_price_list():

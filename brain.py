@@ -14,10 +14,15 @@ item is checked against the real menu, and waiter.py words the reply.
 import json
 import os
 import re
+import time
+from functools import lru_cache
 
+import hearing
+import notes_guard
 from menu_validator import validate_menu_item
 from order_engine import MENU
 
+DEFAULT_MODELS = "qwen-plus,qwen-flash"
 MAX_NOTE_LEN = 60
 MAX_NOTES_PER_LINE = 6
 
@@ -32,15 +37,41 @@ def _menu_block():
 _MENU_BLOCK = _menu_block()
 
 SYSTEM = """You are the ears of Aisha, a waitress at Khulafa Bistro, a Malaysian mamak restaurant.
-A customer speaks (Malay, English, or mixed "rojak"); speech-to-text may mishear words.
-You do NOT talk to the customer. You only turn what they said into JSON operations on their order.
+The customer speaks Malay, English or a mix ("rojak"). Their words reach you through a phone's speech-to-text,
+which often writes a menu word as a different word that SOUNDS the same.
+You never talk to the customer. You only turn what they said into JSON operations on their order.
 
-GOLDEN RULE: write down EVERYTHING the customer asks for about their food or drink, in their own short words, as notes.
-Never drop a request because it is unusual. Examples of notes: "kurang manis", "tak nak sayur", "bawang sikit",
-"bawang lebih", "pedas gila", "telur mata atas", "kuah asing", "kuah banjir", "potong 4", "garing", "tak nak ais",
-"separuh nasi", "bungkus", "hantar dulu", "untuk budak, tak pedas", "alah kacang".
+THREE RULES, IN THIS ORDER
+1. ITEMS FIRST. Find every food or drink the customer is ordering. Things joined by "dengan", "sama", "dan", "and",
+   "with", "pastu", "lepas tu", "tambah", a comma or a pause are normally SEPARATE items
+   ("sirap bandung dengan limau panas" = two drinks). A phrase that names a food or a drink is an ITEM, never a note.
+2. THEN NOTES. Everything the customer says about HOW they want an item - taste, cooking, what to leave out, what to
+   add, how to serve - is written as a short note on THAT item, in the customer's own words. A note belongs to the item
+   it was said next to (normally the item named just before it). Never drop a request because it is unusual.
+   Examples of notes: "kurang manis", "tak nak sayur", "bawang sikit", "pedas gila", "telur mata atas", "kuah asing",
+   "kuah banjir", "potong 4", "garing", "tak nak ais", "tak nak biji", "separuh nasi", "bungkus", "untuk budak, tak pedas".
+3. NEVER HIDE A GUESS IN A NOTE. A note must make sense as an instruction for that item. If a phrase is not an
+   instruction, ask yourself which menu item it SOUNDS like; if one fits, it is that item. A food or drink that is
+   really not on the menu goes in "unmatched" - never in a note, never as an invented item.
 
-Return ONE JSON object:
+MISHEARD WORDS
+- The input may list SOUND-ALIKE phrases: parts of the transcript that sound like a menu item. Trust them unless the
+  sentence clearly means something else.
+- "lima" can be the number 5 or a misheard LIMAU (lime). It is LIMAU when it sits right before ais/panas/suam
+  ("lima ais" = limau ais, "teh o lima ais" = teh o limau ais, "sirap lima ais" = sirap limau ais). It is the NUMBER 5
+  when it comes before an item ("lima teh ais" = 5 teh ais) or after a complete item name ("teh ais lima" = 5 teh ais,
+  "roti canai lima" = 5 roti canai). If the input has a line starting "LIMA:", follow it.
+- "teh si", "kopi si", "nescafe si" = teh c, kopi c, nescafe c (the C is evaporated milk).
+- Usual mishearings: the/tea/tek/ter = teh, tertarik = teh tarik, copy = kopi, ice/eyes = ais, bali/barley = barli,
+  main/magic/mega/megi = maggi, going/goring = goreng, me/mi/mie = mee, mihun/mee hoon = bihun,
+  kuetiau/kuiter/kway teow/koay teow = kuey teow, bahasa/basa = basah, canal/channel/chanai = canai, non/nun/nan = naan,
+  tose/tosei/dosa/thosai = tosai, chapati/capati = capati, camping = kambing, batu = butter, galic = garlic,
+  nasik = nasi, beriani/biryani = briyani, martabak = murtabak, indomie = indomee, i am/ayang = ayam.
+- At the very start of a sentence "china", "cina", "senarai", "sana" are usually a misheard "saya nak": ignore them.
+- Once a misheard word has been used to pick the item ("bahasa" -> basah), do not also write it as a note.
+- If OTHER POSSIBLE HEARINGS are given, use them to settle unclear words.
+
+Return ONE JSON object and nothing else:
 {
  "ops": [ ... ],
  "answer_to_aisha": "yes" | "no" | null,
@@ -50,49 +81,67 @@ Return ONE JSON object:
  "answer": string or null
 }
 
-ops (use exact menu names, lowercase, from the MENU below):
- {"op":"add","item":name,"qty":n,"notes":[...]}        customer orders something new
- {"op":"note","item":name,"notes":[...]}               customer says something about an item ALREADY in the order
+ops (item names exactly as in the MENU, lowercase):
+ {"op":"add","item":name,"qty":n,"notes":[...]}        the customer orders something new
+ {"op":"note","item":name,"notes":[...]}               the customer says something about an item ALREADY in the order
  {"op":"remove","item":name,"qty":n or null}           cancel an item (qty null = all of it)
  {"op":"set_qty","item":name,"qty":n}                  "roti canai tu jadi tiga", "tambah lagi satu teh ais" (give the new total)
  {"op":"replace","item":old,"with":new,"qty":n or null,"notes":[...]}   "tukar teh ais jadi teh o ais"
  {"op":"clear"}                                        cancel the whole order
 
 How to decide:
+- "add" qty is how many MORE to add (default 1). Only "set_qty" takes the new total.
+  "roti canai satu lagi tapi yang ni garing" -> add roti canai qty 1 notes ["garing"].
+- A short name that is part of an item already in the order, said with a remark and no number ("roti bawang nak
+  bawang sikit" when the order has roti telur bawang; "nasi goreng tu..." when it has nasi goreng kampung) is about
+  THAT item: use "note".
+- ONLY when the customer asks to MAKE an ordered drink iced or hot ("teh tarik tu buat ais", "tukar jadi panas"):
+  "replace" it with the iced/hot menu item when one exists (teh tarik -> teh ais), otherwise note "ais" / "panas".
+  Remarks about ice or sugar ("tak nak ais banyak", "ais sikit", "kurang manis") are notes - the item stays.
 - If the customer refers to something already in CURRENT ORDER ("roti telur tu...", "yang tadi", "teh tu", "semua",
   or just names it again with a request like "boleh ... tak?", "nak ... sikit", "jangan ...") use "note", NOT "add".
   Only use "add" for an item already in the order when they clearly want more of it ("satu lagi", "tambah lagi").
 - A note with no item named applies to the item most recently added, or to the only item in the order.
 - A request about the whole order or the table (takeaway/bungkus all, hurry, allergy, pay now, bill separate,
-  need baby chair, extra plate) goes in "order_note".
-- Quantity words: satu/se=1, dua=2, tiga=3, empat=4, lima=5, enam=6, tujuh=7, lapan=8, sembilan=9, sepuluh=10;
-  "dua-dua", "sorang satu" etc. use judgment. Default qty 1.
-- Hot/iced: "teh ais" and "teh" (hot) are different menu items - pick the right one. "kosong" on a drink = no sugar note.
-  "teh tarik kurang manis" = add teh tarik with note "kurang manis".
-- If a variant exists as its own menu item (e.g. "roti telur bawang", "nasi goreng ayam mamak", "teh o ais limau")
+  baby chair, extra plate, spoons, tissue) goes ONCE in "order_note", not on every item.
+  "hantar air dulu", "makanan hantar sekali", "cepat sikit" are about service: order_note, never a new item.
+- Quantity words: satu/se-=1, dua=2, tiga=3, empat=4, lima=5, enam=6, tujuh=7, lapan=8, sembilan=9, sepuluh=10.
+  Default qty 1. Never more than the number the customer said.
+- "X dua, satu <note>" means TWO in total: qty 1 with the note and qty 1 without. With three or more, keep one line
+  and keep the count in the note: "teh tarik tiga, dua kurang manis" -> qty 3, note "dua kurang manis".
+- Hot and iced are different menu items: "teh ais" / "teh", "milo ais" / "milo panas". Pick the one that was said.
+- If a variant exists as its own menu item ("roti telur bawang", "nasi goreng ayam mamak", "teh o limau ais")
   use that item; otherwise use the base item and put the difference in notes.
-- "unmatched" is ONLY for food or drink names the customer wants that are not on the menu. Never put chit-chat, questions or filler ("kejap ya", "tandas kat mana") there.
-- "hantar air dulu", "makanan hantar sekali", "cepat sikit" are about service: order_note, never a new item.
-- A question about availability or size ("teh tarik gelas besar ada tak?", "ada X tak?") is intent "question" with an answer; do not add the item until the customer asks for it.
-- "X dua, satu <note>" means TWO in total: add qty 1 with the note and qty 1 without. Never more than the number the customer said.
-- Requests for things with an item (straw, kuah asing, sudu) go in that item's notes when said in the same breath as the item.
-- Keep the customer's numbers and words in notes exactly ("straw dua", "potong empat"). Do not copy one remark onto every item: a remark about the whole order goes ONCE in order_note.
-- When a remark is about only some of a line with qty 2 or more, keep the count in the note: "satu garing, satu biasa"; "teh tarik tiga, dua kurang manis" -> qty 3, note "dua kurang manis".
-- "kaw", "kow", "pekat", "cair", "tarik", "kosong", "tabur" after a drink are NOTES, never unmatched items.
-- Common mishearings: main/magic/mega=maggi, going/goring=goreng, camping=kambing, non/nun/nan=naan, batu=butter,
-  gali/galic=garlic, roti canal/channel=roti canai, the tarik/teh tariq=teh tarik, kuetiau/kway teow=kuey teow,
-  me/mi/mie=mee, i am/ayang=ayam, tosei/dosa=tosai.
-- Something asked for that is NOT on the menu and has no close match: put it in "unmatched" (do not invent items).
+- "kaw", "pekat", "cair", "kosong", "tarik", "tabur" after a drink are notes ("kosong" = no sugar).
+- Keep the customer's numbers and words in notes exactly ("straw dua", "potong empat").
+- A question ("ada X tak?", "berapa harga X?", "X pedas tak?", "X tu besar ke?") is intent "question" with an
+  answer and NO ops: asking about an item is not ordering it. Add only if they also order ("...bagi satu").
+- "unmatched" is ONLY for food or drink the customer wants that is not on the menu. Never chit-chat or filler.
+- People talking to each other, thinking aloud, or noise ("kejap ya", "kau nak apa", "testing") change nothing:
+  ops empty, intent "other".
 - "answer_to_aisha": only when AISHA JUST ASKED something. "yes"/"no" if the customer answers it
   (ya, boleh, ok, betul, nak / tak, tak payah, takpe, tak nak, salah). They may answer AND add ops in one sentence.
   If Aisha suggested an item and the customer says yes, do NOT add that item yourself - just answer "yes".
-- "intent":"done" when the customer is finished ("tu je", "itu sahaja", "cukup", "dah", "confirm", "hantar", "settle").
-- "question": they ask about price, what is in a dish, spicy or not, is X available. Put a SHORT Malay answer
-  (max 1 sentence, only facts from the MENU: names and RM prices) in "answer". If you do not know, say
-  "Maaf, saya tak pasti. Boleh tanya staf kami."
-- "recommend": they ask what is good / popular.
+- "intent":"done" when the customer is finished ("tu je", "itu sahaja", "cukup", "dah", "confirm", "hantar").
+- "question": put a SHORT Malay answer (one sentence, only facts from the MENU: names and RM prices) in "answer".
+  If you do not know, answer "Maaf, saya tak pasti. Boleh tanya staf kami."
+- "recommend": they ask what is good or popular.
 - "unclear": you cannot tell what they want. ops must be empty.
-- Never output anything except the JSON object."""
+
+EXAMPLES (only "ops" shown)
+order empty | "sirap bandung ais sama lima panas kurang manis"
+ -> [{"op":"add","item":"sirap bandung ais","qty":1,"notes":[]},{"op":"add","item":"limau panas","qty":1,"notes":["kurang manis"]}]
+order empty | "nasi goreng kampung tak nak pedas dengan teh ais dua kurang manis"
+ -> [{"op":"add","item":"nasi goreng kampung","qty":1,"notes":["tak nak pedas"]},{"op":"add","item":"teh ais","qty":2,"notes":["kurang manis"]}]
+order: 1 x roti canai; 1 x roti telur bawang | "roti telur tu boleh bawang sikit tak"
+ -> [{"op":"note","item":"roti telur bawang","notes":["bawang sikit"]}]
+order empty | "me goreng mamak satu dengan ayam masak lemak"
+ -> [{"op":"add","item":"mee goreng mamak","qty":1,"notes":[]}]   and "unmatched":["ayam masak lemak"]
+order: 2 x teh ais | "eh satu je, lagi satu tukar milo ais"
+ -> [{"op":"set_qty","item":"teh ais","qty":1},{"op":"add","item":"milo ais","qty":1,"notes":[]}]
+
+MENU (name (RM price)):
+""" + _MENU_BLOCK
 
 
 def build_user_prompt(speech, alternatives, order, asked):
@@ -114,8 +163,22 @@ def build_user_prompt(speech, alternatives, order, asked):
             alts.append(t)
     if alts:
         lines.append("OTHER POSSIBLE HEARINGS: " + " | ".join(f'"{t}"' for t in alts[:4]))
-    lines.append("\nMENU (name (RM price)):\n" + _MENU_BLOCK)
+    heard = hearing.hints(speech)
+    if heard:
+        lines.append("SOUND-ALIKE: " + "; ".join(f'"{h}" sounds like the menu item "{m}"' for h, m in heard))
+    lima = hearing.lima_reading(speech)
+    if lima == "number":
+        lines.append('LIMA: here "lima" is the number 5 (a quantity), not limau.')
+    elif lima == "limau":
+        lines.append('LIMA: here "lima" is a misheard "limau" (lime), not a number.')
+    elif lima == "both":
+        lines.append('LIMA: the "lima" inside the SOUND-ALIKE phrase is limau (lime); the other "lima" is the number 5.')
     return "\n".join(lines)
+
+
+# words that show a remark is about the whole order or the table, not one item
+_WHOLE_ORDER = re.compile(r"semua|bungkus|tapau|take ?away|cepat|hantar|bil|bayar|alah|alerg|allerg|kerusi|pinggan|"
+                          r"sudu|garpu|tisu|tissue|meja|dulu|sekali|anak|baby|budak|orang")
 
 
 def _parse(raw):
@@ -140,34 +203,204 @@ def _parse(raw):
     data["unmatched"] = [str(u) for u in (data.get("unmatched") or []) if u][:4]
     # a model that parks an item request in order_note: give it back to the one item it is about
     target = [o for o in data["ops"] if o.get("op") in ("add", "note")]
-    if data.get("order_note") and len(target) == 1 and not target[0].get("notes") and len(data["ops"]) == 1:
-        target[0]["notes"] = [data["order_note"]]
+    note = str(data.get("order_note") or "")
+    if note and len(target) == 1 and len(data["ops"]) == 1 and not _WHOLE_ORDER.search(note.lower()):
+        target[0]["notes"] = list(target[0].get("notes") or []) + [note]
         data["order_note"] = None
     return data
 
 
+def repair(data, speech):
+    """Safety net: a 'note' that sounds like a menu item ("lima ais") is an item, never a note.
+    Notes said after it in the sentence go with the new item."""
+    said = " ".join(hearing.words(speech))
+    where = lambda text: said.find(" ".join(hearing.words(text)))
+    fixed, out = [], []
+    for op in data.get("ops", []):
+        out.append(op)
+        if op.get("op") not in ("add", "note", "set_qty", "replace") or not op.get("notes"):
+            continue
+        notes = clean_notes(op["notes"])
+        own = op.get("with") if op.get("op") == "replace" else op.get("item")
+        for n in list(notes):
+            if n not in notes:
+                continue
+            name = hearing.item_like(n, own)
+            if not name:
+                continue
+            at = where(n)
+            follow = [o for o in notes if o != n and at >= 0 and where(o) > at and not hearing.item_like(o, own)]
+            notes = [o for o in notes if o != n and o not in follow]
+            out.append({"op": "add", "item": name, "qty": 1, "notes": follow})
+            fixed.append((n, name))
+        op["notes"] = notes
+    data["ops"] = out
+    if data.get("order_note"):
+        name = hearing.item_like(data["order_note"])
+        if name:
+            out.append({"op": "add", "item": name, "qty": 1, "notes": []})
+            fixed.append((data["order_note"], name))
+            data["order_note"] = None
+    if fixed:
+        print(f"[Brain] repaired item-like notes: {fixed}")
+        if data.get("intent") in ("unclear", "other", None):
+            data["intent"] = "order"
+    return data
+
+
+def exact_names_win(data, speech, alternatives=None):
+    """The transcript says "teh c ais" word for word but the AI wrote "kopi c ais": the customer's
+    words win. Only when the AI's item was not said, and an item that WAS said word for word is
+    missing from the result and differs from the AI's item by one word."""
+    said = hearing.said_items(speech)
+    if not said:
+        return data
+    heard = set(hearing.words(speech)) | set(hearing.as_menu_words(hearing.words(speech)))
+    for a in alternatives or []:
+        t = a.get("text") if isinstance(a, dict) else a
+        heard |= set(hearing.words(str(t or "")))
+        heard |= set(hearing.as_menu_words(hearing.words(str(t or ""))))
+    hinted = {name for _, name in hearing.hints(speech)}
+    ops = data.get("ops") or []
+    field = lambda o: "with" if o.get("op") == "replace" else "item"
+    chosen = {_key(o.get(field(o))) for o in ops if o.get("op") in ("add", "replace")}
+    chosen |= {_key(o.get("item")) for o in ops}
+    missing = [y for y in said if y not in chosen and len(y.split()) >= 2]
+    for o in ops:
+        if o.get("op") not in ("add", "replace") or not missing:
+            continue
+        x = _key(o.get(field(o)))
+        if not x or x in said or x in hinted:
+            continue                                  # the AI's item was said (or sounds like what was said)
+        xs = set(x.split())
+        others = {w for z in chosen if z and z != x for w in z.split()}
+        for y in missing:
+            ys = set(y.split())
+            dropped_a_word = xs < ys and not ((ys - xs) & others)     # "kopi o ais" written as "kopi ais"
+            swapped_a_word = (not xs <= heard and len(xs) == len(ys)  # "teh c ais" written as "kopi c ais"
+                              and len(xs & ys) == len(xs) - 1)
+            if dropped_a_word or swapped_a_word:
+                print(f"[Brain] AI wrote '{x}' but the customer said '{y}': using '{y}'")
+                o[field(o)] = y
+                missing.remove(y)
+                break
+    return data
+
+
+_MORE_WORDS = hearing.NUMBER_WORDS | {"lagi", "tambah", "baru", "another", "more", "extra"}
+
+
+def same_item_again(data, speech, order):
+    """"roti bawang nak bawang sikit" while roti telur bawang is on the order: a remark about that
+    item, said by a shorter name - not a second roti. Only when no number or "lagi/tambah" was said."""
+    said = hearing.words(speech)
+    if not order:
+        return data
+    more = any(w in _MORE_WORDS or w.isdigit() for w in said)
+    on_order = [str(l.get("name", "")).lower() for l in order]
+    for op in data.get("ops", []):
+        as_new = op.get("op") == "add" and op.get("notes") and int(op.get("qty") or 1) == 1 and not more
+        if not as_new and op.get("op") != "note":
+            continue
+        key = _key(op.get("item"))
+        if not key or key in on_order:
+            continue
+        mine = set(key.split())
+        longer = [n for n in on_order if mine < set(n.split())]
+        if len(longer) == 1:
+            print(f"[Brain] '{key}' said about '{longer[0]}' already on the order: note, not a new item")
+            op.update({"op": "note", "item": longer[0]})
+            op.pop("qty", None)
+    return data
+
+
+def check(data, speech, alternatives, order):
+    """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
+    sure the customer's own words are what ends up on the order."""
+    # an "item" that is not on the menu is not an item: it is judged below as a side request or a missing dish
+    heard = set(hearing.words(speech)) | set(hearing.as_menu_words(hearing.words(speech)))
+    said_items = hearing.said_items(speech)
+    keep = []
+    for o in data.get("ops") or []:
+        for field in ("item", "with"):
+            if not o.get(field):
+                continue
+            key, extra = _resolve(o[field])
+            if key:
+                o[field] = key                                     # the name exactly as the menu has it
+                wanted = field == ("with" if o.get("op") == "replace" else "item")
+                if extra and any(w not in heard for w in extra.split()):
+                    extra = None                                   # words the customer never said are not written
+                if extra and wanted and o.get("op") in ("add", "replace", "note", "set_qty") \
+                        and extra not in " ".join(str(n).lower() for n in o.get("notes") or []):
+                    o["notes"] = list(o.get("notes") or []) + [extra]
+        if o.get("op") == "add" and o.get("item") and not _key(o.get("item")):
+            made_up = hearing.as_menu_words(hearing.words(str(o["item"])))
+            taken = {str(x.get("item") or "").lower() for x in keep}
+            really = [y for y in said_items if y not in taken and set(y.split()) <= set(made_up)]
+            if really and any(w not in heard for w in made_up):
+                # the AI invented part of this name ("roti canai kuah sardin"): use the item that was said
+                print(f"[Brain] AI wrote '{o['item']}', which nobody said: using '{max(really, key=len)}'")
+                o["item"] = max(really, key=len)
+                o["notes"] = [n for n in (o.get("notes") or []) if all(w in heard for w in hearing.words(str(n)))]
+                keep.append(o)
+            elif str(o["item"]) not in data["unmatched"]:
+                data["unmatched"].append(str(o["item"]))
+        else:
+            keep.append(o)
+    data["ops"] = keep
+    data = exact_names_win(data, speech, alternatives)             # names said word for word win
+    data = repair(data, speech)                                    # a note that names an item is an item
+    data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
+    data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
+    data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
+    data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
+    data = same_item_again(data, speech, order)                    # a remark about an item already ordered
+    data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"))
+    return data
+
+
+TIMEOUT_S = float(os.getenv("BRAIN_TIMEOUT", "6"))      # longest wait for one model
+BUDGET_S = float(os.getenv("BRAIN_BUDGET", "11"))       # longest wait for all models together
+
+
 def understand(speech, alternatives, order, asked, clients):
     """clients: list of (label, openai_client, model). First one that answers wins.
-    Returns the parsed dict, or None if no AI could be reached."""
+    Returns the parsed dict, or None if no AI could be reached in time."""
     user = build_user_prompt(speech, alternatives, order, asked)
+    started = time.monotonic()
     for label, client, model in clients:
         if not client:
             continue
+        left = BUDGET_S - (time.monotonic() - started)
+        if left < 1.5:
+            print(f"[Brain] out of time after {BUDGET_S:.0f}s, skipping {label}:{model}")
+            break
         try:
-            resp = client.chat.completions.create(
-                model=model, temperature=0, max_tokens=500,
+            fast = client.with_options(timeout=min(TIMEOUT_S, left), max_retries=0)   # never keep a customer waiting
+            resp = fast.chat.completions.create(
+                model=model, temperature=0, max_tokens=600,
                 response_format={"type": "json_object"},
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+                **_extra(model),
             )
             data = _parse(resp.choices[0].message.content)
             if data is not None:
+                data = check(data, speech, alternatives, order)
                 data["_by"] = f"{label}:{model}"
-                print(f"[Brain] {label} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
+                print(f"[Brain] {label}:{model} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
                 return data
-            print(f"[Brain] {label} returned unusable JSON")
+            print(f"[Brain] {label}:{model} returned unusable JSON")
         except Exception as e:
-            print(f"[Brain] {label} failed: {e}")
+            print(f"[Brain] {label}:{model} failed: {e}")
     return None
+
+
+def _extra(model):
+    """Per-model request options (newer Qwen models think before answering unless told not to)."""
+    if re.match(r"qwen(3|4)", model) or model in ("qwen-plus-latest",):
+        return {"extra_body": {"enable_thinking": False}}
+    return {}
 
 
 # ── applying operations to the order ────────────────────────────────────
@@ -183,9 +416,54 @@ def clean_notes(notes):
     return out[:MAX_NOTES_PER_LINE]
 
 
+# words an AI-written name may carry besides the menu name; they are kept as a note
+_NAME_EXTRAS = {"kosong", "garing", "tarik", "kaw", "pekat", "cair", "panas", "ais", "suam", "besar", "kecil", "biasa",
+                "kurang", "manis", "lebih", "pedas", "tak", "nak", "sikit", "banjir", "bungkus", "tapau", "special",
+                "spesial", "gula", "susu", "ice", "hot"}
+
+
+@lru_cache(maxsize=4096)
+def _resolve(name):
+    """(menu key, extra words to keep as a note) for a name the AI wrote; (None, None) when it is not
+    on the menu. The older menu checker guesses freely ("ayam masak lemak" -> "ayam masak madu",
+    "ikan bakar" -> "ikan masak kari"); here a guess is accepted only when no word of the name is
+    swapped or silently dropped."""
+    raw = str(name or "").lower().strip()
+    if not raw:
+        return None, None
+    r = validate_menu_item(raw)
+    if not r.get("valid"):
+        return None, None
+    key = r["item_key"]
+    if not r.get("corrected_from"):
+        return key, None                              # on the menu as written (or a known alias)
+    said = hearing.as_menu_words(hearing.words(raw))
+    if " ".join(said) in MENU:
+        return " ".join(said), None
+    shuffled = hearing._SAME_WORDS.get(tuple(sorted(said)))
+    if shuffled:
+        return shuffled, None                         # same words in another order ("teh o ais limau")
+    keyw = key.split()
+    near = hearing.nearest(said)
+    if near:
+        return near[0], None                          # another spelling of a menu name
+    for n in range(len(said) - 1, 0, -1):             # a menu item followed by a side request: "roti canai kuah dal"
+        head = " ".join(said[:n])
+        if head in MENU:                              # only the longest menu name the words start with
+            if said[n] in notes_guard._SIDE and said[n] != "ais":
+                return head, " ".join(said[n:])
+            break
+    if any(w not in keyw and w not in _NAME_EXTRAS and w not in hearing.NUMBER_WORDS for w in said):
+        return None, None                             # a word would be swapped or lost: not on the menu
+    extra = [w for w in said if w not in keyw and w in _NAME_EXTRAS and w != "biasa"]
+    temp, rest = notes_guard.temperature(extra)
+    if temp and f"{key} {temp}" in MENU:              # "teh c kosong ais" is teh c ais, kosong
+        key, extra = f"{key} {temp}", rest
+    return key, (" ".join(extra) or None)
+
+
 def _key(name):
-    r = validate_menu_item(str(name or "").lower().strip())
-    return r["item_key"] if r.get("valid") else None
+    return _resolve(name)[0]
 
 
 def _qty(v, default=1):
@@ -299,7 +577,6 @@ def apply(ops, order):
 
 
 def default_clients(qwen_client, deepseek_client):
-    return [
-        ("qwen", qwen_client, os.getenv("BRAIN_MODEL", "qwen-plus")),
-        ("deepseek", deepseek_client, "deepseek-chat"),
-    ]
+    """Models tried in order. BRAIN_MODEL may list several, comma separated."""
+    models = [m.strip() for m in os.getenv("BRAIN_MODEL", DEFAULT_MODELS).split(",") if m.strip()]
+    return [("qwen", qwen_client, m) for m in models] + [("deepseek", deepseek_client, "deepseek-chat")]
