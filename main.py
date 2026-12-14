@@ -487,7 +487,7 @@ async def startup_event():
     except Exception as e:
         print(f"Voice tables migration error (may already be done): {e}")
 
-    try:   # tables T01..T80 (works on SQLite and Postgres, safe to repeat)
+    try:   # tables T01..T90 (works on SQLite and Postgres, safe to repeat)
         from kds import TABLE_COUNT
         _c = get_db()
         for _n in range(1, TABLE_COUNT + 1):
@@ -497,7 +497,7 @@ async def startup_event():
         _c.commit()
         _c.close()
     except Exception as e:
-        print(f"[Tables] seeding T01-T80 skipped: {e}")
+        print(f"[Tables] seeding T01-T90 skipped: {e}")
 
     try:
         from migrate_add_tables_t04_t20 import migrate as migrate_t04_t20

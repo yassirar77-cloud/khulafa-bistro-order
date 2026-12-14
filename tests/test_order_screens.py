@@ -130,21 +130,21 @@ def test_table_qr_svg(client):
     assert client.get("/api/qr/evil.svg").status_code == 404
 
 
-# ---- cashier tablet, 80 tables, POS price list ---------------------------
+# ---- cashier tablet, 90 tables, POS price list ---------------------------
 
-def test_tables_1_to_80_and_qr():
+def test_tables_1_to_90_and_qr():
     from fastapi.testclient import TestClient
     import main
     c = TestClient(main.app)
     assert c.get("/table/T01").status_code == 200
-    assert c.get("/table/T80").status_code == 200
-    assert c.get("/table/T81").status_code == 404
+    assert c.get("/table/T90").status_code == 200
+    assert c.get("/table/T91").status_code == 404
     assert c.get("/table/T00").status_code == 404
-    assert c.get("/api/qr/T80.svg").status_code == 200
-    assert c.get("/api/qr/T81.svg").status_code == 404
+    assert c.get("/api/qr/T90.svg").status_code == 200
+    assert c.get("/api/qr/T91.svg").status_code == 404
     assert c.get("/cashier").status_code == 200
     assert c.get("/qr").status_code == 200
-    assert c.get("/api/kds/config").json()["tables"] == 80
+    assert c.get("/api/kds/config").json()["tables"] == 90
 
 
 def test_menu_follows_pos_price_list():

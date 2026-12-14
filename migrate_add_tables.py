@@ -23,7 +23,7 @@ def migrate():
     # Insert tables T01..T20 (idempotent — INSERT OR IGNORE keeps existing rows).
     # Extend the range here when more tables are added; production DBs will also
     # pick up the new rows on the next startup.
-    test_tables = [(f'T{n:02d}', f'/table/T{n:02d}') for n in range(1, 81)]
+    test_tables = [(f'T{n:02d}', f'/table/T{n:02d}') for n in range(1, 91)]
     for table_number, qr_url in test_tables:
         cursor.execute(
             'INSERT INTO restaurant_tables (table_number, qr_url) VALUES (?, ?) ON CONFLICT DO NOTHING',
