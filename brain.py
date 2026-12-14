@@ -316,7 +316,10 @@ def exact_names_win(data, speech, alternatives=None):
             dropped_a_word = xs < ys and not ((ys - xs) & others)     # "kopi o ais" written as "kopi ais"
             swapped_a_word = (not xs <= heard and len(xs) == len(ys)  # "teh c ais" written as "kopi c ais"
                               and len(xs & ys) == len(xs) - 1)
-            if dropped_a_word or swapped_a_word:
+            # "kopi o panas" written as "kopi panas" (with milk): "kopi o" was said, then how they want it
+            temp_took_a_word = (len(xs - ys) == 1 and len(ys - xs) == 1 and (xs - ys) <= {"panas", "suam"}
+                                and (xs - ys) <= heard and not ((ys - xs) & others))
+            if dropped_a_word or swapped_a_word or temp_took_a_word:
                 print(f"[Brain] AI wrote '{x}' but the customer said '{y}': using '{y}'")
                 o[field(o)] = y
                 missing.remove(y)
@@ -490,6 +493,13 @@ def _resolve(name):
         if head in MENU:                              # only the longest menu name the words start with
             if said[n] in notes_guard._SIDE and said[n] != "ais":
                 return head, " ".join(said[n:])
+            rest = said[n:]
+            if not set(head.split()) <= set(keyw) and all(w in _NAME_EXTRAS for w in rest):
+                # "kopi o panas": the guess "kopi panas" (with milk) loses the "o"; it is kopi o, panas
+                temp, other = notes_guard.temperature(rest)
+                if temp and f"{head} {temp}" in MENU:
+                    return f"{head} {temp}", (" ".join(other) or None)
+                return head, " ".join(rest)
             break
     if any(w not in keyw and w not in _NAME_EXTRAS and w not in hearing.NUMBER_WORDS for w in said):
         return None, None                             # a word would be swapped or lost: not on the menu

@@ -24,6 +24,7 @@ import os
 import re
 import sqlite3
 import threading
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -77,9 +78,25 @@ def connect():
     """Open a connection. Caller closes it (close() returns it to the pool)."""
     if is_postgres():
         return PgConnection(_get_pool().getconn())
-    conn = sqlite3.connect(SQLITE_PATH)
+    conn = sqlite3.connect(SQLITE_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+@contextmanager
+def transaction(conn):
+    """All-or-nothing block: the statements inside are saved together or not at all,
+    and other screens never see a half-written order."""
+    if isinstance(conn, PgConnection):
+        with conn._raw.transaction():
+            yield conn
+        return
+    try:
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
 
 
 # ---------------------------------------------------------------- Postgres
@@ -106,7 +123,8 @@ def _get_pool():
                 _pool = ConnectionPool(
                     database_url(),
                     min_size=1,
-                    max_size=int(os.environ.get("DB_POOL_MAX", "5")),
+                    max_size=int(os.environ.get("DB_POOL_MAX", "10")),
+                    timeout=float(os.environ.get("DB_POOL_WAIT_S", "10")),   # a busy moment waits, never hangs
                     kwargs={"prepare_threshold": None},  # safe with Supabase pooler
                     configure=_configure,
                     check=ConnectionPool.check_connection,

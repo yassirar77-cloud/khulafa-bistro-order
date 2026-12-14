@@ -133,6 +133,9 @@ def _word_by_word(tokens, name):
     return True
 
 
+_DRINK_MARK = {"o", "c"}       # teh o / teh c / kopi o / kopi c: one letter, a different drink
+
+
 def nearest(tokens, min_words=1):
     """Menu item that sounds most like these words: (name, score) or None."""
     s = _sounds(tokens)
@@ -142,6 +145,7 @@ def nearest(tokens, min_words=1):
     if hit and len(words(hit[0])) >= min_words:
         return hit[0], 1.0
     best = None
+    marks = {w for w in tokens if w in _DRINK_MARK}
     need = ONE_WORD_THRESHOLD if len(tokens) == 1 else THRESHOLD
     sm = SequenceMatcher(None, autojunk=False)
     sm.set_seq2(s)
@@ -154,6 +158,8 @@ def nearest(tokens, min_words=1):
         r = sm.ratio()
         if r >= need and nw == len(tokens) and not _word_by_word(tokens, name):
             continue                       # same shape but one word is a different word ("basah" vs "ayam")
+        if r >= need and marks != {w for w in words(name) if w in _DRINK_MARK}:
+            continue                       # "kopi o panas" is not "kopi panas": the o / c is the drink itself
         if r >= need and (best is None or (r, pop) > (best[1], best[2])):
             best = (name, r, pop)
     return (best[0], best[1]) if best else None
