@@ -1443,9 +1443,16 @@ async def _voice_chat_pipeline(request: Request, background_tasks: BackgroundTas
         r"\b(terima\s*kasih|thank|thanks|tq)\b",
     ]
 
+    # "tak nak sayur" / "tak nak pedas" are cooking notes, not a cancel request:
+    # take known notes out before deciding whether this is an ordering message.
+    from menu_validator import all_modifier_phrases, notes_in_speech
+    intent_text = speech_lower
+    for _m in all_modifier_phrases():
+        intent_text = intent_text.replace(_m, " ")
+
     is_ordering = True
     for pattern in NON_ORDER_PATTERNS:
-        if re.search(pattern, speech_lower):
+        if re.search(pattern, intent_text):
             is_ordering = False
             break
 
@@ -1975,6 +1982,11 @@ IMPORTANT: Always respond with valid JSON only - no extra text."""
             # Some valid, some invalid — confirm valid ones, ask about invalid
             invalid_text = ", ".join(invalid_names)
             reply = reply + f" ('{invalid_text}' — maaf, boleh ulang item tu?)"
+
+    # Safety net: one item ordered and the AI dropped the customer's note
+    # ("... tak nak sayur") -> take it straight from what they said.
+    if len(new_items) == 1 and not new_items[0].get("modifiers"):
+        new_items[0]["modifiers"] = notes_in_speech(speech_lower, new_items[0]["name"])
 
     # Log modifier warnings
     for mw in validation_result.get("modifier_warnings", []):

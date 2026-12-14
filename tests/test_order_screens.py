@@ -154,6 +154,7 @@ def test_menu_follows_pos_price_list():
     pos = json.loads((Path(__file__).parent.parent / "menu_pos.json").read_text())["items"]
     assert len(pos) > 500 and len(MENU) >= len(pos)
     for key, row in pos.items():
+        key = key[:-5] + " basah" if key.endswith(" basa") else key.replace(" kua ", " kuah ")   # display spelling
         assert MENU[key]["price"] == row["price"] > 0
         assert MENU[key]["pos_name"] == row["pos_name"]
     assert MENU["roti canai"]["price"] == 1.70

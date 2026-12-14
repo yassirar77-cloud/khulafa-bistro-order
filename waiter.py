@@ -124,7 +124,9 @@ def item_clips(name, qty=1):
 
 def _item_text(i):
     q = int(i.get("qty", 1) or 1)
-    return f"{i['name']} {q}" if q > 1 else i["name"]
+    t = f"{i['name']} {q}" if q > 1 else i["name"]
+    mods = i.get("modifiers") or []
+    return f"{t} ({', '.join(mods)})" if mods else t
 
 
 def _txt(cid):

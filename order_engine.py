@@ -329,6 +329,12 @@ def _load_pos_menu(menu: dict) -> dict:
 
 _load_pos_menu(MENU)
 
+# The POS abbreviates some names; customers should see them spelled properly.
+for _old in [k for k in MENU if k.endswith(" basa") or " kua " in k]:
+    _new = (_old[:-5] + " basah") if _old.endswith(" basa") else _old.replace(" kua ", " kuah ")
+    if _new not in MENU:
+        MENU[_new] = MENU.pop(_old)
+
 
 # ================================================================
 # ICONIC_DRINKS_FLOOR — workaround for missing POS SKUs

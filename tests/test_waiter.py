@@ -162,3 +162,18 @@ def test_endpoints(client):
     r = client.post("/api/voice/chat", json={"message": "confirm pesanan", "confirmed": True, "table_number": "T01",
                                              "order": [item("roti canai")], "state": {}})
     assert r.json()["action"] == "confirm_order"
+
+
+def test_cooking_notes_are_kept_and_shown():
+    from menu_validator import notes_in_speech, all_modifier_phrases
+    said = "saya nak kuetiau goreng basah tak nak sayur"
+    assert notes_in_speech(said, "kuey teow goreng basah") == ["tak nak sayur"]
+    assert notes_in_speech("teh tarik dua", "teh tarik") == []          # words of the item name are not notes
+    left = said
+    for m in all_modifier_phrases():
+        left = left.replace(m, " ")
+    assert "tak nak" not in left                                         # so it is not mistaken for a cancel
+    it = item("kuey teow goreng basah")
+    it["modifiers"] = ["tak nak sayur"]
+    r = waiter.after({"action": "add_items", "new_items": [it], "order": [it], "text": "x"}, said, {"declined": True})
+    assert "Kuey Teow Goreng Basah (tak nak sayur)" in r["text"]

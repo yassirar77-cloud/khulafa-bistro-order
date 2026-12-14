@@ -214,6 +214,27 @@ def get_allowed_modifiers(item_name: str) -> set:
     return _GLOBAL_MODIFIERS | _CATEGORY_MODIFIERS.get(category, set())
 
 
+def all_modifier_phrases() -> list:
+    """Every multi-word cooking note we know, longest first."""
+    every = set(_GLOBAL_MODIFIERS)
+    for mods in _CATEGORY_MODIFIERS.values():
+        every |= mods
+    return sorted((m for m in every if " " in m), key=len, reverse=True)
+
+
+def notes_in_speech(speech: str, item_name: str) -> list:
+    """Cooking notes the customer said that are allowed for this item.
+    Only multi-word notes, so words inside item names ("teh tarik") never count."""
+    speech = " " + (speech or "").lower() + " "
+    allowed = get_allowed_modifiers(item_name)
+    found = []
+    for m in all_modifier_phrases():
+        if m in allowed and f" {m} " in speech.replace(",", " ").replace(".", " "):
+            found.append(m)
+            speech = speech.replace(m, " ")
+    return found
+
+
 def validate_modifier(item_name: str, modifier: str) -> dict:
     """
     Validate a single modifier against the whitelist for an item.

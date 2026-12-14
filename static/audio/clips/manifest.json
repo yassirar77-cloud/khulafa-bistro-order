@@ -297,17 +297,6 @@
    "dur": 1.3,
    "heard": "mutabak kambing,"
   },
-  "item_capati_kua_sardin": {
-   "text": "capati kua sardin",
-   "kind": "item",
-   "src": [
-    "base",
-    159.11,
-    160.11
-   ],
-   "dur": 1.18,
-   "heard": "capati kuah sadin."
-  },
   "item_chappathi_a": {
    "text": "chappathi a",
    "kind": "item",
@@ -318,17 +307,6 @@
    ],
    "dur": 0.77,
    "heard": "Chappathi biasa,"
-  },
-  "item_chappathi_kua_sardin_a": {
-   "text": "chappathi kua sardin a",
-   "kind": "item",
-   "src": [
-    "base",
-    195.42,
-    197.18
-   ],
-   "dur": 1.96,
-   "heard": "chappathi kuah sardine,"
   },
   "item_thosai_biasa": {
    "text": "thosai biasa",
@@ -1001,17 +979,6 @@
    "dur": 1.8,
    "heard": "Maggi goreng ayam double."
   },
-  "item_maggi_goreng_basa": {
-   "text": "maggi goreng basa",
-   "kind": "item",
-   "src": [
-    "base",
-    435.38,
-    436.3
-   ],
-   "dur": 0.92,
-   "heard": "Maggi goreng basah."
-  },
   "item_maggi_goreng": {
    "text": "maggi goreng",
    "kind": "item",
@@ -1221,17 +1188,6 @@
    "dur": 1.36,
    "heard": "bihun goreng ayam mamak,"
   },
-  "item_bihun_goreng_basa": {
-   "text": "bihun goreng basa",
-   "kind": "item",
-   "src": [
-    "base",
-    484.38,
-    485.42
-   ],
-   "dur": 1.04,
-   "heard": "Bihun goreng basah,"
-  },
   "item_bihun_goreng_singapore": {
    "text": "bihun goreng singapore",
    "kind": "item",
@@ -1286,17 +1242,6 @@
    ],
    "dur": 1.55,
    "heard": "kueh teo goreng mama,"
-  },
-  "item_kuey_teow_goreng_basa": {
-   "text": "kuey teow goreng basa",
-   "kind": "item",
-   "src": [
-    "base",
-    507.62,
-    508.93
-   ],
-   "dur": 1.53,
-   "heard": "kueh teo goreng basah,"
   },
   "item_kuey_teow_goreng_telur_mata": {
    "text": "kuey teow goreng telur mata",
@@ -4246,6 +4191,72 @@
    "dur": 0.87,
    "heard": "Watermelon lachi"
   },
+  "item_capati_kuah_sardin": {
+   "text": "capati kuah sardin",
+   "kind": "item",
+   "src": [
+    "base",
+    159.11,
+    160.11
+   ],
+   "dur": 1.18,
+   "heard": "capati kuah sadin."
+  },
+  "item_chappathi_kuah_sardin_a": {
+   "text": "chappathi kuah sardin a",
+   "kind": "item",
+   "src": [
+    "base",
+    195.42,
+    197.18
+   ],
+   "dur": 1.96,
+   "heard": "chappathi kuah sardine,"
+  },
+  "item_maggi_goreng_basah": {
+   "text": "maggi goreng basah",
+   "kind": "item",
+   "src": [
+    "base",
+    435.38,
+    436.3
+   ],
+   "dur": 0.92,
+   "heard": "Maggi goreng basah."
+  },
+  "item_bihun_goreng_basah": {
+   "text": "bihun goreng basah",
+   "kind": "item",
+   "src": [
+    "base",
+    484.38,
+    485.42
+   ],
+   "dur": 1.04,
+   "heard": "Bihun goreng basah,"
+  },
+  "item_kuey_teow_goreng_basah": {
+   "text": "kuey teow goreng basah",
+   "kind": "item",
+   "src": [
+    "base",
+    507.62,
+    508.93
+   ],
+   "dur": 1.53,
+   "heard": "kueh teo goreng basah,"
+  },
+  "item_mee_goreng_basah": {
+   "text": "mee goreng basah",
+   "kind": "item",
+   "src": [
+    "base",
+    457.82,
+    458.66
+   ],
+   "dur": 1.13,
+   "heard": "mi goreng basah,"
+  },
   "item_teh_khulafa_big": {
    "text": "teh khulafa big",
    "kind": "item",
@@ -5309,9 +5320,7 @@
   "murtabak ayam": "item_murtabak_ayam",
   "murtabak daging": "item_murtabak_daging",
   "murtabak kambing": "item_murtabak_kambing",
-  "capati kua sardin": "item_capati_kua_sardin",
   "chappathi a": "item_chappathi_a",
-  "chappathi kua sardin a": "item_chappathi_kua_sardin_a",
   "thosai biasa": "item_thosai_biasa",
   "thosai paper": "item_thosai_paper",
   "thosai telur": "item_thosai_telur",
@@ -5373,7 +5382,6 @@
   "maggi goreng daging": "item_maggi_goreng_daging",
   "maggi goreng ayam mamak": "item_maggi_goreng_ayam_mamak",
   "maggi goreng ayam double": "item_maggi_goreng_ayam_double",
-  "maggi goreng basa": "item_maggi_goreng_basa",
   "maggi goreng": "item_maggi_goreng",
   "maggi goreng double": "item_maggi_goreng_double",
   "maggi goreng veg": "item_maggi_goreng_veg",
@@ -5393,13 +5401,11 @@
   "bihun goreng mamak": "item_bihun_goreng_mamak",
   "bihun goreng": "item_bihun_goreng",
   "bihun goreng ayam mamak": "item_bihun_goreng_ayam_mamak",
-  "bihun goreng basa": "item_bihun_goreng_basa",
   "bihun goreng singapore": "item_bihun_goreng_singapore",
   "bihun goreng tomyam": "item_bihun_goreng_tomyam",
   "bihun sup": "item_bihun_sup",
   "bihun tomyam": "item_bihun_tomyam",
   "kuey teow goreng mamak": "item_kuey_teow_goreng_mamak",
-  "kuey teow goreng basa": "item_kuey_teow_goreng_basa",
   "kuey teow goreng telur mata": "item_kuey_teow_goreng_telur_mata",
   "kuey teow goreng": "item_kuey_teow_goreng",
   "kuey teow tomyam": "item_kuey_teow_tomyam",
@@ -5668,6 +5674,12 @@
   "tongkat ali ais": "item_tongkat_ali_ais",
   "vadai": "item_vadai",
   "watermelon lychee": "item_watermelon_lychee",
+  "capati kuah sardin": "item_capati_kuah_sardin",
+  "chappathi kuah sardin a": "item_chappathi_kuah_sardin_a",
+  "maggi goreng basah": "item_maggi_goreng_basah",
+  "bihun goreng basah": "item_bihun_goreng_basah",
+  "kuey teow goreng basah": "item_kuey_teow_goreng_basah",
+  "mee goreng basah": "item_mee_goreng_basah",
   "teh khulafa big": "item_teh_khulafa_big",
   "appam a": "item_appam_a",
   "chappathi cheese a": "item_chappathi_cheese_a",

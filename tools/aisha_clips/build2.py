@@ -69,13 +69,13 @@ for a,b in ph:
     byn.setdefault(norm("".join(w[2] for w in words[a:b+1])),(a,b))
 ALIAS={ # menu key -> (stream, spoken text) when the plain name isn't a clean phrase
  "roti canai susu":("base","roti kanai suzu"),"roti special double":("base","roti special doubles"),"roti milo":("base","roti milos"),
- "capati kua sardin":("base","capati kuah sadin"),"chappathi a":("base","chappathi biasa"),"chappathi kua sardin a":("base","chappathi kuah sardine"),
+ "capati kuah sardin":("base","capati kuah sadin"),"chappathi a":("base","chappathi biasa"),"chappathi kuah sardin a":("base","chappathi kuah sardine"),
  "thosai biasa":("base","tosai biasa"),"thosai paper":("base","tosai pepper"),"thosai telur":("base","tosai telur"),"tosai biasa a":("base","tosai biasa"),"tosai masala a":("base","tosai masala"),
  "naan mozzerella cheese":("base","naan mozzarella cheese"),"naan tajmahal":("base","naan Taj Mahal"),"nasi lemak bungkus":("base","nasi lemak bungkosa"),
  "kambing nasi putih":("base","kambing dengan nasi putih"),"kambing nasi sayur":("base","kambing dengan nasi dan sayur"),"briyani ayambawang telur":("base","biryani ayam bawang telur"),
- "maggi goreng basa":("base","maggi goreng basah"),"maggi goreng veg":("base","magi goreng vegetable"),"maggi tomyam":("base","magi tom yum"),
- "mee goreng tampa":("base","mi goreng tempah"),"bihun goreng basa":("base","bihun goreng basah"),"bihun goreng tomyam":("base","bihun goreng tom yum"),"bihun tomyam":("base","bihun tom yum"),
- "kuey teow goreng basa":("base","kueh teo goreng basah"),"kuey teow tomyam":("base","kueh teow tum yum"),"kuey teow kungfu":("base","kueh teo kung fu"),
+ "maggi goreng basah":("base","maggi goreng basah"),"maggi goreng veg":("base","magi goreng vegetable"),"maggi tomyam":("base","magi tom yum"),
+ "mee goreng tampa":("base","mi goreng tempah"),"bihun goreng basah":("base","bihun goreng basah"),"bihun goreng tomyam":("base","bihun goreng tom yum"),"bihun tomyam":("base","bihun tom yum"),
+ "kuey teow goreng basah":("base","kueh teo goreng basah"),"kuey teow tomyam":("base","kueh teow tum yum"),"kuey teow kungfu":("base","kueh teo kung fu"),
  "indomee goreng":("base","indomie goreng"),"indomee double":("base","indomie double"),"indomee ayam dbl":("base","indomie ayam double"),
  "daging rendang":("base","daging rendangan"),"teh masala":("base","teh amasala"),"tea masala":("base","teh amasala"),"teh o ais limau jumbo":("base","teh o limau ais jumbo"),
  "ais batu":("base","air batu"),"tube ais":("base","tubuh ais"),"mee goreng":("up1","mi goreng"),"bihun goreng":("up1","mihun goreng"),"kuey teow goreng":("up1","kueh tiao goreng"),
