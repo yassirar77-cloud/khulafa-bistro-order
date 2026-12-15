@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script src="/static/branch.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khulafa Bistro — Kod QR Meja</title>
@@ -38,6 +39,7 @@
   let count = 90;
   try { count = (await (await fetch('/api/kds/config')).json()).tables || 90; } catch (e) {}
   const sheet = document.getElementById('sheet'), base = location.origin;
+  const tablePath = t => (window.BRANCH && window.BRANCH !== 'bistro' ? `/b/${window.BRANCH}` : '') + `/table/${t}`;
   const q = new URLSearchParams(location.search), fromEl = document.getElementById('from'), toEl = document.getElementById('to');
   const clamp = v => Math.min(count, Math.max(1, parseInt(v, 10) || 1));
   fromEl.max = toEl.max = count;
@@ -51,10 +53,10 @@
     const t = 'T' + String(i).padStart(2, '0');
     sheet.insertAdjacentHTML('beforeend', `<div class="card">
       <div class="brand">KHULAFA BISTRO</div>
-      <img src="/api/qr/${t}.svg" alt="QR meja ${i}">
+      <img src="/api/qr/${t}.svg?branch=${window.BRANCH || 'bistro'}" alt="QR meja ${i}">
       <div class="meja"><small>MEJA</small>${i}</div>
       <div class="how"><b>Scan &amp; order dengan suara</b>Imbas kod, cakap pesanan anda kepada Aisha.</div>
-      <div class="url">${base}/table/${t}</div></div>`);
+      <div class="url">${base}${tablePath(t)}</div></div>`);
    }
   };
   fromEl.onchange = toEl.onchange = draw;

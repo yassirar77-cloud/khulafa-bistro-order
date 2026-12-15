@@ -89,7 +89,8 @@ def test_rejects_bad_status_and_missing_order(client):
 
 def test_pin_required_when_set(client, monkeypatch):
     monkeypatch.setenv("KDS_PIN", "1234")
-    assert client.get("/api/kds/config").json() == {"tables": 90, "pin_required": True}
+    cfg = client.get("/api/kds/config").json()
+    assert (cfg["tables"], cfg["pin_required"], cfg["branch"]) == (90, True, "bistro")
     assert client.get("/api/kds/orders").status_code == 401
     assert client.get("/api/kds/orders", headers={"X-KDS-PIN": "0000"}).status_code == 401
     assert client.get("/api/kds/orders", headers={"X-KDS-PIN": "1234"}).status_code == 200

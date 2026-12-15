@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pasang App — Khulafa Bistro</title>
+<meta name="theme-color" content="#0f766e">
+<style>
+  body { margin:0; background:#101418; color:#eef1f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1000px; margin:0 auto; padding:22px 16px 40px; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  .lead { color:#9aa5b4; margin:0 0 20px; line-height:1.5; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+  .card { background:#1a2028; border:1px solid #2c3541; border-radius:14px; padding:16px; display:grid; gap:10px; }
+  .top { display:flex; gap:12px; align-items:center; }
+  .top img { width:56px; height:56px; border-radius:14px; }
+  .top b { font-size:18px; }
+  .card p { margin:0; color:#c3ccd8; line-height:1.45; font-size:15px; }
+  .row { display:flex; gap:12px; align-items:center; }
+  .row img.qr { width:110px; height:110px; background:#fff; border-radius:8px; }
+  a.go { display:inline-block; padding:12px 16px; border-radius:10px; color:#fff; text-decoration:none; font-weight:700; }
+  .small { color:#9aa5b4; font-size:13px; }
+  .how { background:#1a2028; border:1px solid #2c3541; border-radius:14px; padding:16px; margin-top:20px; line-height:1.6; }
+  .how h2 { font-size:17px; margin:0 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📲 Pasang App Khulafa</h1>
+  <p class="lead">Setiap skrin boleh dipasang macam app: ada ikon sendiri, buka skrin penuh tanpa bar browser, dan skrin tak tidur.
+  Tak perlu Play Store / App Store. Bila sistem dikemas kini, app terus dapat versi baru.<br>
+  Buka halaman ini di tablet / telefon itu sendiri dan tekan butang, atau imbas kod QR dengan kamera tablet.</p>
+  <div class="card" style="margin-bottom:18px;border-color:#16a34a">
+    <div class="top"><img src="/static/icons/cashier-192.png" alt=""><b>📥 App Android: Khulafa Cashier</b></div>
+    <p>Untuk tablet / telefon Android di kaunter. Pilih cawangan sekali, kemudian order suara masuk terus.
+    Skrin tak tidur, loceng berbunyi tanpa perlu tekan, nombor meja disebut.</p>
+    <div class="row">
+      <img class="qr" src="/apps/qr/apk.png" alt="QR download app">
+      <div><a class="go" style="background:#16a34a" href="/download/khulafa-cashier.apk">Download app (.apk)</a>
+      <div class="small" style="margin-top:8px">Buka fail yang dimuat turun → <b>Install</b>.<br>
+      Kalau telefon tanya: benarkan <b>“Install unknown apps”</b> untuk Chrome / Files.</div></div>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="how">
+    <h2>Cara pasang</h2>
+    <b>Android (Chrome):</b> buka app → tekan butang hijau <b>📲 Pasang app</b> di bawah kanan → <b>Install</b>.
+    Kalau butang tak keluar: menu <b>⋮</b> → <b>Install app</b> / <b>Add to Home screen</b>.<br>
+    <b>iPhone / iPad (Safari):</b> butang <b>Kongsi ⬆</b> → <b>Add to Home Screen</b> → <b>Add</b>.<br>
+    <b>Komputer (Chrome / Edge):</b> ikon pasang <b>⊕</b> di hujung bar alamat → <b>Install</b>.<br>
+    <span class="small">Selepas pasang, masukkan PIN sekali sahaja. Untuk Cashier: tekan sekali pada skrin supaya loceng boleh berbunyi.</span>
+  </div>
+</div>
+<script>
+  const APPS = [
+    ['cashier', 'Khulafa Cashier', '/cashier', '#16a34a', 'Order suara pelanggan masuk di sini, dengan loceng. Untuk tablet di kaunter.'],
+    ['kitchen', 'Khulafa Dapur', '/dashboard', '#ea580c', 'Semua order ikut giliran. Masak → Siap → Dah hantar. Untuk skrin dapur.'],
+    ['board', 'Khulafa TV', '/board', '#2563eb', 'Nombor order yang sedang disediakan dan sudah sedia. Untuk TV pelanggan.'],
+    ['manager', 'Khulafa Manager', '/manager', '#7c3aed', 'Jualan hari ini, 7 hari, menu paling laris. Untuk telefon pengurus.'],
+    ['staff', 'Khulafa Staff', '/staff', '#0f766e', 'Semua pautan staf dan meja di satu tempat.'],
+  ];
+  document.getElementById('grid').innerHTML = APPS.map(([id, name, path, color, what]) => `
+    <div class="card">
+      <div class="top"><img src="/static/icons/${id}-192.png" alt=""><b>${name}</b></div>
+      <p>${what}</p>
+      <div class="row">
+        <img class="qr" src="/apps/qr/${id}.png" alt="QR ${name}">
+        <div><a class="go" style="background:${color}" href="${path}?install=1">Buka &amp; Pasang</a>
+        <div class="small" style="margin-top:8px">${location.host}${path}</div></div>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>

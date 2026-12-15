@@ -1,0 +1,1985 @@
+{
+"source": "myPos daily reports, D-JAKEL, 01 Dec 2026 - 15 Dec 2026 (15 days)",
+"items": {
+"air kosong": {
+"price": 0.3,
+"pos_name": "Ais Kosong",
+"category": "drink",
+"popularity": 30
+},
+"air panas": {
+"price": 0.3,
+"pos_name": "Air Panas",
+"category": "drink",
+"popularity": 3
+},
+"air suam": {
+"price": 0.3,
+"pos_name": "Air Suam",
+"category": "drink",
+"popularity": 11
+},
+"air tin": {
+"price": 2.8,
+"pos_name": "Air Tin",
+"category": "drink",
+"popularity": 2
+},
+"ais batu": {
+"price": 0.8,
+"pos_name": "Ais Batu",
+"category": "other",
+"popularity": 3
+},
+"ais kosong": {
+"price": 0.3,
+"pos_name": "Ais Kosong",
+"category": "drink",
+"popularity": 30
+},
+"apple asamboi": {
+"price": 7.0,
+"pos_name": "Apple Asamboi ( T )",
+"category": "drink",
+"popularity": 0
+},
+"apple juice": {
+"price": 6.5,
+"pos_name": "Apple Juice( T )",
+"category": "drink",
+"popularity": 0
+},
+"asam boi ais": {
+"price": 2.5,
+"pos_name": "Asam Boi Ais",
+"category": "drink",
+"popularity": 0
+},
+"ayam bawang": {
+"price": 9.5,
+"pos_name": "Ayam Bawang",
+"category": "lauk",
+"popularity": 1
+},
+"ayam goreng": {
+"price": 5.5,
+"pos_name": "Ayam Goreng",
+"category": "lauk",
+"popularity": 9
+},
+"ayam goreng besar": {
+"price": 9.5,
+"pos_name": "Ayam Goreng Besar",
+"category": "lauk",
+"popularity": 0
+},
+"ayam kurma": {
+"price": 6.0,
+"pos_name": "Ayam Kurma",
+"category": "lauk",
+"popularity": 0
+},
+"ayam masak kicap": {
+"price": 9.5,
+"pos_name": "Ayam Masak Kicap",
+"category": "lauk",
+"popularity": 0
+},
+"ayam masak madu": {
+"price": 9.5,
+"pos_name": "Ayam Masak Madu",
+"category": "lauk",
+"popularity": 0
+},
+"ayam rempah": {
+"price": 9.5,
+"pos_name": "Ayam Rempah",
+"category": "lauk",
+"popularity": 0
+},
+"ayam rendang": {
+"price": 6.5,
+"pos_name": "Ayam Rendang",
+"category": "lauk",
+"popularity": 1
+},
+"ayam rendang 1pc": {
+"price": 2.5,
+"pos_name": "Ayam Rendang 1pc",
+"category": "lauk",
+"popularity": 0
+},
+"ayamkari": {
+"price": 5.5,
+"pos_name": "Ayamkari",
+"category": "lauk",
+"popularity": 0
+},
+"barli": {
+"price": 2.8,
+"pos_name": "Barli ( T )",
+"category": "drink",
+"popularity": 0
+},
+"barli ais": {
+"price": 2.8,
+"pos_name": "Barli Ais ( T )",
+"category": "drink",
+"popularity": 1
+},
+"barli lemon ais": {
+"price": 4.3,
+"pos_name": "Barli Lemon Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"barli limau ais": {
+"price": 3.1,
+"pos_name": "Barli Limau Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"barli limau panas": {
+"price": 2.6,
+"pos_name": "Barli Limau Panas",
+"category": "drink",
+"popularity": 0
+},
+"barli panas": {
+"price": 2.3,
+"pos_name": "Barli Panas",
+"category": "drink",
+"popularity": 1
+},
+"bendi": {
+"price": 1.0,
+"pos_name": "Bendi",
+"category": "lauk",
+"popularity": 1
+},
+"bihun goreng": {
+"price": 6.0,
+"pos_name": "Bihun Goreng Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"bihun goreng ayam mamak": {
+"price": 10.5,
+"pos_name": "Bihun G Ayam Mamak",
+"category": "noodle",
+"popularity": 0
+},
+"bihun goreng ayam telur mata": {
+"price": 12.0,
+"pos_name": "Bihun G Ayam T Mata",
+"category": "noodle",
+"popularity": 0
+},
+"bihun goreng mamak": {
+"price": 6.0,
+"pos_name": "Bihun Goreng Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"bihun goreng telur mata": {
+"price": 7.5,
+"pos_name": "Bihun G Telur Mata",
+"category": "noodle",
+"popularity": 0
+},
+"bihun goreng veg": {
+"price": 5.0,
+"pos_name": "Bihungoreng Veg",
+"category": "noodle",
+"popularity": 0
+},
+"bihun tambah": {
+"price": 1.5,
+"pos_name": "Bihun Tambah",
+"category": "noodle",
+"popularity": 0
+},
+"biriyani ikan set": {
+"price": 18.0,
+"pos_name": "Biriyani Ikan Set",
+"category": "lauk",
+"popularity": 0
+},
+"biriyani kambing set": {
+"price": 22.0,
+"pos_name": "Biriyani Kambing Set",
+"category": "lauk",
+"popularity": 0
+},
+"biriyani kosong": {
+"price": 7.0,
+"pos_name": "Biriyani Kosong",
+"category": "lauk",
+"popularity": 1
+},
+"briyani ayam bawang": {
+"price": 16.5,
+"pos_name": "Briyani Ayam Bawang",
+"category": "rice",
+"popularity": 1
+},
+"briyani ayam bawang sayur": {
+"price": 17.5,
+"pos_name": "Briyani Ayam Bawang Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam bawang set": {
+"price": 19.0,
+"pos_name": "Briyani Ayam Bawang Set",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam bawang telur": {
+"price": 18.0,
+"pos_name": "Briyani Ayam Bawang Telur",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam goreng": {
+"price": 12.5,
+"pos_name": "Briyani Ayam Goreng",
+"category": "rice",
+"popularity": 1
+},
+"briyani ayam rendang": {
+"price": 13.5,
+"pos_name": "Briyani Ayam Rendang",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam rendang telur": {
+"price": 15.0,
+"pos_name": "Briyani Ayam Rendang Telur",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam sayur": {
+"price": 13.5,
+"pos_name": "Briyani Ayam Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam set": {
+"price": 15.0,
+"pos_name": "Briyani Ayam Set",
+"category": "rice",
+"popularity": 0
+},
+"briyani ayam telur": {
+"price": 20.0,
+"pos_name": "Briyani Ayam Telur",
+"category": "rice",
+"popularity": 0
+},
+"briyani daging": {
+"price": 15.0,
+"pos_name": "Briyani Daging",
+"category": "rice",
+"popularity": 0
+},
+"briyani daging sayur": {
+"price": 16.0,
+"pos_name": "Briyani Daging Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani ikan": {
+"price": 15.0,
+"pos_name": "Briyani Ikan",
+"category": "rice",
+"popularity": 0
+},
+"briyani ikan sayur": {
+"price": 16.5,
+"pos_name": "Briyani Ikan Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani kambing": {
+"price": 19.0,
+"pos_name": "Briyani Kambing",
+"category": "rice",
+"popularity": 0
+},
+"briyani kambing sayur": {
+"price": 20.5,
+"pos_name": "Briyani Kambing Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani kosong separuh": {
+"price": 3.5,
+"pos_name": "Briyani Kosong Separuh",
+"category": "rice",
+"popularity": 0
+},
+"briyani sayur": {
+"price": 8.0,
+"pos_name": "Briyani Sayur",
+"category": "rice",
+"popularity": 0
+},
+"briyani telur": {
+"price": 8.5,
+"pos_name": "Briyani Telur",
+"category": "rice",
+"popularity": 0
+},
+"briyani telur sayur": {
+"price": 9.5,
+"pos_name": "Briyani Telur Sayur",
+"category": "rice",
+"popularity": 0
+},
+"bru coffee": {
+"price": 3.3,
+"pos_name": "Bru Coffee",
+"category": "drink",
+"popularity": 0
+},
+"bru coffee ais": {
+"price": 4.5,
+"pos_name": "Bru Coffee Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"capati biasa": {
+"price": 2.5,
+"pos_name": "Capati Biasa",
+"category": "bread",
+"popularity": 7
+},
+"carrot juice": {
+"price": 6.5,
+"pos_name": "Carrot Juice( T )",
+"category": "drink",
+"popularity": 0
+},
+"carrot susu": {
+"price": 7.0,
+"pos_name": "Carrot Susu ( T )",
+"category": "drink",
+"popularity": 0
+},
+"cham ais": {
+"price": 2.9,
+"pos_name": "Cham Ais",
+"category": "drink",
+"popularity": 0
+},
+"chapati cheese": {
+"price": 4.5,
+"pos_name": "Chapati Cheese",
+"category": "bread",
+"popularity": 0
+},
+"cincau": {
+"price": 2.5,
+"pos_name": "Cincau Ais",
+"category": "drink",
+"popularity": 0
+},
+"cincau ais": {
+"price": 2.5,
+"pos_name": "Cincau Ais",
+"category": "drink",
+"popularity": 0
+},
+"coke tin": {
+"price": 2.8,
+"pos_name": "Coke Tin",
+"category": "drink",
+"popularity": 1
+},
+"daging mysur": {
+"price": 8.0,
+"pos_name": "Daging Mysur",
+"category": "lauk",
+"popularity": 0
+},
+"extra joss angur": {
+"price": 4.0,
+"pos_name": "Extra Joss Angur( T )",
+"category": "drink",
+"popularity": 5
+},
+"extra joss mangga": {
+"price": 4.0,
+"pos_name": "Extra Joss Mangga( T )",
+"category": "drink",
+"popularity": 2
+},
+"extra joss orange": {
+"price": 4.0,
+"pos_name": "Extra Joss Orange ( T )",
+"category": "drink",
+"popularity": 0
+},
+"extra joss ori": {
+"price": 4.0,
+"pos_name": "Extra Joss Ori( T )",
+"category": "drink",
+"popularity": 1
+},
+"fn tin": {
+"price": 2.8,
+"pos_name": "Fn Tin",
+"category": "drink",
+"popularity": 0
+},
+"gula asam": {
+"price": 1.5,
+"pos_name": "Gula Asam",
+"category": "drink",
+"popularity": 1
+},
+"halia ais": {
+"price": 2.8,
+"pos_name": "Halia Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"halia panas": {
+"price": 1.5,
+"pos_name": "Halia Panas",
+"category": "drink",
+"popularity": 0
+},
+"hi goat": {
+"price": 4.5,
+"pos_name": "Hi Goat ( T )",
+"category": "drink",
+"popularity": 0
+},
+"honey lemon": {
+"price": 4.0,
+"pos_name": "Honey Lemon",
+"category": "drink",
+"popularity": 0
+},
+"honey lemon ais": {
+"price": 4.5,
+"pos_name": "Honey Lemon Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"horlicks": {
+"price": 3.5,
+"pos_name": "Horlicks",
+"category": "drink",
+"popularity": 0
+},
+"horlicks ais": {
+"price": 4.5,
+"pos_name": "Horlicks Ais ( T )",
+"category": "drink",
+"popularity": 1
+},
+"horlicks ais jumbo": {
+"price": 8.0,
+"pos_name": "Horlicks Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"horlicks o": {
+"price": 3.2,
+"pos_name": "Horlicks O",
+"category": "drink",
+"popularity": 0
+},
+"ikan goreng": {
+"price": 8.0,
+"pos_name": "Ikan Goreng",
+"category": "lauk",
+"popularity": 0
+},
+"ikan masak kari": {
+"price": 8.0,
+"pos_name": "Ikan Masak Kari",
+"category": "lauk",
+"popularity": 0
+},
+"indomee goreng": {
+"price": 6.0,
+"pos_name": "Indomee Goreng",
+"category": "noodle",
+"popularity": 1
+},
+"indomee goreng ayam": {
+"price": 10.5,
+"pos_name": "Indomee Goreng Ayam",
+"category": "noodle",
+"popularity": 0
+},
+"indomee goreng ayam double": {
+"price": 14.0,
+"pos_name": "Indomee Goreng Ayam Double",
+"category": "noodle",
+"popularity": 0
+},
+"indomee goreng double": {
+"price": 8.5,
+"pos_name": "Indomee Goreng Double",
+"category": "noodle",
+"popularity": 0
+},
+"jumbo extra jus": {
+"price": 7.0,
+"pos_name": "Jumbo Extra Jus",
+"category": "drink",
+"popularity": 0
+},
+"kacang 1.00": {
+"price": 1.0,
+"pos_name": "Kacang 1.00",
+"category": "other",
+"popularity": 0
+},
+"kacang 2.00": {
+"price": 2.0,
+"pos_name": "Kacang 2.00",
+"category": "other",
+"popularity": 4
+},
+"kambing mysur": {
+"price": 12.0,
+"pos_name": "Kambing Mysur",
+"category": "lauk",
+"popularity": 1
+},
+"kambing separuh": {
+"price": 9.0,
+"pos_name": "Kambing Separuh",
+"category": "lauk",
+"popularity": 0
+},
+"kerapuk": {
+"price": 5.0,
+"pos_name": "Kerapuk",
+"category": "drink",
+"popularity": 1
+},
+"kickapoo tin": {
+"price": 2.8,
+"pos_name": "Kickapoo Tin",
+"category": "drink",
+"popularity": 0
+},
+"kopi": {
+"price": 2.0,
+"pos_name": "Kopi",
+"category": "drink",
+"popularity": 1
+},
+"kopi ais": {
+"price": 2.8,
+"pos_name": "Kopi Ais ( T )",
+"category": "drink",
+"popularity": 3
+},
+"kopi c": {
+"price": 2.2,
+"pos_name": "Kopi C",
+"category": "drink",
+"popularity": 0
+},
+"kopi c ais": {
+"price": 3.0,
+"pos_name": "Kopi C Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"kopi jantan": {
+"price": 3.8,
+"pos_name": "Kopi Jantan",
+"category": "drink",
+"popularity": 0
+},
+"kopi jantan ais": {
+"price": 4.3,
+"pos_name": "Kopi Jantan Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"kopi o": {
+"price": 1.7,
+"pos_name": "Kopi O",
+"category": "drink",
+"popularity": 2
+},
+"kopi o ais": {
+"price": 2.5,
+"pos_name": "Kopi O Ais ( T )",
+"category": "drink",
+"popularity": 2
+},
+"kopi o halia": {
+"price": 2.8,
+"pos_name": "Kopi O Halia( T )",
+"category": "drink",
+"popularity": 0
+},
+"kopi o limau ais": {
+"price": 2.8,
+"pos_name": "Kopi O Limau Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"kopi panas": {
+"price": 2.0,
+"pos_name": "Kopi",
+"category": "drink",
+"popularity": 1
+},
+"kopi radix": {
+"price": 3.8,
+"pos_name": "Kopi Radix",
+"category": "drink",
+"popularity": 0
+},
+"kopi radix ais": {
+"price": 4.3,
+"pos_name": "Kopi Radix Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"kopi tarik besar": {
+"price": 2.5,
+"pos_name": "Kopi Tarik Besar",
+"category": "drink",
+"popularity": 0
+},
+"kua kari": {
+"price": 2.0,
+"pos_name": "Kua Kari",
+"category": "lauk",
+"popularity": 1
+},
+"kuewteow tambah": {
+"price": 1.5,
+"pos_name": "Kuewteow Tambah",
+"category": "lauk",
+"popularity": 0
+},
+"kuey teow goreng": {
+"price": 6.0,
+"pos_name": "Kuey Teow G Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"kuey teow goreng ayam": {
+"price": 10.5,
+"pos_name": "Kuey Teow G Ayam",
+"category": "noodle",
+"popularity": 0
+},
+"kuey teow goreng ayam telur mata": {
+"price": 12.0,
+"pos_name": "Kuey Teow G Ayam T Mata",
+"category": "noodle",
+"popularity": 0
+},
+"kuey teow goreng daging": {
+"price": 12.0,
+"pos_name": "Kuey Teow G Daging",
+"category": "noodle",
+"popularity": 0
+},
+"kuey teow goreng mamak": {
+"price": 6.0,
+"pos_name": "Kuey Teow G Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"kuey teow goreng telur mata": {
+"price": 7.5,
+"pos_name": "Kuey Teow G Telur Mata",
+"category": "noodle",
+"popularity": 1
+},
+"kuey teow goreng veg": {
+"price": 5.0,
+"pos_name": "Kuey Teow G Veg",
+"category": "noodle",
+"popularity": 0
+},
+"lemon": {
+"price": 4.0,
+"pos_name": "Lemon ( T )",
+"category": "drink",
+"popularity": 0
+},
+"lemon ais": {
+"price": 4.0,
+"pos_name": "Lemon Ais ( T )",
+"category": "drink",
+"popularity": 1
+},
+"lemon panas": {
+"price": 3.5,
+"pos_name": "Lemon Panas",
+"category": "drink",
+"popularity": 1
+},
+"lemonasamais": {
+"price": 4.5,
+"pos_name": "Lemonasamais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"limau": {
+"price": 2.5,
+"pos_name": "Limau ( T )",
+"category": "drink",
+"popularity": 0
+},
+"limau ais": {
+"price": 2.5,
+"pos_name": "Limau Ais ( T )",
+"category": "drink",
+"popularity": 6
+},
+"limau ais jumbo": {
+"price": 5.0,
+"pos_name": "Limau Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"limau asam ais": {
+"price": 3.0,
+"pos_name": "Limau Asam Ais (t)",
+"category": "drink",
+"popularity": 0
+},
+"limau panas": {
+"price": 2.0,
+"pos_name": "Limau Panas",
+"category": "drink",
+"popularity": 1
+},
+"lychee ais": {
+"price": 4.5,
+"pos_name": "Lychee Ais (t)",
+"category": "drink",
+"popularity": 0
+},
+"maggi goreng": {
+"price": 6.0,
+"pos_name": "Maggi Goreng",
+"category": "noodle",
+"popularity": 7
+},
+"maggi goreng ayam": {
+"price": 10.5,
+"pos_name": "Maggi G Ayam Mamak",
+"category": "noodle",
+"popularity": 3
+},
+"maggi goreng ayam double": {
+"price": 14.0,
+"pos_name": "Maggi G Ayam Double",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng ayam mamak": {
+"price": 10.5,
+"pos_name": "Maggi G Ayam Mamak",
+"category": "noodle",
+"popularity": 3
+},
+"maggi goreng ayam telur mata": {
+"price": 12.0,
+"pos_name": "Maggi G Ayam T Mata",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng daging": {
+"price": 12.0,
+"pos_name": "Maggi G Daging",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng daging telur mata": {
+"price": 13.5,
+"pos_name": "Maggi G Daging T Mata",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng double": {
+"price": 9.0,
+"pos_name": "Maggi G Double",
+"category": "noodle",
+"popularity": 1
+},
+"maggi goreng kambing": {
+"price": 15.0,
+"pos_name": "Maggi G Kambing",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng kosong": {
+"price": 4.5,
+"pos_name": "Maggi Goreng Kosong",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng mamak": {
+"price": 6.0,
+"pos_name": "Maggi Goreng",
+"category": "noodle",
+"popularity": 7
+},
+"maggi goreng pattaya": {
+"price": 9.0,
+"pos_name": "Maggi G Pattaya",
+"category": "noodle",
+"popularity": 0
+},
+"maggi goreng telur mata": {
+"price": 7.5,
+"pos_name": "Maggi Goreng Telur Mata",
+"category": "noodle",
+"popularity": 5
+},
+"maggi goreng veg": {
+"price": 5.0,
+"pos_name": "Maggi G Veg",
+"category": "noodle",
+"popularity": 0
+},
+"maggi sup": {
+"price": 6.0,
+"pos_name": "Maggi Sup",
+"category": "noodle",
+"popularity": 2
+},
+"maggi sup double": {
+"price": 9.0,
+"pos_name": "Maggi Sup Double",
+"category": "noodle",
+"popularity": 0
+},
+"mee campur bihun": {
+"price": 6.5,
+"pos_name": "Mee C Bihun",
+"category": "noodle",
+"popularity": 0
+},
+"mee campur kuey teow": {
+"price": 6.5,
+"pos_name": "Mee Campur Kueyteow",
+"category": "noodle",
+"popularity": 0
+},
+"mee goreng": {
+"price": 6.0,
+"pos_name": "Mee Goreng Mamak",
+"category": "noodle",
+"popularity": 4
+},
+"mee goreng ayam": {
+"price": 10.5,
+"pos_name": "Mee G Ayam Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"mee goreng ayam mamak": {
+"price": 10.5,
+"pos_name": "Mee G Ayam Mamak",
+"category": "noodle",
+"popularity": 1
+},
+"mee goreng ayam telur mata": {
+"price": 12.0,
+"pos_name": "Mee G Ayam T Mata",
+"category": "noodle",
+"popularity": 0
+},
+"mee goreng daging": {
+"price": 12.0,
+"pos_name": "Mee Goreng Daging",
+"category": "noodle",
+"popularity": 0
+},
+"mee goreng mamak": {
+"price": 6.0,
+"pos_name": "Mee Goreng Mamak",
+"category": "noodle",
+"popularity": 4
+},
+"mee goreng tampa mee": {
+"price": 8.0,
+"pos_name": "Mee Gorng Tampa Mee",
+"category": "noodle",
+"popularity": 0
+},
+"mee goreng telur mata": {
+"price": 7.5,
+"pos_name": "Mee Goreng Telur Mata",
+"category": "noodle",
+"popularity": 2
+},
+"mee goreng veg": {
+"price": 5.0,
+"pos_name": "Mee Goreng Veg",
+"category": "noodle",
+"popularity": 0
+},
+"milo": {
+"price": 3.1,
+"pos_name": "Milo",
+"category": "drink",
+"popularity": 2
+},
+"milo ais": {
+"price": 4.1,
+"pos_name": "Milo Ais ( T )",
+"category": "drink",
+"popularity": 13
+},
+"milo ais jumbo": {
+"price": 8.0,
+"pos_name": "Milo Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"milo ais kow": {
+"price": 5.0,
+"pos_name": "Milo Ais Kow ( T )",
+"category": "drink",
+"popularity": 1
+},
+"milo c": {
+"price": 3.1,
+"pos_name": "Milo C",
+"category": "drink",
+"popularity": 0
+},
+"milo o": {
+"price": 2.8,
+"pos_name": "Milo O",
+"category": "drink",
+"popularity": 0
+},
+"milo o ais": {
+"price": 3.5,
+"pos_name": "Milo O Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"milo panas": {
+"price": 3.1,
+"pos_name": "Milo",
+"category": "drink",
+"popularity": 2
+},
+"mineral water big": {
+"price": 2.5,
+"pos_name": "Mineral Water Big",
+"category": "drink",
+"popularity": 4
+},
+"mineral water small": {
+"price": 1.5,
+"pos_name": "Mineral WATER Small",
+"category": "drink",
+"popularity": 3
+},
+"murtabak ayam": {
+"price": 10.5,
+"pos_name": "Murtabak Ayam",
+"category": "bread",
+"popularity": 0
+},
+"murtabak daging": {
+"price": 11.5,
+"pos_name": "Murtabak Daging",
+"category": "bread",
+"popularity": 0
+},
+"nasi ayam": {
+"price": 8.1,
+"pos_name": "Nasi Ayam",
+"category": "rice",
+"popularity": 15
+},
+"nasi ayam bawang": {
+"price": 12.0,
+"pos_name": "Nasi Ayam Bawang",
+"category": "rice",
+"popularity": 4
+},
+"nasi ayam bawang sayur": {
+"price": 13.15,
+"pos_name": "Nasi Ayam Bawang Sayur",
+"category": "rice",
+"popularity": 4
+},
+"nasi ayam rempah": {
+"price": 12.0,
+"pos_name": "Nasi Ayam Rempah",
+"category": "rice",
+"popularity": 0
+},
+"nasi ayam rempah sayur": {
+"price": 13.0,
+"pos_name": "Nasi Ayam Rempah Sayur",
+"category": "rice",
+"popularity": 0
+},
+"nasi ayam rendang": {
+"price": 9.0,
+"pos_name": "Nasi Ayam Rendang",
+"category": "rice",
+"popularity": 1
+},
+"nasi ayam rendang sayur": {
+"price": 10.0,
+"pos_name": "Nasi Ayam Rendang Sayur",
+"category": "rice",
+"popularity": 1
+},
+"nasi ayam sayur": {
+"price": 9.1,
+"pos_name": "Nasi Ayam Sayur",
+"category": "rice",
+"popularity": 15
+},
+"nasi daging": {
+"price": 10.5,
+"pos_name": "Nasi Daging",
+"category": "rice",
+"popularity": 1
+},
+"nasi daging sayur": {
+"price": 11.5,
+"pos_name": "Nasi Daging Sayur",
+"category": "rice",
+"popularity": 1
+},
+"nasi goreng ayam mamak": {
+"price": 10.5,
+"pos_name": "Nasi G Ayam Mamak",
+"category": "rice",
+"popularity": 10
+},
+"nasi goreng ayam telur mata": {
+"price": 12.0,
+"pos_name": "Nasi G Ayam Telur Mata",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng cillipadi": {
+"price": 7.5,
+"pos_name": "Nasi Goreng Cillipadi",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng cina mamak": {
+"price": 6.0,
+"pos_name": "Nasi Goreng Cina Mamak",
+"category": "rice",
+"popularity": 1
+},
+"nasi goreng daging": {
+"price": 12.0,
+"pos_name": "Nasi Goreng Daging",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng daging telur mata": {
+"price": 13.5,
+"pos_name": "Nasi G Daging Telur Mata",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng ikan masin": {
+"price": 8.5,
+"pos_name": "Nasi Goreng Ikan Masin",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng kambing": {
+"price": 15.0,
+"pos_name": "Nasi G Kambing",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng kampung mamak": {
+"price": 6.5,
+"pos_name": "Nasi G Kampung Mamak",
+"category": "rice",
+"popularity": 3
+},
+"nasi goreng mamak": {
+"price": 6.0,
+"pos_name": "Nasi Goreng Mamak",
+"category": "rice",
+"popularity": 2
+},
+"nasi goreng pattaya mamak": {
+"price": 9.0,
+"pos_name": "Nasi G Pathaya Mamak",
+"category": "rice",
+"popularity": 1
+},
+"nasi goreng telur mata": {
+"price": 7.5,
+"pos_name": "Nasi Goreng Telur Mata",
+"category": "rice",
+"popularity": 0
+},
+"nasi goreng veg": {
+"price": 5.0,
+"pos_name": "Nasi Goreng Veg",
+"category": "rice",
+"popularity": 0
+},
+"nasi ikan sayur": {
+"price": 11.5,
+"pos_name": "Nasi Ikan Sayur",
+"category": "rice",
+"popularity": 1
+},
+"nasi kambing": {
+"price": 14.5,
+"pos_name": "Nasi Kambing",
+"category": "rice",
+"popularity": 1
+},
+"nasi kambing sayur": {
+"price": 15.5,
+"pos_name": "Nasi Kambing Sayur",
+"category": "rice",
+"popularity": 1
+},
+"nasi lemak bungkus": {
+"price": 2.9,
+"pos_name": "Nasi Lemak Bungkus",
+"category": "rice",
+"popularity": 9
+},
+"nasi putih": {
+"price": 3.05,
+"pos_name": "Nasi Putih",
+"category": "rice",
+"popularity": 6
+},
+"nasi putih ikan": {
+"price": 10.5,
+"pos_name": "Nasi Putih Ikan",
+"category": "rice",
+"popularity": 1
+},
+"nasi sayur": {
+"price": 3.6,
+"pos_name": "Nasi Sayur",
+"category": "rice",
+"popularity": 3
+},
+"nasi separuh": {
+"price": 1.5,
+"pos_name": "Nasi Separuh",
+"category": "rice",
+"popularity": 0
+},
+"nasi separuh ayam": {
+"price": 7.35,
+"pos_name": "Nasi Separuh Ayam",
+"category": "rice",
+"popularity": 3
+},
+"nasi separuh ayam bawang": {
+"price": 11.0,
+"pos_name": "Nasi Separuh Ayam Bawang",
+"category": "rice",
+"popularity": 1
+},
+"nasi separuh daging": {
+"price": 9.5,
+"pos_name": "Nasi Separuh Daging",
+"category": "rice",
+"popularity": 0
+},
+"nasi separuh ikan": {
+"price": 9.5,
+"pos_name": "Nasi Separuh Ikan",
+"category": "rice",
+"popularity": 0
+},
+"nasi separuh kambing": {
+"price": 13.5,
+"pos_name": "Nasi Separuh Kambing",
+"category": "rice",
+"popularity": 0
+},
+"nasi sepuruh ayam besar": {
+"price": 11.5,
+"pos_name": "Nasi Sepuruh Ayam Besar",
+"category": "rice",
+"popularity": 0
+},
+"nasi sotong": {
+"price": 11.0,
+"pos_name": "Nasi Sotong",
+"category": "rice",
+"popularity": 0
+},
+"nasi sotong sayur": {
+"price": 12.0,
+"pos_name": "Nasi Sotong Sayur",
+"category": "rice",
+"popularity": 0
+},
+"nasi telur sotong": {
+"price": 4.0,
+"pos_name": "Nasi Telur Sotong",
+"category": "rice",
+"popularity": 0
+},
+"nescafe": {
+"price": 3.1,
+"pos_name": "Nescafe",
+"category": "drink",
+"popularity": 7
+},
+"nescafe ais": {
+"price": 4.1,
+"pos_name": "Nes Cafe Ais( T )",
+"category": "drink",
+"popularity": 10
+},
+"nescafe ais jumbo": {
+"price": 8.0,
+"pos_name": "Nescafe Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"nescafe c": {
+"price": 3.1,
+"pos_name": "Nescafe C",
+"category": "drink",
+"popularity": 0
+},
+"nescafe c ais": {
+"price": 4.3,
+"pos_name": "Nescafe C Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"nescafe o": {
+"price": 2.8,
+"pos_name": "Nescafe O",
+"category": "drink",
+"popularity": 1
+},
+"nescafe o ais": {
+"price": 3.5,
+"pos_name": "Nescafe O Ais( T )",
+"category": "drink",
+"popularity": 4
+},
+"nescafe o ais jumbo": {
+"price": 7.5,
+"pos_name": "Nescafe O Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"nescafe o besar": {
+"price": 3.3,
+"pos_name": "Nescafe O Besar",
+"category": "drink",
+"popularity": 0
+},
+"neslo": {
+"price": 4.5,
+"pos_name": "Neslo ( T )",
+"category": "drink",
+"popularity": 0
+},
+"neslo ais": {
+"price": 4.5,
+"pos_name": "Neslo Ais ( T )",
+"category": "drink",
+"popularity": 1
+},
+"nestlo": {
+"price": 3.5,
+"pos_name": "Nestlo",
+"category": "drink",
+"popularity": 0
+},
+"orange juice": {
+"price": 6.5,
+"pos_name": "Orange Juice( T )",
+"category": "drink",
+"popularity": 1
+},
+"papadom": {
+"price": 1.0,
+"pos_name": "Papadom",
+"category": "lauk",
+"popularity": 4
+},
+"pepsi tin": {
+"price": 2.8,
+"pos_name": "Pepsi Tin",
+"category": "drink",
+"popularity": 0
+},
+"perfume": {
+"price": 10.0,
+"pos_name": "PERFUME",
+"category": "drink",
+"popularity": 0
+},
+"peria goreng": {
+"price": 2.0,
+"pos_name": "Peria Goreng",
+"category": "lauk",
+"popularity": 0
+},
+"pisang": {
+"price": 1.5,
+"pos_name": "Pisang",
+"category": "drink",
+"popularity": 1
+},
+"poori 1pc a": {
+"price": 2.0,
+"pos_name": "Poori 1pc A",
+"category": "bread",
+"popularity": 0
+},
+"poori set a": {
+"price": 4.0,
+"pos_name": "Poori Set A",
+"category": "bread",
+"popularity": 1
+},
+"rava thosai": {
+"price": 4.0,
+"pos_name": "Rava Thosai",
+"category": "bread",
+"popularity": 1
+},
+"roti bakar": {
+"price": 2.5,
+"pos_name": "Roti Bakar",
+"category": "bread",
+"popularity": 3
+},
+"roti bakar kosong": {
+"price": 1.2,
+"pos_name": "Roti Bakar Kosong",
+"category": "bread",
+"popularity": 0
+},
+"roti bakar telur": {
+"price": 4.0,
+"pos_name": "Roti Bakar Telur",
+"category": "bread",
+"popularity": 0
+},
+"roti bawang": {
+"price": 2.5,
+"pos_name": "Roti Bawang",
+"category": "bread",
+"popularity": 0
+},
+"roti boom": {
+"price": 2.8,
+"pos_name": "Roti Boom",
+"category": "bread",
+"popularity": 2
+},
+"roti boom cheese": {
+"price": 4.2,
+"pos_name": "Roti Boom Cheese",
+"category": "bread",
+"popularity": 0
+},
+"roti bulat": {
+"price": 1.7,
+"pos_name": "Roti Bulat",
+"category": "bread",
+"popularity": 0
+},
+"roti canai": {
+"price": 1.7,
+"pos_name": "Roti Canai",
+"category": "bread",
+"popularity": 60
+},
+"roti canai susu": {
+"price": 2.2,
+"pos_name": "Roti Canai Susu",
+"category": "bread",
+"popularity": 1
+},
+"roti cheese": {
+"price": 3.5,
+"pos_name": "Roti Cheese",
+"category": "bread",
+"popularity": 0
+},
+"roti empat segi": {
+"price": 1.7,
+"pos_name": "Roti Empat Segi",
+"category": "bread",
+"popularity": 0
+},
+"roti jantan": {
+"price": 4.5,
+"pos_name": "Roti Jantan",
+"category": "bread",
+"popularity": 0
+},
+"roti jantan bawang": {
+"price": 5.0,
+"pos_name": "Roti Jantan Bawang",
+"category": "bread",
+"popularity": 0
+},
+"roti khawin": {
+"price": 4.7,
+"pos_name": "Roti Khawin",
+"category": "bread",
+"popularity": 4
+},
+"roti khulafa double": {
+"price": 6.7,
+"pos_name": "Roti Khulafa Double",
+"category": "bread",
+"popularity": 0
+},
+"roti khulafa special": {
+"price": 5.0,
+"pos_name": "Roti Khulafa Special",
+"category": "bread",
+"popularity": 1
+},
+"roti milo": {
+"price": 3.8,
+"pos_name": "Roti Milo",
+"category": "bread",
+"popularity": 0
+},
+"roti pisang": {
+"price": 3.5,
+"pos_name": "Roti Pisang",
+"category": "bread",
+"popularity": 1
+},
+"roti planta": {
+"price": 2.8,
+"pos_name": "Roti Planta",
+"category": "bread",
+"popularity": 1
+},
+"roti planta kaya": {
+"price": 4.0,
+"pos_name": "Roti Planta Kaya",
+"category": "bread",
+"popularity": 0
+},
+"roti sarang burung": {
+"price": 5.5,
+"pos_name": "Roti Sarang Burung",
+"category": "bread",
+"popularity": 0
+},
+"roti sardin": {
+"price": 4.8,
+"pos_name": "Roti Sardin",
+"category": "bread",
+"popularity": 1
+},
+"roti sardin cheese": {
+"price": 6.8,
+"pos_name": "Roti Sardin Cheese",
+"category": "bread",
+"popularity": 0
+},
+"roti tambal": {
+"price": 3.0,
+"pos_name": "Roti Tambal",
+"category": "bread",
+"popularity": 1
+},
+"roti telur": {
+"price": 3.0,
+"pos_name": "Roti Telur",
+"category": "bread",
+"popularity": 17
+},
+"roti telur bawang": {
+"price": 3.5,
+"pos_name": "Roti Telur Bawang",
+"category": "bread",
+"popularity": 1
+},
+"roti telur bawang cilli": {
+"price": 3.9,
+"pos_name": "Roti Telur Bawang Cilli",
+"category": "bread",
+"popularity": 0
+},
+"roti telur cheese": {
+"price": 5.0,
+"pos_name": "Roti Telur Cheese",
+"category": "bread",
+"popularity": 0
+},
+"roti tissue": {
+"price": 5.0,
+"pos_name": "Roti Tissue",
+"category": "bread",
+"popularity": 0
+},
+"s bandungais": {
+"price": 3.3,
+"pos_name": "S.bandungais(t)",
+"category": "drink",
+"popularity": 1
+},
+"sayur": {
+"price": 1.55,
+"pos_name": "Sayur",
+"category": "lauk",
+"popularity": 5
+},
+"sayur acar": {
+"price": 1.5,
+"pos_name": "Sayur Acar",
+"category": "lauk",
+"popularity": 0
+},
+"sirap ais": {
+"price": 2.5,
+"pos_name": "Sirap Ais ( T )",
+"category": "drink",
+"popularity": 2
+},
+"sirap ais jumbo": {
+"price": 5.0,
+"pos_name": "Sirap Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"sirap bandung lychee ais": {
+"price": 5.5,
+"pos_name": "Sirap Bandung Lychee Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"sirap limau": {
+"price": 2.8,
+"pos_name": "Sirap Limau ( T )",
+"category": "drink",
+"popularity": 0
+},
+"sirap limau ais": {
+"price": 2.8,
+"pos_name": "Sirap Limau Ais( T )",
+"category": "drink",
+"popularity": 1
+},
+"sirap limau panas": {
+"price": 2.3,
+"pos_name": "Sirap Limau Panas",
+"category": "drink",
+"popularity": 0
+},
+"sirap lychee ais": {
+"price": 5.0,
+"pos_name": "Sirap Lychee Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"sirap panas": {
+"price": 2.0,
+"pos_name": "Sirap Panas",
+"category": "drink",
+"popularity": 0
+},
+"soya tin": {
+"price": 2.8,
+"pos_name": "Soya Tin",
+"category": "drink",
+"popularity": 0
+},
+"sprite tin": {
+"price": 2.8,
+"pos_name": "Sprite Tin",
+"category": "drink",
+"popularity": 0
+},
+"susu ais": {
+"price": 2.8,
+"pos_name": "Susu Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"susu halia": {
+"price": 2.0,
+"pos_name": "Susu Halia",
+"category": "drink",
+"popularity": 0
+},
+"susu tarik": {
+"price": 2.0,
+"pos_name": "Susu Tarik",
+"category": "drink",
+"popularity": 0
+},
+"tambah nasi": {
+"price": 1.0,
+"pos_name": "Tambah Nasi",
+"category": "lauk",
+"popularity": 1
+},
+"tambahnasi": {
+"price": 1.0,
+"pos_name": "Tambahnasi",
+"category": "lauk",
+"popularity": 1
+},
+"tea masala": {
+"price": 4.0,
+"pos_name": "Tea Masala",
+"category": "drink",
+"popularity": 1
+},
+"teh ais": {
+"price": 2.8,
+"pos_name": "Teh Ais ( T )",
+"category": "drink",
+"popularity": 23
+},
+"teh ais jumbo": {
+"price": 5.9,
+"pos_name": "Teh Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"teh besar": {
+"price": 2.5,
+"pos_name": "Teh Besar",
+"category": "drink",
+"popularity": 0
+},
+"teh bunga": {
+"price": 2.8,
+"pos_name": "Teh Bunga",
+"category": "drink",
+"popularity": 0
+},
+"teh c": {
+"price": 2.0,
+"pos_name": "Teh C",
+"category": "drink",
+"popularity": 2
+},
+"teh c ais": {
+"price": 3.0,
+"pos_name": "Teh C Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"teh c halia": {
+"price": 2.3,
+"pos_name": "Teh C Halia",
+"category": "drink",
+"popularity": 0
+},
+"teh halia": {
+"price": 2.3,
+"pos_name": "Teh Halia",
+"category": "drink",
+"popularity": 3
+},
+"teh halia ais": {
+"price": 3.3,
+"pos_name": "Teh Halia Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"teh halia besar": {
+"price": 2.8,
+"pos_name": "Teh Halia Besar",
+"category": "drink",
+"popularity": 0
+},
+"teh khulafa": {
+"price": 2.3,
+"pos_name": "Teh Khulafa",
+"category": "drink",
+"popularity": 0
+},
+"teh o": {
+"price": 1.7,
+"pos_name": "Teh O",
+"category": "drink",
+"popularity": 12
+},
+"teh o ais": {
+"price": 2.5,
+"pos_name": "Teh O Ais ( T )",
+"category": "drink",
+"popularity": 36
+},
+"teh o ais jumbo": {
+"price": 5.0,
+"pos_name": "Teh O Ais Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"teh o ais limau jumbo": {
+"price": 5.5,
+"pos_name": "Teh O Ais Limau Jumbo",
+"category": "drink",
+"popularity": 0
+},
+"teh o besar": {
+"price": 2.2,
+"pos_name": "Teh O Besar",
+"category": "drink",
+"popularity": 0
+},
+"teh o halia": {
+"price": 2.0,
+"pos_name": "Teh O Halia",
+"category": "drink",
+"popularity": 2
+},
+"teh o lemon": {
+"price": 4.3,
+"pos_name": "Teh O Lemon( T )",
+"category": "drink",
+"popularity": 0
+},
+"teh o lemon ais": {
+"price": 4.3,
+"pos_name": "Teh O Lemon Ais( T )",
+"category": "drink",
+"popularity": 1
+},
+"teh o lemon panas": {
+"price": 3.8,
+"pos_name": "Teh O Lemon Panas",
+"category": "drink",
+"popularity": 0
+},
+"teh o limau": {
+"price": 2.0,
+"pos_name": "Teh O Limau",
+"category": "drink",
+"popularity": 1
+},
+"teh o limau ais": {
+"price": 2.5,
+"pos_name": "Teh O Limau Ais",
+"category": "drink",
+"popularity": 0
+},
+"teh o lychee ais": {
+"price": 5.2,
+"pos_name": "Teh O Lychee Ais ( T )",
+"category": "drink",
+"popularity": 0
+},
+"teh tarik": {
+"price": 2.0,
+"pos_name": "Teh Tarik",
+"category": "drink",
+"popularity": 32
+},
+"teholimauais": {
+"price": 3.0,
+"pos_name": "Teholimauais(t)",
+"category": "drink",
+"popularity": 7
+},
+"telur 1/2 masak": {
+"price": 3.2,
+"pos_name": "Telur 1/2 Masak",
+"category": "other",
+"popularity": 4
+},
+"telur 3/4 masak": {
+"price": 3.2,
+"pos_name": "Telur 3/4 Masak",
+"category": "other",
+"popularity": 1
+},
+"telur dadar": {
+"price": 2.2,
+"pos_name": "Telur Dadar.",
+"category": "lauk",
+"popularity": 2
+},
+"telur dadar double": {
+"price": 4.0,
+"pos_name": "Telur Dadar Dbl",
+"category": "lauk",
+"popularity": 0
+},
+"telur dadar kosong": {
+"price": 1.5,
+"pos_name": "Telur Dadar Kosong",
+"category": "lauk",
+"popularity": 1
+},
+"telur goreng": {
+"price": 1.5,
+"pos_name": "Telur Goreng",
+"category": "lauk",
+"popularity": 1
+},
+"telur masin": {
+"price": 1.5,
+"pos_name": "Telur Masin",
+"category": "lauk",
+"popularity": 4
+},
+"telur mata": {
+"price": 1.5,
+"pos_name": "Telur Mata",
+"category": "lauk",
+"popularity": 3
+},
+"telur rebus": {
+"price": 1.5,
+"pos_name": "Telur Rebus",
+"category": "lauk",
+"popularity": 4
+},
+"telur sambal": {
+"price": 2.0,
+"pos_name": "Telur Sambal",
+"category": "lauk",
+"popularity": 3
+},
+"telur sotong besar": {
+"price": 10.0,
+"pos_name": "Telur Sotong ( B )",
+"category": "lauk",
+"popularity": 0
+},
+"telur sotong medium": {
+"price": 8.0,
+"pos_name": "Telur Sotong ( M )",
+"category": "lauk",
+"popularity": 0
+},
+"telur sotong small": {
+"price": 6.0,
+"pos_name": "TELUR SOTONG ( S )",
+"category": "lauk",
+"popularity": 0
+},
+"telur1/2masak1biji": {
+"price": 1.6,
+"pos_name": "Telur1/2masak1biji",
+"category": "other",
+"popularity": 0
+},
+"tembikai juice": {
+"price": 6.5,
+"pos_name": "Tembikai Juice( T )",
+"category": "drink",
+"popularity": 1
+},
+"tembikai lychee": {
+"price": 8.5,
+"pos_name": "Tembikai Lychee( T )",
+"category": "drink",
+"popularity": 0
+},
+"thosai bawang": {
+"price": 3.5,
+"pos_name": "Thosai Bawang",
+"category": "bread",
+"popularity": 0
+},
+"thosai biasa": {
+"price": 2.5,
+"pos_name": "Thosai Biasa",
+"category": "bread",
+"popularity": 7
+},
+"thosai ghee": {
+"price": 3.8,
+"pos_name": "Thosai Ghee",
+"category": "bread",
+"popularity": 0
+},
+"thosai jantan": {
+"price": 5.3,
+"pos_name": "Thosai Jantan",
+"category": "bread",
+"popularity": 0
+},
+"thosai paper": {
+"price": 3.8,
+"pos_name": "Thosai Paper",
+"category": "bread",
+"popularity": 0
+},
+"thosai sardin": {
+"price": 5.0,
+"pos_name": "Thosai Sardin",
+"category": "bread",
+"popularity": 0
+},
+"thosai telur": {
+"price": 3.9,
+"pos_name": "Thosai Telur",
+"category": "bread",
+"popularity": 1
+},
+"thosai telur bawang": {
+"price": 4.2,
+"pos_name": "Thosai Telur Bawang",
+"category": "bread",
+"popularity": 0
+},
+"tongkat ali": {
+"price": 3.8,
+"pos_name": "Tongkat Ali",
+"category": "drink",
+"popularity": 0
+},
+"tongkat ali ais": {
+"price": 4.3,
+"pos_name": "Tongkat Ali Ais( T )",
+"category": "drink",
+"popularity": 0
+},
+"tosai rawa telur": {
+"price": 5.3,
+"pos_name": "Tosai Rawa Telur",
+"category": "bread",
+"popularity": 0
+},
+"tosai ruma": {
+"price": 2.5,
+"pos_name": "Tosai Ruma",
+"category": "bread",
+"popularity": 1
+},
+"uthappam": {
+"price": 2.7,
+"pos_name": "Uthappam",
+"category": "bread",
+"popularity": 0
+}
+}
+}

@@ -22,6 +22,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+import branches
 import db
 
 router = APIRouter()
@@ -61,7 +62,7 @@ def display_no(order_id: int) -> str:
     return f"{order_id % 1000:03d}"
 
 
-def _load_items(conn, order_ids):
+def _load_items(conn, order_ids, branch=None):
     if not order_ids:
         return {}
     marks = ",".join("?" * len(order_ids))
@@ -76,7 +77,7 @@ def _load_items(conn, order_ids):
         """,
         list(order_ids),
     ).fetchall()
-    from order_engine import MENU
+    MENU = branches.engine(branch).MENU          # that branch's POS button names
     out: dict = {}
     for r in rows:
         menu = MENU.get((r["name"] or "").lower().strip(), {})
@@ -111,9 +112,11 @@ def serve_dashboard():
 
 
 @router.get("/api/kds/config")
-def kds_config():
-    """Tells the page whether a PIN is needed (never reveals the PIN)."""
-    return {"tables": TABLE_COUNT, "pin_required": bool(os.environ.get("KDS_PIN", ""))}
+def kds_config(branch: Optional[str] = None):
+    """Tells the page whether a PIN is needed (never reveals the PIN), and the branch's name."""
+    b = branches.pick(branch)
+    return {"tables": TABLE_COUNT, "pin_required": bool(os.environ.get("KDS_PIN", "")),
+            "branch": b, "branch_name": branches.name(b), "branches": branches.public_list()}
 
 
 @router.get("/api/kds/orders")
@@ -121,6 +124,7 @@ def kds_orders(
     view: str = "active",
     table: Optional[str] = None,
     limit: int = 100,
+    branch: Optional[str] = None,
     x_kds_pin: Optional[str] = Header(default=None),
 ):
     """
@@ -132,8 +136,9 @@ def kds_orders(
     conn = _db()
     try:
         day_start, day_end = db.myt_day_bounds_utc()  # today, Malaysia time
-        where = []
-        params: list = []
+        branch = branches.pick(branch)
+        where = ["o.branch = ?"]
+        params: list = [branch]
         if view == "done":
             where.append(f"o.status IN ({','.join('?' * len(DONE_STATUSES))})")
             params += DONE_STATUSES
@@ -164,7 +169,7 @@ def kds_orders(
             params + [limit],
         ).fetchall()
 
-        items = _load_items(conn, [r["id"] for r in rows])
+        items = _load_items(conn, [r["id"] for r in rows], branch)
         notes = _load_order_notes(conn, [r["id"] for r in rows])
         orders = []
         for idx, r in enumerate(rows, start=1):
@@ -195,9 +200,9 @@ def kds_orders(
               SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready_count,
               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_count
             FROM orders
-            WHERE created_at >= ? AND created_at < ?
+            WHERE created_at >= ? AND created_at < ? AND branch = ?
             """,
-            (day_start, day_end),
+            (day_start, day_end, branch),
         ).fetchone()
 
         return {
@@ -261,6 +266,12 @@ def serve_staff():
     return FileResponse("static/staff.html")
 
 
+@router.get("/pilih")
+def serve_branch_picker():
+    """Choose which restaurant branch this screen (or the Android app) belongs to."""
+    return FileResponse("static/pilih.html")
+
+
 @router.get("/cashier")
 def serve_cashier():
     """Tablet screen for cashier / waiter: voice orders to key into the POS."""
@@ -279,7 +290,7 @@ def serve_status(order_number: str):
 
 
 @router.get("/api/qr/{table}.svg")
-def table_qr(table: str, request: Request):
+def table_qr(table: str, request: Request, branch: Optional[str] = None):
     """QR code (SVG) pointing at a table's voice-order page, for /staff."""
     import io
     import re
@@ -289,7 +300,8 @@ def table_qr(table: str, request: Request):
 
     if not valid_table(table):
         raise HTTPException(status_code=404, detail="Unknown table")
-    url = str(request.base_url).rstrip("/") + f"/table/{table}"
+    b = branches.pick(branch)
+    url = str(request.base_url).rstrip("/") + (f"/b/{b}" if b != branches.DEFAULT else "") + f"/table/{table}"
     if request.headers.get("x-forwarded-proto") == "https":
         url = url.replace("http://", "https://", 1)
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, border=2)
@@ -300,7 +312,7 @@ def table_qr(table: str, request: Request):
 
 
 @router.get("/api/board")
-def board_orders():
+def board_orders(branch: Optional[str] = None):
     """Public TV board: only number, table and stage — no items, no prices."""
     conn = _db()
     try:
@@ -309,10 +321,10 @@ def board_orders():
             SELECT id, table_number, status, created_at, updated_at
             FROM orders
             WHERE status IN ({','.join('?' * len(ACTIVE_STATUSES))})
-              AND created_at >= ?
+              AND created_at >= ? AND branch = ?
             ORDER BY created_at ASC, id ASC
             """,
-            list(ACTIVE_STATUSES) + [db.utc_now_str(hours=-6)],
+            list(ACTIVE_STATUSES) + [db.utc_now_str(hours=-6), branches.pick(branch)],
         ).fetchall()
         preparing, ready = [], []
         for r in rows:
@@ -336,14 +348,15 @@ def order_status(order_number: str):
     conn = _db()
     try:
         r = conn.execute(
-            "SELECT id, order_number, table_number, status, total_price, created_at, updated_at "
+            "SELECT id, order_number, table_number, status, total_price, created_at, updated_at, branch "
             "FROM orders WHERE order_number = ?",
             (order_number,),
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Order not found")
-        items = _load_items(conn, [r["id"]]).get(r["id"], [])
+        items = _load_items(conn, [r["id"]], r["branch"]).get(r["id"], [])
         return {
+            "branch_name": branches.name(r["branch"]),
             "display_no": display_no(r["id"]),
             "order_number": r["order_number"],
             "table_number": r["table_number"],
@@ -369,7 +382,8 @@ def _parse_utc(ts):
 
 
 @router.get("/api/manager/summary")
-def manager_summary(date: Optional[str] = None, x_kds_pin: Optional[str] = Header(default=None)):
+def manager_summary(date: Optional[str] = None, branch: Optional[str] = None,
+                    x_kds_pin: Optional[str] = Header(default=None)):
     """Sales for one Malaysia day (YYYY-MM-DD, default today) plus the 7 days ending on it."""
     from datetime import date as date_cls, datetime, timedelta
 
@@ -385,8 +399,8 @@ def manager_summary(date: Optional[str] = None, x_kds_pin: Optional[str] = Heade
     try:
         week = conn.execute(
             "SELECT id, table_number, status, total_price, created_at FROM orders "
-            "WHERE created_at >= ? AND created_at < ?",
-            (week_start, end),
+            "WHERE created_at >= ? AND created_at < ? AND branch = ?",
+            (week_start, end, branches.pick(branch)),
         ).fetchall()
 
         def myt(ts):
@@ -409,7 +423,7 @@ def manager_summary(date: Optional[str] = None, x_kds_pin: Optional[str] = Heade
             e["orders"] += 1
             e["sales"] = round(e["sales"] + (r["total_price"] or 0), 2)
 
-        items = _load_items(conn, [r["id"] for r in sold])
+        items = _load_items(conn, [r["id"] for r in sold], branch)
         top: dict = {}
         for lines in items.values():
             for i in lines:

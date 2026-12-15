@@ -89,7 +89,9 @@
         clearInterval(timer);
         return;
       }
-      render(await res.json());
+      const d = await res.json();
+      if (d.branch_name) { document.querySelector('.brand').textContent = d.branch_name.toUpperCase(); document.title = 'Status Pesanan — ' + d.branch_name; }
+      render(d);
     } catch (e) {}
   }
   load();

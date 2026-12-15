@@ -42,9 +42,16 @@ WRONG = r"\b(tak\s*betul|x\s*betul|bukan\s*(tu|itu|ni|ini|macam\s*tu)?|salah|sil
 DONE = r"\b(tu\s*je|itu\s*je|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
 
 
+_BOUND = {}          # a branch's own copies of the menu modules (see branches.py); empty = the usual ones
+
+
+def _mod(name):
+    import importlib
+    return _BOUND.get(name) or importlib.import_module(name)
+
+
 def _menu():
-    from order_engine import MENU
-    return MENU
+    return _mod("order_engine").MENU
 
 
 def _key(name):
@@ -472,7 +479,7 @@ def _accept_offer(order, offer):
 
 def respond(understood, order, state, speech):
     """Turn what the AI understood into the new order + Aisha's reply."""
-    import brain
+    brain = _mod("brain")
     order = list(order or [])
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
