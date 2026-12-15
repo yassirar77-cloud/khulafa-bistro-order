@@ -37,3 +37,11 @@ def test_worker_offline_and_install_page(client):
 
 def test_customer_page_is_not_an_app():
     assert "manifest" not in open("static/voice.html").read()
+
+
+def test_android_app_download(client):
+    r = client.get("/download/khulafa-cashier.apk")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/vnd.android.package-archive"
+    assert r.content[:2] == b"PK" and len(r.content) > 10000
+    assert client.get("/apps/qr/apk.png").headers["content-type"] == "image/png"
+    assert "/download/khulafa-cashier.apk" in client.get("/apps").text

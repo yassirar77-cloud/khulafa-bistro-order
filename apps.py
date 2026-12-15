@@ -87,16 +87,24 @@ font-family:system-ui,sans-serif;text-align:center}b{font-size:28px;display:bloc
 
 @router.get("/apps/qr/{app}.png")
 def app_qr(app: str, request: Request):
-    if app not in APPS:
+    if app not in APPS and app != "apk":
         raise HTTPException(status_code=404, detail="No such app")
     import qrcode
     base = str(request.base_url).rstrip("/")
     if request.headers.get("x-forwarded-proto") == "https":
         base = base.replace("http://", "https://", 1)
-    img = qrcode.make(f"{base}{APPS[app]['path']}?install=1", box_size=8, border=2)
+    target = "/download/khulafa-cashier.apk" if app == "apk" else f"{APPS[app]['path']}?install=1"
+    img = qrcode.make(f"{base}{target}", box_size=8, border=2)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/download/khulafa-cashier.apk")
+def cashier_apk():
+    """The Android cashier app (built from android/ with android/build.sh)."""
+    return FileResponse("static/download/khulafa-cashier.apk", media_type="application/vnd.android.package-archive",
+                        filename="khulafa-cashier.apk", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/apps")
