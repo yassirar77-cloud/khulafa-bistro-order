@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilih Cawangan — Khulafa</title>
+<meta name="theme-color" content="#0f766e">
+<style>
+  body { margin:0; min-height:100vh; background:#101418; color:#eef1f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         display:flex; align-items:center; justify-content:center; }
+  .box { width:min(520px, 92vw); padding:24px 0; }
+  h1 { font-size:24px; margin:0 0 6px; text-align:center; }
+  p { color:#9aa5b4; text-align:center; margin:0 0 20px; }
+  button { display:flex; width:100%; align-items:center; gap:14px; margin:0 0 12px; padding:18px; border-radius:14px; border:2px solid #2c3541;
+           background:#1a2028; color:#eef1f5; font-size:19px; font-weight:700; cursor:pointer; text-align:left; }
+  button.on { border-color:#16a34a; }
+  button span { font-size:26px; }
+  button small { display:block; color:#9aa5b4; font-weight:400; font-size:13px; margin-top:2px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🏪 Pilih Cawangan</h1>
+  <p>Skrin ini untuk restoran mana? Pilih sekali sahaja, boleh tukar bila-bila.</p>
+  <div id="list">Memuatkan…</div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const next = /^\/[a-z]*$/.test(q.get('next') || '') ? q.get('next') : '/cashier';
+  let cur = null; try { cur = localStorage.getItem('kb_branch'); } catch (e) {}
+  fetch('/api/branches').then(r => r.json()).then(d => {
+    const list = document.getElementById('list'); list.textContent = '';
+    d.branches.filter(b => b.ready).forEach(b => {
+      const el = document.createElement('button');
+      if (b.id === cur) el.className = 'on';
+      el.innerHTML = '<span>🍽️</span><div></div>';
+      el.querySelector('div').textContent = b.name;
+      el.onclick = () => { try { localStorage.setItem('kb_branch', b.id); } catch (e) {} location.href = next + '?branch=' + b.id; };
+      list.appendChild(el);
+    });
+  }).catch(() => { document.getElementById('list').textContent = 'Tiada sambungan. Cuba lagi.'; });
+</script>
+</body>
+</html>

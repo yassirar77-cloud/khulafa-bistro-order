@@ -314,11 +314,17 @@ MENU = {k: {"audio_id": v[0], "price": v[1], "popularity": v[2], "category": v[3
 def _load_pos_menu(menu: dict) -> dict:
     import json
     from pathlib import Path
+    branch_file = globals().get("BRANCH_MENU_FILE")       # set when another branch's copy is loaded (branches.py)
     try:
-        data = json.loads((Path(__file__).parent / "menu_pos.json").read_text(encoding="utf-8"))["items"]
+        data = json.loads((Path(__file__).parent / (branch_file or "menu_pos.json")).read_text(encoding="utf-8"))["items"]
     except Exception as e:
+        if branch_file:
+            raise                                          # never serve one branch with another's menu
         print(f"[Menu] menu_pos.json not loaded, keeping built-in prices: {e}")
         return menu
+    if branch_file:
+        for key in [k for k in menu if k not in data]:     # only what this branch's POS sells
+            del menu[key]
     for key, row in data.items():
         item = menu.setdefault(key, {"audio_id": "", "category": row["category"], "popularity": 0})
         item["price"] = row["price"]

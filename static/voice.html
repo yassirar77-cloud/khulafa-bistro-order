@@ -219,6 +219,16 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
 // ===== CONFIG =====
 const TABLE = new URLSearchParams(location.search).get('table')
     || location.pathname.split('/').filter(Boolean).pop() || 'T01';
+// /b/vista/table/T05 is a table at the Vista Alam branch; plain /table/T05 is Khulafa Bistro
+const BRANCH = (location.pathname.match(/^\/b\/([a-z0-9_-]+)\/table\//) || [])[1] || 'bistro';
+let SHOP = 'Khulafa Bistro';
+fetch('/api/branches').then(r => r.json()).then(d => {
+  const me = d.branches.find(b => b.id === BRANCH);
+  if (!me || BRANCH === 'bistro') return;
+  SHOP = me.name;
+  document.title = 'Aisha – ' + SHOP;
+  document.querySelectorAll('.splash-title').forEach(el => el.textContent = SHOP);
+}).catch(() => {});
 
 // ===== BARGE-IN CONFIG =====
 // Set to true ONLY after personal testing on real phone at Bistro.
@@ -298,7 +308,7 @@ async function initChat() {
     removeTypingIndicator();
     if (res.ok) {
       const data = await res.json();
-      const txt = data.text || 'Selamat datang ke Khulafa Bistro! Saya Aisha. Nak order apa hari ni?';
+      const txt = data.text || `Selamat datang ke ${SHOP}! Saya Aisha. Nak order apa hari ni?`;
       addAiMsg(txt);
       if (data.has_audio && data.audio_matches && data.audio_matches.length) {
         isPlaying = true;
@@ -309,7 +319,7 @@ async function initChat() {
     } else throw new Error();
   } catch(e) {
     removeTypingIndicator();
-    addAiMsg('Selamat datang ke Khulafa Bistro! Saya Aisha, pelayan AI anda. Nak order apa hari ni?');
+    addAiMsg(`Selamat datang ke ${SHOP}! Saya Aisha, pelayan AI anda. Nak order apa hari ni?`);
   }
 
   setStatus('Bersedia');
@@ -666,7 +676,8 @@ async function processMessage(text, alternatives) {
       message: text,
       alternatives: alternatives || [],
       order: order,
-      table_number: TABLE
+      table_number: TABLE,
+      branch: BRANCH
     };
 
     payload.state = waiterState;
@@ -920,6 +931,7 @@ async function processMessage(text, alternatives) {
       try {
         const orderData = await sendOrder({
           table_number: TABLE,
+          branch: BRANCH,
           items: orderItems,
           total: orderTotal,
           order_note: orderNote

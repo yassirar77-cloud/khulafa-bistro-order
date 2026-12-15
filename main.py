@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional
 import sqlite3
+import branches
 import db
 import speech_guard
 import json
@@ -501,6 +502,11 @@ async def startup_event():
     except Exception as e:
         print(f"[Tables] seeding T01-T90 skipped: {e}")
 
+    try:   # every order belongs to a branch; orders from before are Khulafa Bistro's
+        _add_branch_column()
+    except Exception as e:
+        print(f"[Branches] branch column not added: {e}")
+
     try:
         from migrate_add_tables_t04_t20 import migrate as migrate_t04_t20
         migrate_t04_t20()
@@ -549,6 +555,21 @@ def read_index():
 # Create uploads directory
 if not os.path.exists("uploads"):
     os.makedirs("uploads")
+
+def _add_branch_column():
+    conn = get_db()
+    try:
+        if db.is_postgres():
+            conn.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS branch TEXT NOT NULL DEFAULT 'bistro'")
+        else:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()]
+            if "branch" not in cols:
+                conn.execute("ALTER TABLE orders ADD COLUMN branch TEXT NOT NULL DEFAULT 'bistro'")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_branch_created ON orders (branch, created_at)")
+        conn.commit()
+    finally:
+        conn.close()
+
 
 def new_order_number() -> str:
     """KB + timestamp to the millisecond + random suffix, so two tables ordering
@@ -1263,6 +1284,20 @@ class VoiceSubmitOrder(BaseModel):
     items: List[VoiceOrderItem]
     total: float
 
+@app.get("/api/branches")
+async def list_branches():
+    return {"default": branches.DEFAULT, "branches": branches.public_list()}
+
+
+@app.get("/b/{branch}/table/{table_number}")
+async def serve_branch_table_page(branch: str, table_number: str):
+    """A table at one branch: same Aisha page, that branch's menu and orders."""
+    from kds import valid_table
+    if branch not in branches.BRANCHES or not branches.ready(branch) or not valid_table(table_number):
+        raise HTTPException(status_code=404, detail="Table not found")
+    return FileResponse("static/voice.html")
+
+
 @app.get("/table/{table_number}")
 async def serve_table_page(table_number: str):
     from kds import valid_table
@@ -1327,10 +1362,12 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
     """Aisha's turn: waiter.py answers her own questions (suggestion yes/no,
     drink, read-back confirm); everything else goes through the AI pipeline
     and is then re-voiced the way a waiter would say it."""
-    import waiter
     body = await request.json()
     if not isinstance(body, dict):
         body = {}
+    branch = branches.pick(body.get("branch"))
+    eng = branches.engine(branch)                  # Aisha with this branch's menu
+    waiter, brain = eng.waiter, eng.brain
     state = body.get("state")
     state = dict(state) if isinstance(state, dict) else {}
     speech = str(body.get("message") or "")
@@ -1340,7 +1377,6 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
     # Main path: one AI call understands the sentence against the current order
     # (items, notes, changes, questions); waiter.py words the reply.
     try:
-        import brain
         if os.getenv("AISHA_BRAIN", "on").lower() in ("off", "0", "false"):
             raise RuntimeError("switched off (AISHA_BRAIN)")
         understood = await asyncio.get_running_loop().run_in_executor(
@@ -1349,7 +1385,7 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
         if understood is not None:
             result = waiter.respond(understood, body.get("order", []), state, speech)
             try:
-                log_order_pipeline(table_number=body.get("table_number", "T01"), whisper_transcript=speech,
+                log_order_pipeline(table_number=f'{branch}:{body.get("table_number", "T01")}', whisper_transcript=speech,
                                    deepseek_raw=json.dumps(understood, ensure_ascii=False), deepseek_parsed=understood.get("ops"),
                                    validated_result={}, final_order=result.get("order"),
                                    pipeline=result.get("pipeline", "brain"), qwen_reply=result.get("text"))
@@ -1362,6 +1398,8 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
         return waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech)
     except Exception as e:
         print(f"[Brain] error, using the older pipeline: {e}")
+    if branch != branches.DEFAULT:                 # the older pipeline only knows Khulafa Bistro's menu
+        return waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech)
 
     # Fallback: the older two-step pipeline. It waits on the AI without a short time limit, so it runs
     # in its own thread with a cap: a slow AI can make one table wait, never freeze the other tables.
@@ -2400,9 +2438,10 @@ def _clean_items(items):
     return out[:100]
 
 
-def _save_voice_order(table, items, order_note):
+def _save_voice_order(table, items, order_note, branch=branches.DEFAULT):
     """Write one order, all of it or nothing (runs in a worker thread).
     Returns (order_id, order_number, total_price)."""
+    MENU = branches.engine(branch).MENU               # this branch's own prices
     total_price = sum((MENU.get(i['name'].lower(), i).get('price') or 0) * i['qty'] for i in items)
     conn = get_db()
     try:
@@ -2413,10 +2452,10 @@ def _save_voice_order(table, items, order_note):
                     cursor = conn.cursor()
                     cursor.execute('''
                         INSERT INTO orders (order_number, customer_telegram_id, customer_name, customer_phone,
-                                           order_type, total_price, status, table_number, order_source)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                           order_type, total_price, status, table_number, order_source, branch)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ''', (order_number, 'voice_qr', f'Table {table}', '',
-                          'dine_in', total_price, 'pending', table, 'voice_qr'))
+                          'dine_in', total_price, 'pending', table, 'voice_qr', branch))
                     order_id = cursor.lastrowid
                     for i in items:
                         cursor.execute('SELECT id, price FROM menu_items WHERE name = ? AND available = 1', (i['name'],))
@@ -2473,12 +2512,13 @@ async def submit_voice_order(request: Request, background_tasks: BackgroundTasks
 
 
 async def _place_voice_order(body, table, items, client_key, background_tasks):
+    branch = branches.pick(body.get("branch"))
     # Saved in a worker thread, so one table's order never holds up another table's conversation
     order_note = str(body.get("order_note") or "").strip()[:300]
     if speech_guard.bad(order_note):
         order_note = ""
     order_id, order_number, total_price = await asyncio.get_running_loop().run_in_executor(
-        _ORDER_POOL, _save_voice_order, table, items, order_note)
+        _ORDER_POOL, _save_voice_order, table, items, order_note, branch)
 
     # Build Telegram message (customer words are escaped: the message is sent as HTML)
     from html import escape
@@ -2491,6 +2531,7 @@ async def _place_voice_order(body, table, items, client_key, background_tasks):
 
     message = (
         f"🎤 VOICE ORDER - MEJA {_esc(str(table))}\n"
+        + (f"🏪 {_esc(branches.name(branch))}\n" if branch != branches.DEFAULT else "") +
         f"📋 Order #: {order_number}\n"
         f"⏰ {datetime.now().strftime('%I:%M %p')}\n\n"
         f"{items_text}\n\n"
@@ -2515,14 +2556,18 @@ async def _place_voice_order(body, table, items, client_key, background_tasks):
     # The order is saved and already on the cashier screen. Telegram is told in the background,
     # so the customer is answered at once and a slow Telegram never blocks other tables.
     print(f"Sending voice order {order_number} to Telegram...")
-    if CASHIER_CHAT_ID:
-        background_tasks.add_task(send_message, CASHIER_CHAT_ID, message, inline_keyboard)
+    other = branches.chat_ids(branch)          # another branch: only the chats set for it
+    if other is not None:
+        for chat in other:
+            background_tasks.add_task(send_message, chat, message, inline_keyboard)
+    else:
+        if CASHIER_CHAT_ID:
+            background_tasks.add_task(send_message, CASHIER_CHAT_ID, message, inline_keyboard)
+        # Send to owner if configured and different from cashier
+        if OWNER_CHAT_ID and OWNER_CHAT_ID != CASHIER_CHAT_ID:
+            background_tasks.add_task(send_message, OWNER_CHAT_ID, message, inline_keyboard)
 
-    # Send to owner if configured and different from cashier
-    if OWNER_CHAT_ID and OWNER_CHAT_ID != CASHIER_CHAT_ID:
-        background_tasks.add_task(send_message, OWNER_CHAT_ID, message, inline_keyboard)
-
-    reply = {"status": "sent", "table": table, "total": total_price, "order_id": order_id,
+    reply = {"status": "sent", "table": table, "branch": branch, "total": total_price, "order_id": order_id,
              "order_number": order_number, "display_no": f"{order_id % 1000:03d}" if order_id else None}
     if client_key:
         _SENT_ORDERS[client_key] = (time.time(), reply)

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
+<script src="/static/branch.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pautan Staf — Khulafa Bistro</title>
@@ -74,10 +75,11 @@
   const box = document.getElementById('tables');
   for (let n = 1; n <= 90; n++) {
     const t = 'T' + String(n).padStart(2, '0');
-    const url = `${base}/table/${t}`;
-    const qr = `/api/qr/${t}.svg`;
+    const tp = (window.BRANCH && window.BRANCH !== 'bistro' ? `/b/${window.BRANCH}` : '') + `/table/${t}`;
+    const url = `${base}${tp}`;
+    const qr = `/api/qr/${t}.svg?branch=${window.BRANCH || 'bistro'}`;
     box.insertAdjacentHTML('beforeend', `<div class="t">
-      <a href="/table/${t}" target="_blank">Meja ${t}</a>
+      <a href="${tp}" target="_blank">Meja ${t}</a>
       <img src="${qr}" alt="Kod QR Meja ${t}" loading="lazy">
       <button data-url="${url}">Salin pautan</button></div>`);
   }
