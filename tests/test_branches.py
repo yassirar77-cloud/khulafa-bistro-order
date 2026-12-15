@@ -117,3 +117,16 @@ def test_each_branch_has_its_own_pin(client, monkeypatch):
                                   headers={"X-KDS-PIN": pin}).status_code
     assert upd("1111") == 401 and upd("2222") == 200    # another branch's PIN cannot touch it
     assert client.get("/api/manager/summary?branch=vista", headers={"X-KDS-PIN": "1111"}).status_code == 401
+
+
+def test_each_shop_prints_its_own_tables(client):
+    want = {"vista": (13, 37), "jakel": (1, 23), "sek6": (17, 51), "bistro": (1, 90)}
+    for b, (a, z) in want.items():
+        cfg = client.get(f"/api/kds/config?branch={b}").json()
+        assert (cfg["table_from"], cfg["table_to"]) == (a, z)
+    import io, qrcode, qrcode.image.svg
+    def svg(url):
+        buf = io.BytesIO(); qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, border=2).save(buf); return buf.getvalue()
+    got = client.get("/api/qr/T13.svg?branch=vista", headers={"host": "shop.example", "x-forwarded-proto": "https"}).content
+    assert got == svg("https://shop.example/b/vista/table/T13")
+    assert client.get("/api/qr/T13.svg", headers={"host": "shop.example", "x-forwarded-proto": "https"}).content == svg("https://shop.example/table/T13")

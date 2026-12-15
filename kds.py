@@ -125,7 +125,8 @@ def kds_config(branch: Optional[str] = None):
     """Tells the page whether a PIN is needed (never reveals the PIN), and the branch's name."""
     b = branches.pick(branch)
     return {"tables": TABLE_COUNT, "pin_required": bool(branch_pin(b)),
-            "branch": b, "branch_name": branches.name(b), "branches": branches.public_list()}
+            "branch": b, "branch_name": branches.name(b),
+            "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1], "branches": branches.public_list()}
 
 
 @router.get("/api/kds/orders")

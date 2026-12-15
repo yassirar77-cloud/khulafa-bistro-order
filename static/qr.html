@@ -36,23 +36,24 @@
 <div class="sheet" id="sheet"></div>
 <script>
 (async () => {
-  let count = 90;
-  try { count = (await (await fetch('/api/kds/config')).json()).tables || 90; } catch (e) {}
+  let count = 90, cfg = {};
+  try { cfg = await (await fetch('/api/kds/config')).json(); count = cfg.tables || 90; } catch (e) {}
+  const shop = (cfg.branch_name || 'Khulafa Bistro').toUpperCase();      // each shop prints its own name and tables
   const sheet = document.getElementById('sheet'), base = location.origin;
   const tablePath = t => (window.BRANCH && window.BRANCH !== 'bistro' ? `/b/${window.BRANCH}` : '') + `/table/${t}`;
   const q = new URLSearchParams(location.search), fromEl = document.getElementById('from'), toEl = document.getElementById('to');
   const clamp = v => Math.min(count, Math.max(1, parseInt(v, 10) || 1));
   fromEl.max = toEl.max = count;
-  fromEl.value = clamp(q.get('from') || 1);
-  toEl.value = clamp(q.get('to') || count);
+  fromEl.value = clamp(q.get('from') || cfg.table_from || 1);
+  toEl.value = clamp(q.get('to') || cfg.table_to || count);
   const draw = () => {
    sheet.innerHTML = '';
    const a = clamp(fromEl.value), b = Math.max(a, clamp(toEl.value));
-   history.replaceState(null, '', `?from=${a}&to=${b}`);      // the link remembers the range
+   history.replaceState(null, '', `?branch=${window.BRANCH || 'bistro'}&from=${a}&to=${b}`);      // the link remembers the range
    for (let i = a; i <= b; i++) {
     const t = 'T' + String(i).padStart(2, '0');
     sheet.insertAdjacentHTML('beforeend', `<div class="card">
-      <div class="brand">KHULAFA BISTRO</div>
+      <div class="brand">${shop}</div>
       <img src="/api/qr/${t}.svg?branch=${window.BRANCH || 'bistro'}" alt="QR meja ${i}">
       <div class="meja"><small>MEJA</small>${i}</div>
       <div class="how"><b>Scan &amp; order dengan suara</b>Imbas kod, cakap pesanan anda kepada Aisha.</div>
