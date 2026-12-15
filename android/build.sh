@@ -18,7 +18,7 @@ cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && zip -q -u "$OUT/unsigned.apk" classes.dex)
 "$BT/zipalign" -p -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 mkdir -p ../static/download
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KEYPASS" --out ../static/download/khulafa-cashier.apk "$OUT/aligned.apk"
+"$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass "pass:$KEYPASS" --out ../static/download/khulafa-cashier.apk "$OUT/aligned.apk"
 "$BT/apksigner" verify ../static/download/khulafa-cashier.apk
 rm -rf "$OUT"
 ls -la ../static/download/khulafa-cashier.apk
