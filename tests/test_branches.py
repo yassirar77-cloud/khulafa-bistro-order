@@ -100,3 +100,20 @@ def test_branch_pages_and_qr(client):
     assert client.get("/api/kds/config?branch=jakel").json()["branch_name"] == "Nasi Kandar Khulafa Jakel"
     for page in ["cashier", "dashboard", "board", "manager", "qr", "staff"]:
         assert "/static/branch.js" in open(f"static/{page}.html").read()
+
+
+def test_each_branch_has_its_own_pin(client, monkeypatch):
+    monkeypatch.setenv("KDS_PIN", "1111")
+    monkeypatch.setenv("KDS_PIN_VISTA", "2222")
+    monkeypatch.setenv("KDS_MASTER_PIN", "9999")
+    get = lambda b, pin: client.get(f"/api/kds/orders?branch={b}", headers={"X-KDS-PIN": pin}).status_code
+    assert get("vista", "2222") == 200 and get("vista", "1111") == 401
+    assert get("bistro", "1111") == 200 and get("bistro", "2222") == 401
+    assert get("jakel", "1111") == 200                 # no PIN of its own yet: the shared one
+    assert get("vista", "9999") == get("bistro", "9999") == 200
+    v = client.post("/api/voice/order", json={"table_number": "T02", "branch": "vista",
+                                              "items": [{"name": "Teh Tarik", "qty": 1}]}).json()
+    upd = lambda pin: client.post(f"/api/kds/orders/{v['order_id']}/status", json={"status": "preparing"},
+                                  headers={"X-KDS-PIN": pin}).status_code
+    assert upd("1111") == 401 and upd("2222") == 200    # another branch's PIN cannot touch it
+    assert client.get("/api/manager/summary?branch=vista", headers={"X-KDS-PIN": "1111"}).status_code == 401
