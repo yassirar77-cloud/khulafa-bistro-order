@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 import sqlite3
 import db
+import speech_guard
 import json
 from datetime import datetime
 import requests
@@ -527,6 +528,10 @@ app.add_middleware(
 # Kitchen / manager live order dashboard (/dashboard)
 from kds import router as kds_router
 app.include_router(kds_router)
+
+# Staff screens as installable apps (/apps)
+from apps import router as apps_router
+app.include_router(apps_router)
 
 # Mount static files
 if os.path.exists("static"):
@@ -1312,6 +1317,13 @@ OLD_PIPELINE_CAP_S = float(os.getenv("OLD_PIPELINE_CAP_S", "10"))
 
 @app.post("/api/voice/chat")
 async def voice_chat(request: Request, background_tasks: BackgroundTasks):
+    """Aisha's turn. The word guard is the last step: no rude or non-halal word is ever
+    said, shown or written into the order, whichever path made the reply."""
+    import speech_guard
+    return speech_guard.clean_reply(await _voice_chat_turn(request, background_tasks))
+
+
+async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
     """Aisha's turn: waiter.py answers her own questions (suggestion yes/no,
     drink, read-back confirm); everything else goes through the AI pipeline
     and is then re-voiced the way a waiter would say it."""
@@ -2381,8 +2393,10 @@ def _clean_items(items):
             price = 0
         mods = i.get("modifiers") or []
         mods = [mods] if isinstance(mods, str) else mods if isinstance(mods, list) else []
+        if speech_guard.bad(i["name"]):
+            continue                                  # never a menu name: the whole menu is halal
         out.append({"name": str(i["name"]).strip()[:120], "qty": qty, "price": price,
-                    "modifiers": [str(m)[:200] for m in mods if str(m).strip()][:20]})
+                    "modifiers": [str(m)[:200] for m in mods if str(m).strip() and not speech_guard.bad(m)][:20]})
     return out[:100]
 
 
@@ -2461,6 +2475,8 @@ async def submit_voice_order(request: Request, background_tasks: BackgroundTasks
 async def _place_voice_order(body, table, items, client_key, background_tasks):
     # Saved in a worker thread, so one table's order never holds up another table's conversation
     order_note = str(body.get("order_note") or "").strip()[:300]
+    if speech_guard.bad(order_note):
+        order_note = ""
     order_id, order_number, total_price = await asyncio.get_running_loop().run_in_executor(
         _ORDER_POOL, _save_voice_order, table, items, order_note)
 
@@ -2548,6 +2564,7 @@ async def voice_submit_order(req: VoiceSubmitOrder):
         menu_item = cursor.fetchone()
         menu_item_id = menu_item['id'] if menu_item else 0
         item_price = menu_item['price'] if menu_item else item.price
+        item.modifiers = [m for m in (item.modifiers or []) if not speech_guard.bad(m)]
         item_note = ', '.join(item.modifiers) if item.modifiers else None
 
         cursor.execute('''
@@ -2657,6 +2674,8 @@ async def upsell_tts(request: Request):
     text = body.get("text", "")
     if not text:
         raise HTTPException(status_code=400, detail="Missing 'text' field")
+    if speech_guard.bad(text):
+        raise HTTPException(status_code=400, detail="Not allowed")
 
     audio_bytes = await generate_upsell_audio(text)
     if audio_bytes:
