@@ -49,9 +49,39 @@ _HEARD_AS = {
     "nan": "naan", "non": "naan", "limo": "limau", "lemau": "limau", "bali": "barli", "barley": "barli",
     "copy": "kopi", "telor": "telur", "ayang": "ayam", "goring": "goreng", "going": "goreng",
     "canal": "canai", "chanai": "canai", "cenai": "canai", "horlick": "horlicks", "tomyum": "tomyam",
-    "neskafe": "nescafe", "sirup": "sirap", "syrup": "sirap",
+    "neskafe": "nescafe", "sirup": "sirap", "syrup": "sirap", "cis": "cheese", "chis": "cheese", "ciz": "cheese",
+    "eyes": "ais", "ays": "ais",
 }
 _MILK_C = {"si", "see", "ci", "sea"}          # "teh si" = teh c (evaporated milk)
+# said for an iced / a hot drink: with one of these the customer did ask for "ais" / "panas"
+ICE_WORDS = {"ais", "ice", "iced", "eyes", "beng", "peng", "ping", "bing", "sejuk", "cold"}
+HOT_WORDS = {"panas", "hot", "suam"}
+
+# Whole phrases the phone's speech-to-text is known to write for something else (from the live record of
+# real tables). They are put right in the sentence itself, before the AI and every check read it:
+# (pattern, what was really said, the words that must not be menu words for the rule to apply)
+_PHRASES = [
+    (r"\bminggu\s+(?:ring|goreng|goring)\b", "maggi goreng", ("minggu",)),          # "minggu ring" = maggi goreng
+    (r"\bnancy\s*'?s\b|\bnancis\b|\bnan\s+cis\b|\bnancy\b", "naan cheese", ("nancy", "nancis")),
+    (r"\b(?:teho|theo|teo|deo)\s*(?:ais|ice|aiz|ays|iz|vic|wais|waiz)\b", "teh o ais", ("teho", "theo", "teo", "deo")),
+    (r"\b(?:teho|theo|teo)\s*panasz?\b", "teh o panas", ("teho", "theo", "teo")),
+    (r"\b(?:theo|teo)\b", "teh o", ("theo", "teo")),
+    (r"\bpanasz\b", "panas", ("panasz",)),
+    (r"\b(?:waiz|wais|aiz)\b", "ais", ("waiz", "wais", "aiz")),
+    (r"(?<!kacang )\b(?:tanah|tanak)\b", "tak nak", ("tanah", "tanak")),              # "tanah sayur" = tak nak sayur
+    (r"\bti\b", "teh", ("ti",)),                                                      # "ti" = tea
+]
+_MENU_WORDS = {w for name in MENU for w in re.findall(r"[a-z0-9/]+", name.lower())}
+_FIXES = [(re.compile(p, re.IGNORECASE), to) for p, to, guard in _PHRASES if not (set(guard) & _MENU_WORDS)]
+
+
+def fix(speech):
+    """The sentence with the known mishearings put right ("minggu ring" -> "maggi goreng",
+    "theopanas" -> "teh o panas", "tanah sayur" -> "tak nak sayur"). Everything else is untouched."""
+    text = str(speech or "")
+    for pattern, to in _FIXES:
+        text = pattern.sub(to, text)
+    return text
 THRESHOLD = 0.85
 ONE_WORD_THRESHOLD = 0.9
 
@@ -103,6 +133,16 @@ for _n in MENU:
     _w = tuple(sorted(_n.split()))
     if len(_w) >= 2:
         _SAME_WORDS.setdefault(_w, _n)
+
+
+# the first three or more words of every menu name: "nasi goreng ayam" begins "nasi goreng ayam mamak"
+_NAME_STARTS = {tuple(_n.split()[:_k]) for _n in MENU for _k in range(3, len(_n.split()) + 1)}
+
+
+def _inside_a_longer_name(toks, i, j):
+    """Are the words i..j the tail of a phrase that begins a menu name ("goreng ayam" in "nasi goreng ayam")?
+    Then they are that dish being named, not a sound-alike of some other dish ("ayam goreng")."""
+    return any(tuple(as_menu_words(toks[a:j])) in _NAME_STARTS for a in (i - 1, i - 2) if a >= 0)
 
 
 # said first, these describe the drink before them ("teh c kosong ais"), they do not start a new item
@@ -192,7 +232,7 @@ def hints(speech, limit=4):
             fixed = " ".join(as_menu_words(g))
             shuffled = None if g[0] in _DESCRIBES_BEFORE else _SAME_WORDS.get(tuple(sorted(fixed.split())))
             hit = (fixed, 1.0) if fixed in MENU else (shuffled, 1.0) if shuffled else nearest(as_menu_words(g))
-            if hit:
+            if hit and not _inside_a_longer_name(toks, i, i + n):
                 found.append((i, i + n, " ".join(g), hit[0], hit[1]))
     out, taken = [], []
     for i, j, heard, name, score in sorted(found, key=lambda f: (-(f[1] - f[0]), -f[4])):

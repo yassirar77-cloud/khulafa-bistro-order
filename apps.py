@@ -107,6 +107,22 @@ def cashier_apk():
                         filename="khulafa-cashier.apk", headers={"Cache-Control": "no-cache"})
 
 
+_ICON = {"Cache-Control": "public, max-age=86400"}
+
+
+@router.get("/favicon.ico")
+def favicon():
+    """Browsers ask for this on every page; give them the shop icon instead of a 'not found'."""
+    return FileResponse("static/icons/staff-192.png", media_type="image/png", headers=_ICON)
+
+
+@router.get("/apple-touch-icon.png")
+@router.get("/apple-touch-icon-precomposed.png")
+def apple_touch_icon():
+    """iPhones ask for this when a page is added to the Home Screen."""
+    return FileResponse("static/icons/staff-apple.png", media_type="image/png", headers=_ICON)
+
+
 @router.get("/apps")
 def apps_page():
     return FileResponse("static/apps.html")

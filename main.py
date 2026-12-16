@@ -2349,8 +2349,10 @@ async def voice_transcribe(request: Request):
 
 
 @app.get("/api/voice/order-logs")
-async def get_order_logs(limit: int = 50):
-    """View recent order pipeline logs for debugging and observability."""
+async def get_order_logs(request: Request, limit: int = 50):
+    """Recent order pipeline logs (what customers said, what was written). Staff only: needs the PIN."""
+    from kds import _check_pin
+    _check_pin(request.headers.get("x-kds-pin"))
     logs = get_recent_logs(limit)
     return {"logs": logs, "count": len(logs)}
 

@@ -340,7 +340,7 @@
   fetch('/api/kds/config').then(r => r.json()).then(cfg => {
     if (cfg.pin_required && !pin) askPin(); else load();
   }).catch(load);
-  setInterval(load, POLL_MS);
+  setInterval(() => { if ($('pinbox').style.display !== 'flex') load(); }, POLL_MS);   // no asking while the PIN box is open
   setInterval(tickTimers, 1000);
 })();
 </script>
