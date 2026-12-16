@@ -70,6 +70,8 @@ _PHRASES = [
     (r"\blimo\b", "limau", ("limo",)),
     (r"\b(?:orang|korang|urang)\s+(manis|pedas|gula|ais|masin|minyak|susu|kuah|garam)\b", r"kurang \1", ("orang",)),
     (r"\b(tak\s*(?:nak|mahu|mau|payah)|taknak|tanpa|buang|kurang)\s+(?:busy|bizi|bisy)\b", r"\1 biji", ("busy",)),
+    (r"\b(?:tehis|tehiz|tehais|teais)\b", "teh ais", ("tehis", "tehais")),               # "tehis" = teh ais (Sek 7 T07)
+    (r"\bis\s+(?=kosong\b)", "ais ", ("is",)),                                         # "is kosong dua" (Vista T36)
     (r"\bminggu\s+(?:ring|goreng|goring)\b", "maggi goreng", ("minggu",)),          # "minggu ring" = maggi goreng
     (r"\bnancy\s*'?s\b|\bnancis\b|\bnan\s+cis\b|\bnancy\b", "naan cheese", ("nancy", "nancis")),
     (r"\b(?:teho|theo|teo|deo)\s*(?:ais|ice|aiz|ays|iz|vic|wais|waiz)\b", "teh o ais", ("teho", "theo", "teo", "deo")),
@@ -92,7 +94,28 @@ def fix(speech):
     for pattern, to in _FIXES:
         text = pattern.sub(to, text)
     text = re.sub(r"[A-Za-z]{5,}", lambda m: unglue(m.group()) or m.group(), text)
-    return _said_once(_teh_o_ais_by_sound(text))
+    return _said_once(_jumbo(_teh_o_ais_by_sound(_one(text))))
+
+
+_ONE = {"van", "wan", "won"}
+
+
+def _one(text):
+    """"van milo ais": the phone writing "one". Right before a dish or a drink it is "satu"; anywhere else
+    ("Wan nak teh tarik") it is left as it is."""
+    def swap(m):
+        nxt = m.group(2).lower()
+        if m.group(1).lower() in _MENU_WORDS or not (nxt in _MENU_WORDS or nxt in _HEARD_AS or nxt in _ENGLISH):
+            return m.group(0)
+        return "satu " + m.group(2)
+    return re.sub(r"\b(" + "|".join(_ONE) + r")\s+([A-Za-z]+)", swap, text, flags=re.IGNORECASE)
+
+
+def _jumbo(text):
+    """"teh o ais jambu": where the shop sells jumbo drinks and nothing called jambu, "ais jambu" is "ais jumbo"."""
+    if "jumbo" not in _MENU_WORDS or "jambu" in _MENU_WORDS:
+        return text
+    return re.sub(r"\b(ais|ice)\s+jambu\b", r"\1 jumbo", text, flags=re.IGNORECASE)
 
 
 def _said_once(text):
@@ -437,6 +460,9 @@ def best_hearing(speech, alternatives):
 # in talk about last night's football is left alone.
 _TOA = re.compile(r"(?:t|th|ch|c)[aeiy]{0,2}h?(?:o|u|w|v)+(?:ai|ay|ei|oi|a|e|i)+(?:s|z|c|x|ce|se|ss|ch)")
 _TOA_FIRST = {"t", "te", "ti", "to", "teh", "the", "tea", "tee", "th", "thee"}
+# "teh o ais jumbo" as an iPhone wrote it: "tewah jambu" - the s of "ais" is lost before the j
+_TOA_OPEN = re.compile(r"(?:t|th|ch|c)[aeiy]{0,2}h?(?:o|u|w|v)+(?:ai|ay|ei|oi|a|e|i)+h?")
+_JUMBO_HEARD = {"jumbo", "jambu"}
 # said in a request about a dish or a drink ("tak nak biji", "kurang gula", "asing kuah")
 _REQUEST_WORDS = {
     "biji", "gula", "susu", "sayur", "bawang", "cili", "cabai", "timun", "taugeh", "tauge", "daun", "kuah", "sambal",
@@ -465,6 +491,13 @@ def _teh_o_ais_by_sound(text):
                 continue
             if n == 1 and (len(g[0]) < 4 or _order_word(g[0])):
                 continue
+            if n == 1 and g[0] == "voice" and len(low) > 1:
+                hit = 1                                    # "order voice", "voice 1": the "the" of "the voice" lost
+                break
+            if n == 1 and low[k + 1:k + 2] and low[k + 1] in _JUMBO_HEARD and "jumbo" in _MENU_WORDS \
+                    and _TOA_OPEN.fullmatch(g[0]):
+                hit = 1                                    # "tewah jambu"
+                break
             if n > 1 and (g[0] not in _TOA_FIRST or (n == 3 and g[1] not in ("o", "u", "w", "v"))):
                 continue
             if n > 1 and " ".join(as_menu_words(g)) in ("teh o ais", "teh ais"):
@@ -480,7 +513,8 @@ def _teh_o_ais_by_sound(text):
     if not spans:
         return text
     taken = {j for a, b in spans for j in range(a, b)}
-    if any(not _order_word(t) for j, t in enumerate(low) if j not in taken):
+    jumbo = "jumbo" in _MENU_WORDS and "jambu" not in _MENU_WORDS
+    if any(not (_order_word(t) or (jumbo and t == "jambu")) for j, t in enumerate(low) if j not in taken):
         return text                                        # other words that are not about an order: left alone
     for a, b in reversed(spans):
         toks[idx[a]:idx[b - 1] + 1] = ["teh o ais"]

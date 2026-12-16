@@ -264,6 +264,15 @@ CHATTER_TEXT = "Baik. Kalau nak order, sebut je nama makanan atau minuman."
 CONFIRM_HINT_TEXT = "Kalau pesanan dah betul, cakap \"betul\" atau tekan Confirm Order."
 HARD_TO_HEAR_TEXT = "Maaf, saya susah nak dengar. Cuba dekatkan telefon dan sebut nama makanan satu-satu."
 MISSED_TEXT = "Maaf, ada yang saya tak dengar jelas."
+
+
+def _worth_saying(part):
+    """Is a part of the sentence that could not be read worth telling the customer about? Two words or more,
+    a long word, or a word of the menu ("ayam") may be a dish that was missed. A stray short sound ("van" in
+    "van milo ais") is not: saying "tak dengar jelas" over it only makes a right order sound wrong."""
+    hearing = _mod("brain").hearing
+    said = hearing.words(part)
+    return len(said) >= 2 or any(len(w) >= 5 or w in hearing.FOOD_WORDS for w in said)
 MAX_SPOKEN_UNCLEAR = 2          # after this many in a row she stops talking over a noisy table
 
 
@@ -707,7 +716,7 @@ def respond(understood, order, state, speech):
             parts.append(f"Nota: {c['note']}.")
     if unmatched:
         parts.append("Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami.")
-    missed = bool(understood.get("noise")) and not unmatched
+    missed = any(_worth_saying(u) for u in understood.get("noise") or []) and not unmatched
     if missed:
         # something else was said that could not be read ("nasi goreng ayam the voi"): the customer is told,
         # so a dish that was not caught is said again now and not discovered missing at the table
