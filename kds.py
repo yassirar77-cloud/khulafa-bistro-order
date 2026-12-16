@@ -283,6 +283,12 @@ def serve_branch_picker():
     return FileResponse("static/pilih.html")
 
 
+@router.get("/rekod")
+def serve_rekod():
+    """What customers said to Aisha, what was written and what she answered (staff PIN)."""
+    return FileResponse("static/rekod.html")
+
+
 @router.get("/cashier")
 def serve_cashier():
     """Tablet screen for cashier / waiter: voice orders to key into the POS."""

@@ -333,14 +333,18 @@ _FILLER = {"senarai", "china", "cina", "sana", "saya", "nak", "aku", "kami", "ba
            "kak", "bang", "boss", "bos", "dik", "eh", "ah", "em", "emm", "hmm", "ok", "okay", "ya", "la", "lah"}
 
 
-def real_unmatched(items):
-    """Only real foods that are not on the menu - not filler words, not things that are on the menu."""
+def real_unmatched(items, speech=""):
+    """Only real foods that are not on the menu - not filler words, not things that are on the menu, and not
+    noise the phone wrote down ("sublu devil"): Aisha does not say "tak ada dalam menu" about noise."""
     out = []
     for u in items or []:
         w = hearing.words(u)
         if not w or all(x in _FILLER or x in hearing.NUMBER_WORDS for x in w):
             continue
         if " ".join(hearing.as_menu_words(w)) in MENU:
+            continue
+        if not hearing.food_like(u, speech):
+            print(f"[Noise] '{u}' is not a food and matches nothing: not announced")
             continue
         out.append(str(u))
     return out
