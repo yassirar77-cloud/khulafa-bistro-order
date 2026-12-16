@@ -38,9 +38,18 @@ def _db():
     return db.connect()
 
 
-def _check_pin(pin: Optional[str]) -> None:
-    expected = os.environ.get("KDS_PIN", "")
-    if expected and pin != expected:
+def branch_pin(branch: Optional[str]) -> str:
+    """A branch's own staff PIN (KDS_PIN_VISTA, KDS_PIN_SEK6, ...); without one, the shared KDS_PIN."""
+    b = branches.pick(branch)
+    return os.environ.get(f"KDS_PIN_{b.upper()}", "") or os.environ.get("KDS_PIN", "")
+
+
+def _check_pin(pin: Optional[str], branch: Optional[str] = None) -> None:
+    expected = branch_pin(branch)
+    if not expected:
+        return
+    master = os.environ.get("KDS_MASTER_PIN", "")          # the owner's PIN opens every branch
+    if pin != expected and not (master and pin == master):
         raise HTTPException(status_code=401, detail="Wrong or missing PIN")
 
 
@@ -115,8 +124,9 @@ def serve_dashboard():
 def kds_config(branch: Optional[str] = None):
     """Tells the page whether a PIN is needed (never reveals the PIN), and the branch's name."""
     b = branches.pick(branch)
-    return {"tables": TABLE_COUNT, "pin_required": bool(os.environ.get("KDS_PIN", "")),
-            "branch": b, "branch_name": branches.name(b), "branches": branches.public_list()}
+    return {"tables": TABLE_COUNT, "pin_required": bool(branch_pin(b)),
+            "branch": b, "branch_name": branches.name(b),
+            "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1], "branches": branches.public_list()}
 
 
 @router.get("/api/kds/orders")
@@ -131,7 +141,7 @@ def kds_orders(
     view=active -> NEW / PREPARING / READY, oldest first (FIFO queue)
     view=done   -> completed / cancelled today, newest first
     """
-    _check_pin(x_kds_pin)
+    _check_pin(x_kds_pin, branch)
     limit = max(1, min(limit, 300))
     conn = _db()
     try:
@@ -224,12 +234,13 @@ def kds_update_status(
     update: KdsStatusUpdate,
     x_kds_pin: Optional[str] = Header(default=None),
 ):
-    _check_pin(x_kds_pin)
     status = update.status.strip().lower()
-    if status not in ALLOWED_STATUSES:
-        raise HTTPException(status_code=400, detail=f"Unknown status '{status}'")
     conn = _db()
     try:
+        row = conn.execute("SELECT branch FROM orders WHERE id = ?", (order_id,)).fetchone()
+        _check_pin(x_kds_pin, row["branch"] if row else None)   # only that branch's staff
+        if status not in ALLOWED_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Unknown status '{status}'")
         cur = conn.execute(
             "UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (status, order_id),
@@ -387,7 +398,7 @@ def manager_summary(date: Optional[str] = None, branch: Optional[str] = None,
     """Sales for one Malaysia day (YYYY-MM-DD, default today) plus the 7 days ending on it."""
     from datetime import date as date_cls, datetime, timedelta
 
-    _check_pin(x_kds_pin)
+    _check_pin(x_kds_pin, branch)
     try:
         day = date_cls.fromisoformat(date) if date else datetime.now(db.MYT).date()
     except ValueError:

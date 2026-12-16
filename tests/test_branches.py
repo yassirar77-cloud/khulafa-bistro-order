@@ -100,3 +100,33 @@ def test_branch_pages_and_qr(client):
     assert client.get("/api/kds/config?branch=jakel").json()["branch_name"] == "Nasi Kandar Khulafa Jakel"
     for page in ["cashier", "dashboard", "board", "manager", "qr", "staff"]:
         assert "/static/branch.js" in open(f"static/{page}.html").read()
+
+
+def test_each_branch_has_its_own_pin(client, monkeypatch):
+    monkeypatch.setenv("KDS_PIN", "1111")
+    monkeypatch.setenv("KDS_PIN_VISTA", "2222")
+    monkeypatch.setenv("KDS_MASTER_PIN", "9999")
+    get = lambda b, pin: client.get(f"/api/kds/orders?branch={b}", headers={"X-KDS-PIN": pin}).status_code
+    assert get("vista", "2222") == 200 and get("vista", "1111") == 401
+    assert get("bistro", "1111") == 200 and get("bistro", "2222") == 401
+    assert get("jakel", "1111") == 200                 # no PIN of its own yet: the shared one
+    assert get("vista", "9999") == get("bistro", "9999") == 200
+    v = client.post("/api/voice/order", json={"table_number": "T02", "branch": "vista",
+                                              "items": [{"name": "Teh Tarik", "qty": 1}]}).json()
+    upd = lambda pin: client.post(f"/api/kds/orders/{v['order_id']}/status", json={"status": "preparing"},
+                                  headers={"X-KDS-PIN": pin}).status_code
+    assert upd("1111") == 401 and upd("2222") == 200    # another branch's PIN cannot touch it
+    assert client.get("/api/manager/summary?branch=vista", headers={"X-KDS-PIN": "1111"}).status_code == 401
+
+
+def test_each_shop_prints_its_own_tables(client):
+    want = {"vista": (13, 37), "jakel": (1, 23), "sek6": (17, 51), "bistro": (1, 90)}
+    for b, (a, z) in want.items():
+        cfg = client.get(f"/api/kds/config?branch={b}").json()
+        assert (cfg["table_from"], cfg["table_to"]) == (a, z)
+    import io, qrcode, qrcode.image.svg
+    def svg(url):
+        buf = io.BytesIO(); qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, border=2).save(buf); return buf.getvalue()
+    got = client.get("/api/qr/T13.svg?branch=vista", headers={"host": "shop.example", "x-forwarded-proto": "https"}).content
+    assert got == svg("https://shop.example/b/vista/table/T13")
+    assert client.get("/api/qr/T13.svg", headers={"host": "shop.example", "x-forwarded-proto": "https"}).content == svg("https://shop.example/table/T13")

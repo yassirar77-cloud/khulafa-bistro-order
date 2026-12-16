@@ -26,6 +26,9 @@
     a.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:98;background:#0f766e;color:#fff;' +
       'padding:8px 14px;border-radius:999px;font:600 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.35);opacity:.92';
     document.body.appendChild(a);
+    const st = document.createElement('style');           // never on a printed page
+    st.textContent = '@media print { #branch-chip { display: none !important; } }';
+    document.head.appendChild(st);
   }
   function rename(name) {
     // the page titles and headings say "Khulafa Bistro": show this branch's name instead

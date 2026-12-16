@@ -18,10 +18,10 @@ ROOT = Path(__file__).parent
 DEFAULT = "bistro"
 
 BRANCHES = {
-    "bistro": {"name": "Khulafa Bistro", "pos": "BISTRO7", "menu": "menu_pos.json"},
-    "vista": {"name": "Khulafa Vista Alam", "pos": "VISTA", "menu": "menus/vista.json"},
-    "sek6": {"name": "Restoran Hj Sharfuddin Sek 6", "pos": "SEK6", "menu": "menus/sek6.json"},
-    "jakel": {"name": "Nasi Kandar Khulafa Jakel", "pos": "JAKEL", "menu": "menus/jakel.json"},
+    "bistro": {"name": "Khulafa Bistro", "pos": "BISTRO7", "menu": "menu_pos.json", "tables": (1, 90)},
+    "vista": {"name": "Khulafa Vista Alam", "pos": "VISTA", "menu": "menus/vista.json", "tables": (13, 37)},
+    "sek6": {"name": "Restoran Hj Sharfuddin Sek 6", "pos": "SEK6", "menu": "menus/sek6.json", "tables": (17, 51)},
+    "jakel": {"name": "Nasi Kandar Khulafa Jakel", "pos": "JAKEL", "menu": "menus/jakel.json", "tables": (1, 23)},
 }
 
 
@@ -39,6 +39,11 @@ def pick(branch) -> str:
 
 def name(branch) -> str:
     return BRANCHES[pick(branch)]["name"]
+
+
+def tables(branch) -> tuple:
+    """(first, last) table number this branch uses: the default range on its QR print page."""
+    return BRANCHES[pick(branch)]["tables"]
 
 
 def public_list():
