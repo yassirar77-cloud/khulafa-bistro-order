@@ -490,6 +490,12 @@ async def startup_event():
     except Exception as e:
         print(f"Voice tables migration error (may already be done): {e}")
 
+    try:   # the permanent record of what customers say to Aisha (its own table; safe to repeat)
+        import record
+        print("Aisha's record ready!" if record.init() else "Aisha's record is not available (orders are not affected)")
+    except Exception as e:
+        print(f"Aisha's record error (orders are not affected): {e}")
+
     try:   # tables T01..T90 (works on SQLite and Postgres, safe to repeat)
         from kds import TABLE_COUNT
         _c = get_db()
@@ -1371,9 +1377,21 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
     state = body.get("state")
     state = dict(state) if isinstance(state, dict) else {}
     speech = str(body.get("message") or "")
+    table = body.get("table_number", "T01")
+    alts = body.get("alternatives", [])
+
+    def keep(understood, result):
+        """Every sentence goes into the permanent record - after the answer has gone out, never before."""
+        try:
+            import record
+            background_tasks.add_task(record.save, branch, table, speech, alts, understood, result)
+        except Exception as rec_err:
+            print(f"[Record] not queued (the order is not affected): {rec_err}")
+        return result
+
     handled = waiter.before(speech, body.get("order", []), state, confirmed=bool(body.get("confirmed")))
     if handled is not None:
-        return handled
+        return keep(None, handled)
     # Main path: one AI call understands the sentence against the current order
     # (items, notes, changes, questions); waiter.py words the reply.
     try:
@@ -1391,11 +1409,12 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
                                    pipeline=result.get("pipeline", "brain"), qwen_reply=result.get("text"))
             except Exception as log_err:
                 print(f"[OrderLog] Logging failed (non-blocking): {log_err}")
-            return result
+            return keep(understood, result)
         # No AI answered inside the time limit. The older pipeline asks the same AI services again,
         # so the customer is asked to repeat now instead of waiting even longer. The order is kept.
         print("[VoiceChat] no AI answer in time; asking the customer to repeat")
-        return waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech)
+        return keep({"intent": "unclear", "ops": [], "_no_ai": True},
+                    waiter.respond({"intent": "unclear", "ops": []}, body.get("order", []), state, speech))
     except Exception as e:
         print(f"[Brain] error, using the older pipeline: {e}")
     if branch != branches.DEFAULT:                 # the older pipeline only knows Khulafa Bistro's menu
@@ -2349,11 +2368,31 @@ async def voice_transcribe(request: Request):
 
 
 @app.get("/api/voice/order-logs")
-async def get_order_logs(request: Request, limit: int = 50):
-    """Recent order pipeline logs (what customers said, what was written). Staff only: needs the PIN."""
+def get_order_logs(request: Request, limit: int = 50, branch: Optional[str] = None,
+                   kind: Optional[str] = None, day: Optional[str] = None):
+    """The permanent record of what customers said to Aisha and what was written (newest first).
+    Staff only: needs the PIN. branch: one shop (default) or "all" (owner / shared PIN only);
+    kind: order | noise | unclear | not_on_menu | ... or "problems"; day: YYYY-MM-DD (Malaysia)."""
+    from datetime import date as date_cls
     from kds import _check_pin
-    _check_pin(request.headers.get("x-kds-pin"))
-    logs = get_recent_logs(limit)
+    import record
+    pin = request.headers.get("x-kds-pin")
+    if branch == "all":
+        owner = os.environ.get("KDS_MASTER_PIN", "") or os.environ.get("KDS_PIN", "")
+        if owner and pin != owner:
+            raise HTTPException(status_code=401, detail="Wrong or missing PIN")
+        which = None
+    else:
+        _check_pin(pin, branch)
+        which = branches.pick(branch)
+    try:
+        d = date_cls.fromisoformat(day) if day else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="day must be YYYY-MM-DD")
+    if record.init():
+        logs = [dict(r, whisper_transcript=r["heard"]) for r in record.recent(limit, which, kind, d)]
+        return {"logs": logs, "count": len(logs), "summary": record.counts(d, which)}
+    logs = get_recent_logs(limit)                    # the record is not available: the old file, if any
     return {"logs": logs, "count": len(logs)}
 
 

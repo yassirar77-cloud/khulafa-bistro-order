@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<script src="/static/branch.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekod Aisha — Khulafa Bistro</title>
+<style>
+  :root { --bg:#12161b; --surface:#1b2027; --line:#2b323c; --text:#eef1f5; --muted:#9aa4b2; --gold:#D4A843; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; color: var(--gold); }
+  header nav a { color: var(--muted); text-decoration: none; margin-left: 14px; font-size: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 20px 0; }
+  .controls button, .controls input { background: var(--surface); color: var(--text); border: 1px solid var(--line);
+           border-radius: 8px; padding: 7px 12px; font-size: 14px; cursor: pointer; }
+  .controls input { color-scheme: dark; }
+  .controls button.on { border-color: var(--gold); color: var(--gold); }
+  .controls .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  main { padding: 16px 20px 80px; display: grid; gap: 10px; max-width: 900px; }
+  .turn { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .turn .top { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  .badge { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--text); }
+  .badge.p { border-color: #b45309; color: #fbbf24; }
+  .said { font-size: 16px; }
+  .said small, .line { color: var(--muted); font-size: 13px; }
+  .line { margin-top: 5px; }
+  .line b { color: var(--text); font-weight: 500; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  .hint { color: var(--muted); font-size: 13px; padding: 10px 20px 0; max-width: 900px; }
+  #pinModal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #pinModal.hidden { display: none; }
+  #pinModal div { background: var(--surface); padding: 22px; border-radius: 14px; display: grid; gap: 10px; width: 280px; }
+  #pinModal input { font-size: 22px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #0d1014; color: var(--text); text-align: center; }
+  #pinModal button { padding: 12px; font-size: 16px; border-radius: 10px; border: 0; background: var(--gold); color: #111; font-weight: 700; }
+  #pinErr { color: #f87171; font-size: 13px; min-height: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rekod Aisha — Khulafa Bistro</h1>
+  <nav><a href="/manager">Pengurus</a><a href="/cashier">Cashier</a><a href="/staff">Semua pautan</a></nav>
+</header>
+<div class="hint">Setiap ayat yang pelanggan cakap kepada Aisha disimpan di sini selama 60 hari: apa telefon dengar, apa yang ditulis, dan apa Aisha jawab.</div>
+<div class="controls">
+  <button id="prev" aria-label="Hari sebelum">‹</button>
+  <input type="date" id="day">
+  <button id="next" aria-label="Hari selepas">›</button>
+  <button id="today">Hari ini</button>
+</div>
+<div class="controls" id="filters"></div>
+<main id="list"><div class="empty">Memuatkan…</div></main>
+
+<div id="pinModal" class="hidden"><div>
+  <strong>PIN staf</strong>
+  <input id="pinInput" type="password" inputmode="numeric" autocomplete="off">
+  <span id="pinErr"></span>
+  <button id="pinBtn">Masuk</button>
+</div></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pin = localStorage.getItem('kds_pin') || '';
+  let kind = '';
+  const KINDS = [['', 'Semua'], ['problems', 'Tak faham / bising'], ['order', 'Order'], ['unclear', 'Tak faham'],
+                 ['not_on_menu', 'Tak ada dalam menu'], ['noise', 'Bising']];
+  const LABEL = {order: 'Order', noise: 'Bising', unclear: 'Tak faham', not_on_menu: 'Tak ada dalam menu', answer: 'Jawapan',
+                 sent: 'Hantar', question: 'Soalan', no_ai: 'AI lambat', other: 'Lain-lain'};
+  const PROBLEM = {noise: 1, unclear: 1, not_on_menu: 1, no_ai: 1};
+  const myToday = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kuala_Lumpur'});
+  const shift = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const time = ts => new Date(String(ts).replace(' ', 'T') + 'Z').toLocaleTimeString('ms-MY', {timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit'});
+  const items = o => (o || []).map(i => `${i.qty || 1} × ${i.name}` + ((i.modifiers || []).length ? ` (${i.modifiers.join(', ')})` : '')).join('; ');
+
+  function render(d) {
+    const s = d.summary || {};
+    const total = Object.values(s).reduce((a, b) => a + b, 0);
+    const n = k => k === '' ? total : k === 'problems' ? (s.noise || 0) + (s.unclear || 0) + (s.not_on_menu || 0) + (s.no_ai || 0) : (s[k] || 0);
+    $('filters').innerHTML = KINDS.map(([k, t]) => `<button data-k="${k}" class="${k === kind ? 'on' : ''}">${t} <span class="n">${n(k)}</span></button>`).join('');
+    $('filters').querySelectorAll('button').forEach(b => b.onclick = () => { kind = b.dataset.k; load(); });
+    $('list').innerHTML = d.logs.length ? d.logs.map(l => {
+      const others = (l.alternatives || []).map(a => a.text).filter(t => t && t !== l.heard);
+      return `<div class="turn">
+        <div class="top"><span>${esc(time(l.timestamp))}</span><span>Meja ${esc(l.table || '-')}</span>
+          <span class="badge ${PROBLEM[l.kind] ? 'p' : ''}">${esc(LABEL[l.kind] || l.kind)}</span></div>
+        <div class="said">“${esc(l.heard)}”${l.read_as ? ` <small>→ dibaca sebagai “${esc(l.read_as)}”</small>` : ''}</div>
+        ${others.length ? `<div class="line">Telefon juga dengar: ${others.map(t => '“' + esc(t) + '”').join(', ')}</div>` : ''}
+        <div class="line">Pesanan selepas ayat ini: <b>${esc(items(l.final_order)) || '(kosong)'}</b></div>
+        <div class="line">Aisha jawab: <b>${esc(l.aisha_reply || '')}</b></div>
+      </div>`;
+    }).join('') : '<div class="empty">Tiada rekod untuk hari ini</div>';
+  }
+
+  async function load() {
+    const url = `/api/voice/order-logs?limit=500&branch=${encodeURIComponent(window.BRANCH)}&day=${$('day').value}` + (kind ? `&kind=${kind}` : '');
+    const res = await fetch(url, {headers: pin ? {'X-KDS-PIN': pin} : {}});
+    if (res.status === 401) { $('pinModal').classList.remove('hidden'); $('pinErr').textContent = pin ? 'PIN salah' : ''; $('pinInput').focus(); return; }
+    if (!res.ok) return;
+    $('pinModal').classList.add('hidden');
+    render(await res.json());
+  }
+  $('pinBtn').onclick = () => { pin = $('pinInput').value.trim(); localStorage.setItem('kds_pin', pin); $('pinInput').value = ''; load(); };
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
+  $('day').value = myToday();
+  $('day').onchange = load;
+  $('prev').onclick = () => { $('day').value = shift($('day').value, -1); load(); };
+  $('next').onclick = () => { $('day').value = shift($('day').value, 1); load(); };
+  $('today').onclick = () => { $('day').value = myToday(); load(); };
+  load();
+})();
+</script>
+</body>
+</html>

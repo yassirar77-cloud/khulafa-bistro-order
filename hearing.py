@@ -77,11 +77,12 @@ _FIXES = [(re.compile(p, re.IGNORECASE), to) for p, to, guard in _PHRASES if not
 
 def fix(speech):
     """The sentence with the known mishearings put right ("minggu ring" -> "maggi goreng",
-    "theopanas" -> "teh o panas", "tanah sayur" -> "tak nak sayur"). Everything else is untouched."""
+    "theopanas" -> "teh o panas", "tanah sayur" -> "tak nak sayur") and words the phone ran together
+    taken apart ("tehoais" -> "teh o ais"). Everything else is untouched."""
     text = str(speech or "")
     for pattern, to in _FIXES:
         text = pattern.sub(to, text)
-    return text
+    return re.sub(r"[A-Za-z]{5,}", lambda m: unglue(m.group()) or m.group(), text)
 THRESHOLD = 0.85
 ONE_WORD_THRESHOLD = 0.9
 
@@ -118,6 +119,49 @@ def as_menu_words(tokens):
 
 def _sounds(tokens):
     return "".join(sound(t) for t in tokens)
+
+
+# ── words the phone ran together ("theopanas", "tehais", "rotitelur") ─────────────────
+# how each menu word sounds -> the word as the menu spells it (the most common spelling wins)
+_BY_SOUND = {}
+for _name in MENU:
+    for _w in _name.split():
+        if _w.isalpha():
+            _BY_SOUND.setdefault(sound(_w), _w)
+for _w in ("ais", "panas"):
+    _BY_SOUND.setdefault(sound(_w), _w)
+_ONE_LETTER = {"o", "c"}                     # teh o / kopi c: the only one-letter words inside a name
+
+
+def unglue(word):
+    """A single heard word that is really several menu words said together, taken apart:
+    "theopanas" -> "teh o panas", "tehais" -> "teh ais". None when it is not exactly that:
+    every piece must be a menu word and the pieces must name a menu item (with ais/panas after it at most)."""
+    w = str(word or "").lower()
+    if len(w) < 5 or not w.isalpha() or w in _MENU_WORDS or w in _HEARD_AS or w in _ENGLISH:
+        return None
+    best = {0: []}                           # position in the word -> fewest menu words that spell it up to there
+    for end in range(1, len(w) + 1):
+        for start in range(max(0, end - 12), end):
+            piece = w[start:end]
+            if start not in best:
+                continue
+            if len(piece) == 1 and (piece not in _ONE_LETTER or start == 0):
+                continue
+            as_menu = _BY_SOUND.get(sound(piece)) if len(piece) > 1 else piece
+            if not as_menu:
+                continue
+            cand = best[start] + [as_menu]
+            if end not in best or len(cand) < len(best[end]):
+                best[end] = cand
+    parts = best.get(len(w))
+    if not parts or not 2 <= len(parts) <= 4:
+        return None
+    name = " ".join(parts)
+    if name in MENU or (len(parts) >= 3 and parts[-1] in ("ais", "panas") and " ".join(parts[:-1]) in MENU) \
+            or (len(parts) == 2 and parts[-1] in ("ais", "panas") and parts[0] in MENU):
+        return name
+    return None
 
 
 _INDEX = [(name, _sounds(words(name)), len(words(name)), m.get("popularity") or 0) for name, m in MENU.items()]
@@ -271,3 +315,89 @@ def item_like(note, own_item=None):
     if hit and hit[0] != (own_item or "").lower():
         return hit[0]
     return None
+
+
+# ── noise: what is worth answering, and which reading of a sentence to trust ──────────
+# menu words that are not themselves a food or a drink ("ais", "besar", "set", "ring" ...)
+_NOT_FOOD = {
+    "air", "ais", "ice", "panas", "suam", "besar", "biasa", "big", "medium", "small", "size", "set", "open", "tambah",
+    "rm", "staff", "rumah", "ruma", "ring", "up", "plus", "star", "and", "ikut", "rasa", "ori", "mini", "mix", "extra",
+    "double", "dbl", "kosong", "bungkus", "campur", "putih", "merah", "hijau", "muda", "bulat", "segi", "empat",
+    "separuh", "sepuruh", "bunga", "kota", "kotak", "glass", "tin", "tube", "biji", "pedas", "pidas", "masin", "masak",
+    "perfume", "fresh", "black", "water", "drinking", "layer", "dry", "cina", "usa", "thai", "singapore", "tabur",
+    "tampal", "tambal", "tampa", "mata", "batu", "kang", "joss", "fn", "grow", "radix",
+}
+FOOD_WORDS = {w for w in _MENU_WORDS if len(w) >= 3 and w.isalpha() and w not in _NOT_FOOD}
+# foods and drinks people ask for that these shops may not sell: worth a "tak ada dalam menu"
+OFF_MENU_FOODS = {
+    "burger", "pizza", "spaghetti", "pasta", "lasagna", "sushi", "satay", "sate", "cendol", "donut", "kek", "cake",
+    "aiskrim", "cream", "steak", "sandwich", "salad", "hotdog", "nugget", "nuget", "sosej", "sausage", "kebab",
+    "shawarma", "lontong", "ketupat", "lemang", "pulut", "bubur", "kuih", "karipap", "popia", "pau", "dimsum", "wantan",
+    "wonton", "ramen", "udon", "kerabu", "dagang", "penyet", "soto", "bakso", "otak", "tempe", "ketam", "kerang",
+    "lala", "siakap", "bawal", "keli", "puyuh", "itik", "arab", "mandy", "mandi", "kabsah", "cappuccino", "latte",
+    "mocha", "espresso", "americano", "matcha", "boba", "smoothie", "lassi", "cola", "redbull", "beer", "bir", "wine",
+    "arak", "apam", "putu", "cucur", "cakoi", "waffle", "pancake", "croissant", "bagel", "taco", "burrito", "noodle",
+    "noodles", "rice", "bread", "soup", "curry", "chicken", "beef", "mutton", "lamb", "prawn", "squid", "crab",
+}
+# said when ordering, changing or paying
+ORDER_WORDS = {
+    "nak", "mahu", "mau", "order", "oder", "pesan", "bagi", "kasi", "beri", "minta", "tambah", "tukar", "ganti",
+    "cancel", "batal", "buang", "bungkus", "tapau", "bil", "bill", "bayar", "harga", "berapa", "menu", "aisha",
+}
+_ASK_FOR = ORDER_WORDS | {"ada"}       # "nak X", "bagi X", "ada X tak"
+
+
+def food_like(phrase, speech=""):
+    """Is a phrase that matched nothing on the menu a food the customer asked for (worth saying "tak ada dalam
+    menu"), or just noise the phone wrote down ("sublu devil", "kereta hari")? A food has a food word in it,
+    or was said right after an ordering word ("saya nak apam balik")."""
+    toks = as_menu_words(words(phrase))
+    if any(t in FOOD_WORDS or t in OFF_MENU_FOODS for t in toks):
+        return True
+    said, mine = words(speech), words(phrase)
+    for i in range(1, len(said) - len(mine) + 1):
+        if said[i:i + len(mine)] == mine and said[i - 1] in _ASK_FOR:
+            return True
+    return False
+
+
+def for_aisha(speech):
+    """Does the sentence look like it was said to Aisha about an order: a food word, a number, an ordering
+    word, or something that sounds like a menu item? Talk between people and noise have none of these."""
+    toks = as_menu_words(words(fix(speech)))
+    if any(t in FOOD_WORDS or t in OFF_MENU_FOODS or t in ORDER_WORDS or t in NUMBER_WORDS or t.isdigit() for t in toks):
+        return True
+    return bool(hints(fix(speech)))
+
+
+_PLAIN = _EDGE | _INSTRUCTION | NUMBER_WORDS | ICE_WORDS | HOT_WORDS | ORDER_WORDS
+
+
+def _reading(text):
+    """(words that mean nothing here, words that name menu items, number of words) for one reading."""
+    toks = as_menu_words(words(fix(text)))
+    named = sum(len(n.split()) for n in said_items(fix(text)))
+    unknown = sum(1 for t in toks if t not in _MENU_WORDS and t not in _PLAIN and not t.isdigit())
+    return unknown, named, len(toks)
+
+
+def best_hearing(speech, alternatives):
+    """The phone often sends two or three readings of one sentence. When the first has words that mean nothing
+    here and another reading has menu words in their place - and loses no word - that other reading is used
+    as the sentence. The first reading stays in the list, so nothing that was heard is dropped.
+    Returns (sentence, alternatives)."""
+    texts = []
+    for a in alternatives or []:
+        t = (a.get("text") if isinstance(a, dict) else a) or ""
+        if t and t != speech and t not in texts:
+            texts.append(str(t))
+    top = _reading(speech)
+    best, best_score = None, top
+    for t in texts:
+        r = _reading(t)
+        if r[0] < best_score[0] and r[1] >= max(top[1], 1) and r[2] >= top[2]:
+            best, best_score = t, r
+    if not best:
+        return speech, alternatives
+    rest = [speech] + [t for t in texts if t != best]
+    return best, rest

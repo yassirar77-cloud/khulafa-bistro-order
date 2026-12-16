@@ -508,6 +508,30 @@ def same_item_again(data, speech, order):
     return data
 
 
+def already_ordered(speech, order):
+    """Dishes on the order that the sentence names again - in full, or by the first three words of a longer
+    name ("nasi goreng ayam" for nasi goreng ayam mamak). A customer repeating their order gets
+    "dah ada dalam pesanan", not "boleh ulang?"."""
+    said = hearing.as_menu_words(hearing.words(hearing.fix(speech)))
+    other = [x for x in hearing.said_items(hearing.fix(speech))]
+    out = []
+    for l in order or []:
+        name = str(l.get("name", "")).lower().split()
+        if not name:
+            continue
+        for k in range(len(name), min(len(name), 3) - 1, -1):
+            run = name[:k]
+            at = next((i for i in range(len(said) - k + 1) if said[i:i + k] == run), None)
+            if at is None:
+                continue
+            longer = any(x.split()[:k] == run and x != " ".join(name) and len(x.split()) > k
+                         and said[at:at + len(x.split())] == x.split() for x in other)
+            if not longer and l.get("name") not in out:
+                out.append(l.get("name"))
+            break
+    return out
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -555,7 +579,9 @@ def check(data, speech, alternatives, order, asked=None):
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
     data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
     data = same_item_again(data, speech, order)                    # a remark about an item already ordered
-    data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"))
+    heard_nothing = [str(u) for u in data.get("unmatched") or []]
+    data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"), speech)
+    data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]]      # kept for the record only
     return data
 
 
@@ -570,6 +596,7 @@ def understand(speech, alternatives, order, asked, clients):
     speech = hearing.fix(speech)                                   # known mishearings put right first
     alternatives = [dict(a, text=hearing.fix(a.get("text"))) if isinstance(a, dict) else hearing.fix(a)
                     for a in alternatives or []]
+    speech, alternatives = hearing.best_hearing(speech, alternatives)   # the reading that makes sense here
     if speech != heard_as:
         print(f"[Hearing] '{heard_as}' read as '{speech}'")
     user = build_user_prompt(speech, alternatives, order, asked)
@@ -593,6 +620,7 @@ def understand(speech, alternatives, order, asked, clients):
             if data is not None:
                 data = check(data, speech, alternatives, order, asked)
                 data["_by"] = f"{label}:{model}"
+                data["_read_as"] = speech
                 print(f"[Brain] {label}:{model} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
                 return data
             print(f"[Brain] {label}:{model} returned unusable JSON")

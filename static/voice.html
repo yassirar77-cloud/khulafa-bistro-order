@@ -74,6 +74,7 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
 @keyframes msgIn { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
 .msg.ai { align-self:flex-start; }
 .msg.user { align-self:flex-end; flex-direction:row-reverse; }
+.msg.user.noise { opacity:.38; }
 .msg-avatar {
   width:32px; height:32px; border-radius:10px;
   background:linear-gradient(135deg,var(--gold) 0%,var(--gold-dark) 100%);
@@ -270,6 +271,12 @@ let order = [];          // [{name, qty, price}, ...]
 let pendingTranscript = null; // holds speech captured during processing
 let micRetryCount = 0;
 const MIC_MAX_RETRIES = 3;
+// Noise at the table: sentences in a row in which nothing was for Aisha (other people talking,
+// the TV, plates). After NOISE_LIMIT of them the phone stops listening by itself and waits for a
+// tap on the microphone, so a noisy shop does not keep Aisha busy. One real sentence ends it.
+let noiseStreak = 0;
+let tapMode = false;
+const NOISE_LIMIT = 3;
 let inCancelMode = false; // true when waiting for cancel selection
 let orderNote = '';       // whole-order remark ("semua bungkus")
 let waiterState = {};     // Aisha's conversation memory (suggestions made, read-back pending...)
@@ -299,6 +306,7 @@ function startSession() {
 }
 
 async function initChat() {
+  noiseStreak = 0; tapMode = false;        // a new customer starts with the phone listening
   setStatus('Menghubungi Aisha...');
   addTypingIndicator();
   initSpeechRecognition();
@@ -574,6 +582,7 @@ function toggleMic() {
     setMicState('idle');
     setStatus('Bersedia');
   } else {
+    if (tapMode) noiseStreak = NOISE_LIMIT - 1;     // tapped to speak: listen, but go quiet again on more noise
     shouldListen = true;
     restartMic();
   }
@@ -668,7 +677,7 @@ async function processMessage(text, alternatives) {
   isProcessing = true;
   setMicState('processing');
   setStatus('Memproses...');
-  addUserMsg(text);
+  const userBubble = addUserMsg(text);
   addTypingIndicator();
 
   try {
@@ -723,7 +732,8 @@ async function processMessage(text, alternatives) {
     }
 
     const reply = data.text || 'Maaf, boleh ulang?';
-    addAiMsg(reply);
+    if (data.noise && userBubble) userBubble.classList.add('noise');
+    if (!data.noise || noiseStreak === 0) addAiMsg(reply);      // the hint is shown once, not after every noise
 
     const ttsNames = data.tts_names || [];
 
@@ -872,6 +882,7 @@ async function processMessage(text, alternatives) {
       isProcessing = false;
       setMicState('idle');
       setStatus('Bersedia');
+      if (noteNoise(data)) { pendingTranscript = null; return; }   // too noisy: wait for a tap on the microphone
       setTimeout(() => resumeMic(), 800);
       return;
     }
@@ -1236,6 +1247,33 @@ function addUserMsg(t) {
   e.innerHTML = '<div class="msg-bubble">' + esc(t) + '</div>';
   document.getElementById('chatArea').appendChild(e);
   scrollBottom();
+  return e;
+}
+
+// Counts noise turns. Returns true when the phone has switched to "tap to speak".
+function noteNoise(data) {
+  if (!data || !data.noise) {
+    noiseStreak = 0;
+    tapMode = false;
+    return false;
+  }
+  noiseStreak++;
+  if (noiseStreak < NOISE_LIMIT) return false;
+  if (!tapMode) {
+    const n = document.createElement('div');
+    n.className = 'noise-note';
+    n.style.cssText = 'align-self:center;text-align:center;color:#fde68a;background:rgba(253,230,138,0.10);'
+      + 'border:1px solid rgba(253,230,138,0.35);border-radius:12px;font-size:14px;padding:8px 12px;margin:4px 0;';
+    n.textContent = '🔇 Bising di sini. Tekan butang mikrofon 🎤 bila nak bercakap.';
+    document.getElementById('chatArea').appendChild(n);
+    scrollBottom();
+  }
+  tapMode = true;
+  shouldListen = false;
+  try { recognition.stop(); } catch (e) {}
+  setMicState('idle');
+  setStatus('Tekan 🎤 untuk bercakap');
+  return true;
 }
 
 function addSystemMsg(t) {

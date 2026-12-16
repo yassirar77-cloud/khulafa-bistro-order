@@ -175,13 +175,13 @@ def test_background_talk_is_not_answered_aloud_and_keeps_the_question_open():
 def test_aisha_stops_repeating_sorry_at_a_noisy_table():
     order, state, spoke = [item("roti canai")], {}, []
     for _ in range(4):
-        r = waiter.respond(U(intent="unclear"), order, state, "sss")
+        r = waiter.respond(U(intent="unclear"), order, state, "saya nak yang tu")
         state = r["state"]
         spoke.append(bool(r["audio_matches"]))
     assert spoke == [True, True, False, False]
     r = waiter.respond(U(ops=[{"op": "add", "item": "teh ais", "qty": 1, "notes": []}]), order, state, "teh ais")
     assert "unclear_n" not in r["state"]
-    r = waiter.respond(U(intent="unclear"), r["order"], r["state"], "sss")
+    r = waiter.respond(U(intent="unclear"), r["order"], r["state"], "saya nak yang tu")
     assert r["audio_matches"]                                          # after a good turn she speaks again
 
 

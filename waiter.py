@@ -476,6 +476,20 @@ _YES_WORDS = _YES_FIRST | {
 }
 
 
+# said to agree that the order read back is right, or to send it
+_CONFIRMS = _YES_FIRST | {
+    "confirm", "hantar", "setuju", "correct", "right", "dah", "sudah", "siap", "cukup", "done", "teruskan",
+    "submit", "proceed", "tepat", "benar", "bagus", "baik", "ye", "yea", "tq", "thanks", "terima",
+}
+
+
+def confirms(speech):
+    """Did the customer really agree that the order is right? An order goes to the kitchen only on a word
+    that says so ("betul", "ya", "ok", "hantar", "dah", "tu je") - never on noise the AI read a yes into."""
+    words = re.findall(r"[a-z0-9]+", str(speech or "").lower().replace("'", ""))
+    return not words or any(w in _CONFIRMS or w.startswith(("betul", "confirm", "hantar", "setuju", "ok")) for w in words)
+
+
 def says_yes(speech, offer):
     """Is this sentence really a yes to the suggestion? "boleh juga, bagi yang jumbo" is; "saya mahu order
     boleh" is not - a suggestion changes the bill, so it is only taken on a clear yes."""
@@ -515,6 +529,7 @@ def respond(understood, order, state, speech):
     fixing = state.pop("fixing", None)
     ans = understood.get("answer_to_aisha")
     intent = understood.get("intent")
+    to_aisha = False
     changes = []
 
     def still_asking():
@@ -531,7 +546,14 @@ def respond(understood, order, state, speech):
         print(f"[Waiter] '{speech}' is not a clear yes to the suggestion '{offer.get('offer')}': not added")
         ans, offer = None, None
         if not understood.get("ops") and intent in ("order", "unclear", None):
-            intent = "other"
+            intent, to_aisha = "other", True          # said to Aisha, just not a yes: not counted as noise
+    if awaiting == "confirm" and ans == "yes" and not confirms(speech):
+        # the AI read a yes into a sentence with no word of agreement (noise while she waited for
+        # "betul"): the order is NOT sent; her question is still waiting
+        print(f"[Waiter] '{speech}' has no word that confirms the order: not sent")
+        ans = None
+        if not understood.get("ops") and intent in ("order", "done", "other", None):
+            intent = "unclear"
     if offer and ans == "yes":
         order, new = _accept_offer(order, offer)
         changes.append({"kind": "added", "line": new})
@@ -599,10 +621,21 @@ def respond(understood, order, state, speech):
         if intent == "other":
             # people talking to each other, or noise: nothing is written and Aisha does not interrupt
             hint = CONFIRM_HINT_TEXT if awaiting == "confirm" else CHATTER_TEXT
-            return done(_reply(base, [], hint, state, action="sync", quiet=True))
+            return done(_reply(base, [], hint, state, action="sync", quiet=True, noise=not to_aisha))
+        again = [] if (offer or awaiting or fixing) else brain.already_ordered(speech, order)
+        if again:
+            # the customer said dishes that are already written down: tell them so, instead of "boleh ulang?"
+            more = _more(state)
+            return done(_reply(base, [more], "Dah ada dalam pesanan: " + ", ".join(again) + ". " + _txt(more),
+                               state, action="sync"))
+        if not (offer or awaiting or fixing) and not brain.hearing.for_aisha(speech):
+            # nothing in it is a food, a number or an ordering word, and Aisha had asked nothing:
+            # noise or talk at the table. She does not ask "boleh ulang?" over it.
+            print(f"[Noise] '{speech}' has nothing about an order: Aisha stays quiet")
+            return done(_reply(base, [], CHATTER_TEXT, state, action="sync", quiet=True, noise=True))
         state["unclear_n"] = unclear_n + 1
         if unclear_n >= MAX_SPOKEN_UNCLEAR:
-            return done(_reply(base, [], HARD_TO_HEAR_TEXT, state, action="sync", quiet=True))
+            return done(_reply(base, [], HARD_TO_HEAR_TEXT, state, action="sync", quiet=True, noise=True))
         c = ["unclear_1", "unclear_2", "unclear_3"][unclear_n % 3]
         return done(_reply(base, [c], _txt(c), state, action="sync"))
 
@@ -632,8 +665,16 @@ def respond(understood, order, state, speech):
     for c in changes:
         k = c["kind"]
         if k == "added":
-            clips += item_clips(c["line"]["name"], c["line"].get("qty", 1))
-            parts.append(_item_text(c["line"]) + ".")
+            now = next((l.get("qty", 1) for l in order if l["name"] == c["line"]["name"]
+                        and list(l.get("modifiers") or []) == list(c["line"].get("modifiers") or [])), 0)
+            if now > c["line"].get("qty", 1):
+                # the dish was already on the order: say what the order now holds, so a dish said twice
+                # (a customer repeating themself) is heard as "dua" at once and not only at the read-back
+                clips += item_clips(c["line"]["name"], now)
+                parts.append(f"{_item_text(c['line'])}, jadi {now}.")
+            else:
+                clips += item_clips(c["line"]["name"], c["line"].get("qty", 1))
+                parts.append(_item_text(c["line"]) + ".")
         elif k == "noted":
             parts.append(f"{c['line']['name']}: {', '.join(c['line']['modifiers'])}.")
         elif k == "qty":
