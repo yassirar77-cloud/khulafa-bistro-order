@@ -3,8 +3,10 @@ package com.khulafa.cashier;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -34,6 +36,11 @@ public class MainActivity extends Activity {
     TextToSpeech tts;
     boolean ttsReady = false;
     final Handler main = new Handler(Looper.getMainLooper());
+    static volatile boolean inFront = false;          // OrderWatchService stays quiet while the screen is showing
+
+    // Tells the app which shop and PIN the cashier screen is using, so the background watcher can ask for the same orders
+    static final String CONFIG = "(function(){var f=function(){try{KhulafaApp.config(localStorage.getItem('kb_branch')||'bistro',"
+        + "localStorage.getItem('kds_pin')||'');}catch(e){}};f();if(!window.__khulafaCfg){window.__khulafaCfg=1;setInterval(f,5000);}})();";
     String lastUrl = null;
 
     // The page's own speech (window.speechSynthesis) is not available inside an app, so it
@@ -90,6 +97,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(SPEECH, null);
                 if (url != null && url.startsWith(SITE)) {
+                    v.evaluateJavascript(CONFIG, null);
                     lastUrl = url;
                     if (url.contains("/cashier")) prefs().edit().putBoolean("chosen", true).apply();
                 }
@@ -101,8 +109,18 @@ public class MainActivity extends Activity {
             }
         });
 
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        startWatcher();
+
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(prefs().getBoolean("chosen", false) ? SITE + "/cashier?app=android" : SITE + "/pilih?next=/cashier");
+    }
+
+    void startWatcher() {
+        if (prefs().getString("branch", "").isEmpty()) return;       // no shop chosen yet
+        try { startForegroundService(new Intent(this, OrderWatchService.class)); } catch (Exception e) { }
     }
 
     SharedPreferences prefs() { return getSharedPreferences("khulafa", MODE_PRIVATE); }
@@ -124,6 +142,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void stop() { if (ttsReady) tts.stop(); }
+
+        @JavascriptInterface
+        public void config(String branch, String pin) {
+            SharedPreferences p = prefs();
+            if (branch == null || branch.isEmpty()) return;
+            if (!branch.equals(p.getString("branch", "")) || !String.valueOf(pin).equals(p.getString("pin", ""))) {
+                p.edit().putString("branch", branch).putString("pin", pin == null ? "" : pin).apply();
+            }
+            main.post(() -> { if (inFront) startWatcher(); });
+        }
     }
 
     @Override
@@ -139,10 +167,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); inFront = true; web.onResume(); web.resumeTimers(); startWatcher(); }
 
     @Override
-    protected void onPause() { web.onPause(); super.onPause(); }
+    protected void onPause() { inFront = false; web.pauseTimers(); web.onPause(); super.onPause(); }   // in the background the watcher rings, not the page
 
     @Override
     protected void onDestroy() {
