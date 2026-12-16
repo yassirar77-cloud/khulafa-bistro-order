@@ -188,6 +188,7 @@ def test_saya_mahu_order_is_not_a_yes_to_the_jumbo():
     r = turn("jakel", "saya mahu order boleh", {"answer_to_aisha": "yes"}, order, state)
     assert got(r) == [("teh ais", 1, [])]
     assert "offer" not in r["state"]
+    assert r["has_audio"] and not r.get("quiet")          # she moves on out loud ("Ada lagi tak?"), not in silence
 
 
 @pytest.mark.parametrize("speech", ["boleh juga bagi yang jumbo", "ok upgrade jumbo la", "saya nak yang jumbo tu",
@@ -205,7 +206,7 @@ def test_a_named_dish_is_not_answered_as_a_question():
     """Sek 7 T03: "... manis maggi goreng ayam" got a price as an answer and nothing was written."""
     r = turn("jakel", "cara kau orang manis maggi goreng ayam",
              {"intent": "question", "answer": "Maggi goreng ayam di sini RM10.50."})
-    assert got(r) == [("maggi goreng ayam", 1, [])]
+    assert [(n, q) for n, q, _ in got(r)] == [("maggi goreng ayam", 1)]
 
 
 @pytest.mark.parametrize("speech", ["berapa harga maggi goreng ayam", "maggi goreng ayam pedas tak", "ada nasi goreng kampung ke",

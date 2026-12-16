@@ -91,7 +91,7 @@ def save(branch, table, heard, alternatives, understood, result):
         if not init():
             return
         result = result or {}
-        ai = {k: v for k, v in (understood or {}).items() if k in ("ops", "intent", "unmatched", "noise", "answer", "_by")}
+        ai = {k: v for k, v in (understood or {}).items() if k in ("ops", "intent", "unmatched", "noise", "answer", "answer_to_aisha", "_by")}
         read_as = (understood or {}).get("_read_as")
         conn = db.connect()
         try:

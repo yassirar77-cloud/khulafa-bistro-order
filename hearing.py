@@ -61,6 +61,15 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    (r"\b(?:tamo|tamau|takmo|takmau)(teo|teho|theo|teh)\b", r"tak mahu \1", ("tamo", "tamau")),   # "tamoteo" = tak mahu teh o
+    (r"\bsignature\s+(?=(?:ais|ice|limau|o)\b)", "saya nak teh o ", ("signature",)),              # "signature ais limau"
+    (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
+    (r"\bsanak\b", "saya nak", ("sanak",)),
+    (r"\bthe\s+voi\b|\b(?:tewi|teori)\b", "teh o ais", ("voi", "tewi", "teori")),                  # the iPhone's "teh o ais"
+    (r"\blimo(?:iz|is|ais|ays|aiz|ice|es|ez)\b", "limau ais", ("limoiz",)),                          # "teo limoiz"
+    (r"\blimo\b", "limau", ("limo",)),
+    (r"\b(?:orang|korang|urang)\s+(manis|pedas|gula|ais|masin|minyak|susu|kuah|garam)\b", r"kurang \1", ("orang",)),
+    (r"\b(tak\s*(?:nak|mahu|mau|payah)|taknak|tanpa|buang|kurang)\s+(?:busy|bizi|bisy)\b", r"\1 biji", ("busy",)),
     (r"\bminggu\s+(?:ring|goreng|goring)\b", "maggi goreng", ("minggu",)),          # "minggu ring" = maggi goreng
     (r"\bnancy\s*'?s\b|\bnancis\b|\bnan\s+cis\b|\bnancy\b", "naan cheese", ("nancy", "nancis")),
     (r"\b(?:teho|theo|teo|deo)\s*(?:ais|ice|aiz|ays|iz|vic|wais|waiz)\b", "teh o ais", ("teho", "theo", "teo", "deo")),
@@ -82,7 +91,22 @@ def fix(speech):
     text = str(speech or "")
     for pattern, to in _FIXES:
         text = pattern.sub(to, text)
-    return re.sub(r"[A-Za-z]{5,}", lambda m: unglue(m.group()) or m.group(), text)
+    text = re.sub(r"[A-Za-z]{5,}", lambda m: unglue(m.group()) or m.group(), text)
+    return _said_once(_teh_o_ais_by_sound(text))
+
+
+def _said_once(text):
+    """"neh nasi goreng ayam neh nasi goreng ayam": the same words twice over - a customer repeating
+    because nothing happened, or the phone writing one sentence down twice - is that sentence once.
+    Two of a dish is asked for with a number ("dua"), never by saying the whole sentence again."""
+    said = text.split()
+    plain = [w.lower().strip(".,!?") for w in said]
+    for size in range(2, len(said) // 2 + 1):
+        if len(said) % size == 0 and all(plain[i] == plain[i % size] for i in range(len(said))):
+            return " ".join(said[:size])
+    return text
+
+
 THRESHOLD = 0.85
 ONE_WORD_THRESHOLD = 0.9
 
@@ -212,6 +236,8 @@ def said_items(speech):
 def _word_by_word(tokens, name):
     """With the same number of words, every word must itself sound like its partner."""
     for a, b in zip(tokens, words(name)):
+        if a != b and len(a) >= 4 and a in _MENU_WORDS and sound(a) != sound(b):
+            return False                   # "kampung" is a word of the menu itself: it is not a mis-heard "kambing"
         if SequenceMatcher(None, sound(a), sound(b), autojunk=False).ratio() < 0.6:
             return False
     return True
@@ -401,3 +427,61 @@ def best_hearing(speech, alternatives):
         return speech, alternatives
     rest = [speech] + [t for t in texts if t != best]
     return best, rest
+
+
+# ── "teh o ais" as the phone writes it ───────────────────────────────────────────────
+# The most ordered drink is the one phones (iPhones above all) write worst: "tewas", "the voice", "tioic",
+# "teoves", "chawais", "cheoice", "t uis" - all from real tables. They share one shape: a t/ch sound, the
+# "o" as o/u/w/v, then "ais" ending in an s sound. A word (or two or three short words) of that shape is
+# read as "teh o ais" - but only in a sentence where every other word is about an order, so that "tewas"
+# in talk about last night's football is left alone.
+_TOA = re.compile(r"(?:t|th|ch|c)[aeiy]{0,2}h?(?:o|u|w|v)+(?:ai|ay|ei|oi|a|e|i)+(?:s|z|c|x|ce|se|ss|ch)")
+_TOA_FIRST = {"t", "te", "ti", "to", "teh", "the", "tea", "tee", "th", "thee"}
+# said in a request about a dish or a drink ("tak nak biji", "kurang gula", "asing kuah")
+_REQUEST_WORDS = {
+    "biji", "gula", "susu", "sayur", "bawang", "cili", "cabai", "timun", "taugeh", "tauge", "daun", "kuah", "sambal",
+    "kicap", "sos", "garam", "santan", "minyak", "lada", "halia", "straw", "plastik", "cawan", "gelas", "mangkuk",
+    "pinggan", "sudu", "garpu", "aisha", "aisyah", "aishah",
+}
+
+
+def _order_word(t):
+    return t in _MENU_WORDS or t in _PLAIN or t in _HEARD_AS or t in _ENGLISH or t in _REQUEST_WORDS or t.isdigit()
+
+
+def _teh_o_ais_by_sound(text):
+    """The sentence with a word that sounds like "teh o ais" written as "teh o ais" (see above)."""
+    if "teh o ais" not in MENU:
+        return text
+    toks = re.findall(r"[A-Za-z0-9/]+|[^A-Za-z0-9/]+", str(text or ""))        # words and what lies between them
+    idx = [i for i, t in enumerate(toks) if re.match(r"[A-Za-z0-9/]", t)]
+    low = [toks[i].lower() for i in idx]
+    spans, k = [], 0
+    while k < len(low):
+        hit = None
+        for n in (3, 2, 1):
+            g = low[k:k + n]
+            if len(g) < n or not all(x.isalpha() for x in g):
+                continue
+            if n == 1 and (len(g[0]) < 4 or _order_word(g[0])):
+                continue
+            if n > 1 and (g[0] not in _TOA_FIRST or (n == 3 and g[1] not in ("o", "u", "w", "v"))):
+                continue
+            if n > 1 and " ".join(as_menu_words(g)) in ("teh o ais", "teh ais"):
+                continue                                   # already said as the menu has it
+            if _TOA.fullmatch("".join(g)):
+                hit = n
+                break
+        if hit:
+            spans.append((k, k + hit))
+            k += hit
+        else:
+            k += 1
+    if not spans:
+        return text
+    taken = {j for a, b in spans for j in range(a, b)}
+    if any(not _order_word(t) for j, t in enumerate(low) if j not in taken):
+        return text                                        # other words that are not about an order: left alone
+    for a, b in reversed(spans):
+        toks[idx[a]:idx[b - 1] + 1] = ["teh o ais"]
+    return "".join(toks)

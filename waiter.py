@@ -40,6 +40,8 @@ YES = r"\b(ya|yup|yes|ok|okay|okey|boleh|nak|mau|mahu|betul|confirm|jom|can|try|
 NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan)\b"
 WRONG = r"\b(tak\s*betul|x\s*betul|bukan\s*(tu|itu|ni|ini|macam\s*tu)?|salah|silap|wrong|not\s*right|eh)\b"
 DONE = r"\b(tu\s*je|itu\s*je|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
+# "confirm", "hantar": the customer wants the order sent. Said to a suggestion ("nak upgrade?") it is not a yes to it.
+SEND = r"\b(confirm(ed)?|hantar(kan)?|submit)(\s+(order|pesanan|oder))?(\s+ke\s+dapur)?\b"
 
 
 _BOUND = {}          # a branch's own copies of the menu modules (see branches.py); empty = the usual ones
@@ -77,9 +79,9 @@ def yes_no(speech):
     words = s.split()
     if not words or len(words) > 5:
         return None
-    after_done = re.sub(DONE, " ", s)
+    after_done = re.sub(DONE, " ", re.sub(SEND, " ", s))
     if after_done != s and not re.sub(r"\b(" + _FILLER[1:-1] + r"|ok|okay|okey|ya|tak|x)\b", " ", after_done).strip():
-        return "done"                    # "tu je", "cukup", "tak ada dah"
+        return "done"                    # "tu je", "cukup", "tak ada dah", "confirm", "hantar order"
     after_wrong = re.sub(WRONG, " ", s)
     if re.search(r"\b(tak|x|takde|tiada)\s*(ada\s*)?(yang\s*)?(salah|silap)\b", s):
         return None                      # "tak ada salah" means it is right: the AI reads it
@@ -261,6 +263,7 @@ FIX_TEXT = "Maaf ya. Yang mana satu salah? Sebut nama item tu, saya betulkan."
 CHATTER_TEXT = "Baik. Kalau nak order, sebut je nama makanan atau minuman."
 CONFIRM_HINT_TEXT = "Kalau pesanan dah betul, cakap \"betul\" atau tekan Confirm Order."
 HARD_TO_HEAR_TEXT = "Maaf, saya susah nak dengar. Cuba dekatkan telefon dan sebut nama makanan satu-satu."
+MISSED_TEXT = "Maaf, ada yang saya tak dengar jelas."
 MAX_SPOKEN_UNCLEAR = 2          # after this many in a row she stops talking over a noisy table
 
 
@@ -529,7 +532,8 @@ def respond(understood, order, state, speech):
     fixing = state.pop("fixing", None)
     ans = understood.get("answer_to_aisha")
     intent = understood.get("intent")
-    to_aisha = False
+    speech = understood.get("_read_as") or speech     # the sentence as it was read ("tewas" -> "teh o ais")
+    moved_on = False
     changes = []
 
     def still_asking():
@@ -541,12 +545,14 @@ def respond(understood, order, state, speech):
         if fixing:
             state["fixing"] = True
 
-    if offer and ans == "yes" and not says_yes(speech, offer):
-        # the AI read a yes into a sentence that was about something else: nothing is added to the bill
+    if offer and ans == "yes" and not says_yes(speech, offer) \
+            and not any(yes_no(a) == "yes" for a in understood.get("_alts") or []):
+        # the AI read a yes into a sentence that was about something else: nothing is added to the bill.
+        # (A plain "okey" in another reading of the same sentence does count: the phone wrote "Kan" for it.)
         print(f"[Waiter] '{speech}' is not a clear yes to the suggestion '{offer.get('offer')}': not added")
         ans, offer = None, None
-        if not understood.get("ops") and intent in ("order", "unclear", None):
-            intent, to_aisha = "other", True          # said to Aisha, just not a yes: not counted as noise
+        if not understood.get("ops") and intent in ("order", "unclear", "other", None):
+            moved_on = True                           # said to Aisha, just not a yes: she moves on, out loud
     if awaiting == "confirm" and ans == "yes" and not confirms(speech):
         # the AI read a yes into a sentence with no word of agreement (noise while she waited for
         # "betul"): the order is NOT sent; her question is still waiting
@@ -598,6 +604,17 @@ def respond(understood, order, state, speech):
         if awaiting == "drink" and ans == "yes":
             state["awaiting"] = "drink"
             return done(_reply(base, ["ask_drink"], _txt("ask_drink"), state, action="ask_drink"))
+        if moved_on:
+            # they answered her suggestion with something that was not a yes: the suggestion is dropped and she
+            # asks what else they want - in her own voice, so the customer is not left with silence
+            more = _more(state) if order else "ask_order"
+            return done(_reply(base, [more], _txt(more), state, action="sync"))
+        if order and awaiting != "confirm" and intent in ("other", "unclear", "done", None) \
+                and re.search(SEND, _key(speech)) and not re.search(r"\b(jangan|belum|tak|nanti|x)\b", _key(speech)):
+            # "water confirm confirm": they want the order sent. It is read back first, as always.
+            if offer:
+                state["declined"] = True
+            return done(_close(order, state))
         if offer and ans == "no":
             more = _more(state)
             return done(_reply(base, ["takpe", more], f"{_txt('takpe')} {_txt(more)}", state, action="sync"))
@@ -618,16 +635,17 @@ def respond(understood, order, state, speech):
             c = "ask_order" if not order else _more(state)
             return done(_reply(base, [c], _txt(c), state, action="sync"))
         still_asking()
-        if intent == "other":
-            # people talking to each other, or noise: nothing is written and Aisha does not interrupt
-            hint = CONFIRM_HINT_TEXT if awaiting == "confirm" else CHATTER_TEXT
-            return done(_reply(base, [], hint, state, action="sync", quiet=True, noise=not to_aisha))
         again = [] if (offer or awaiting or fixing) else brain.already_ordered(speech, order)
         if again:
             # the customer said dishes that are already written down: tell them so, instead of "boleh ulang?"
+            # or silence - a sentence that names their own dish is not noise
             more = _more(state)
             return done(_reply(base, [more], "Dah ada dalam pesanan: " + ", ".join(again) + ". " + _txt(more),
                                state, action="sync"))
+        if intent == "other":
+            # people talking to each other, or noise: nothing is written and Aisha does not interrupt
+            hint = CONFIRM_HINT_TEXT if awaiting == "confirm" else CHATTER_TEXT
+            return done(_reply(base, [], hint, state, action="sync", quiet=True, noise=True))
         if not (offer or awaiting or fixing) and not brain.hearing.for_aisha(speech):
             # nothing in it is a food, a number or an ordering word, and Aisha had asked nothing:
             # noise or talk at the table. She does not ask "boleh ulang?" over it.
@@ -689,6 +707,11 @@ def respond(understood, order, state, speech):
             parts.append(f"Nota: {c['note']}.")
     if unmatched:
         parts.append("Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami.")
+    missed = bool(understood.get("noise")) and not unmatched
+    if missed:
+        # something else was said that could not be read ("nasi goreng ayam the voi"): the customer is told,
+        # so a dish that was not caught is said again now and not discovered missing at the table
+        parts.append(MISSED_TEXT)
 
     if intent == "done" and order:
         # they ordered and finished in one breath: go straight to closing
@@ -699,7 +722,7 @@ def respond(understood, order, state, speech):
         closing["new_items"] = added
         return done(closing)
 
-    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added else None
+    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added and not missed else None
     if sug:
         state["offer"] = {"offer": sug["offer"], "mode": sug["mode"], "trigger": _key(added[0]["name"])}
         state["n_sug"] = state.get("n_sug", 0) + 1
@@ -714,4 +737,6 @@ def respond(understood, order, state, speech):
     r["new_items"] = added
     if unmatched:                                   # no recording for this: the phone's own voice says it
         r["speak"] = "Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami."
+    elif missed:
+        r["speak"] = MISSED_TEXT
     return done(r)
