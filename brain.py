@@ -342,8 +342,37 @@ def _heard_words(speech, alternatives=None):
 
 
 def _sounds_like_one_of(word, heard):
+    """Was this word perhaps said and written down wrongly by the phone? Not by a word the menu itself has:
+    "kampung" was said as "kampung", it is not a mis-heard "kambing"."""
     w = hearing.sound(word)
-    return any(len(h) >= 3 and SequenceMatcher(None, w, hearing.sound(h), autojunk=False).ratio() >= 0.72 for h in heard)
+    return any(len(h) >= 3 and not (len(h) >= 4 and h != word and h in hearing._MENU_WORDS)
+               and SequenceMatcher(None, w, hearing.sound(h), autojunk=False).ratio() >= 0.72 for h in heard)
+
+
+def _said_right_after(name, speech):
+    """The word the customer said straight after this dish's name ("kampung" in "kuey teow goreng kampung")."""
+    toks, want = hearing.as_menu_words(hearing.words(speech)), str(name or "").lower().split()
+    for i in range(len(toks) - len(want)):
+        if want and toks[i:i + len(want)] == want:
+            return toks[i + len(want)]
+    return None
+
+
+def _keep_as_request(op, word, data):
+    """A food word said with a dish, which is not part of the dish as the menu has it, is written on that dish
+    as the customer's request - unless it belongs to another dish in the same sentence."""
+    if not word or word not in hearing.FOOD_WORDS:
+        return False
+    mine = _key(op.get("with") if op.get("op") == "replace" else op.get("item")).split()
+    if word in mine:
+        return False
+    for other in data.get("ops") or []:
+        if other is not op and word in _key(other.get("with") or other.get("item")).split():
+            return False
+    notes = list(op.get("notes") or [])
+    if word not in hearing.words(" ".join(str(n) for n in notes)):
+        op["notes"] = notes + [word]
+    return True
 
 
 def no_unsaid_words(data, speech, alternatives=None):
@@ -368,6 +397,7 @@ def no_unsaid_words(data, speech, alternatives=None):
         if y in MENU and y in said:
             print(f"[Brain] AI wrote '{x}' but the customer only said '{y}': using '{y}'")
             o[field] = y
+            _keep_as_request(o, _said_right_after(y, speech), data)     # "... goreng kampung": kampung is kept
             continue
         # "maggi goreng" was said and the AI wrote "mee goreng mamak": a dish that WAS said word for word is
         # missing from the result, and it holds every word of the AI's dish that the customer did say
@@ -484,6 +514,31 @@ def changes_need_a_word(data, speech, alternatives=None, asked=None):
 _MORE_WORDS = hearing.NUMBER_WORDS | {"lagi", "tambah", "baru", "another", "more", "extra"}
 
 
+def a_lone_menu_word(data, speech):
+    """"maggi sup ayam" where the menu has maggi sup but no maggi sup ayam: the AI writes maggi sup and reports
+    "ayam" as not on the menu, and Aisha would say "ayam tak ada dalam menu kami" - which is not true.
+    One word the menu itself uses, said straight after a dish that was written, is kept on that dish as the
+    customer's request ("Maggi Sup, ayam"). Said anywhere else it was simply not heard clearly."""
+    keep = []
+    for u in data.get("unmatched") or []:
+        w = hearing.as_menu_words(hearing.words(str(u)))
+        if len(w) != 1 or w[0] not in hearing.FOOD_WORDS:
+            keep.append(u)
+            continue
+        placed = False
+        for o in data.get("ops") or []:
+            name = _key(o.get("with") if o.get("op") == "replace" else o.get("item"))
+            if o.get("op") in ("add", "replace", "set_qty", "note") and name \
+                    and _said_right_after(name, speech) == w[0] and _keep_as_request(o, w[0], data):
+                print(f"[Brain] '{w[0]}' said with '{name}': kept as a request on it")
+                placed = True
+                break
+        if not placed:
+            data.setdefault("_unheard", []).append(str(u))
+    data["unmatched"] = keep
+    return data
+
+
 def same_item_again(data, speech, order):
     """"roti bawang nak bawang sikit" while roti telur bawang is on the order: a remark about that
     item, said by a shorter name - not a second roti. Only when no number or "lagi/tambah" was said."""
@@ -579,9 +634,11 @@ def check(data, speech, alternatives, order, asked=None):
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
     data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
     data = same_item_again(data, speech, order)                    # a remark about an item already ordered
+    data = a_lone_menu_word(data, speech)                          # "ayam" alone is never "not on the menu"
     heard_nothing = [str(u) for u in data.get("unmatched") or []]
     data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"), speech)
-    data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]]      # kept for the record only
+    # what was said but could not be read: kept for the record, and Aisha says that she missed something
+    data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
     return data
 
 
@@ -621,6 +678,7 @@ def understand(speech, alternatives, order, asked, clients):
                 data = check(data, speech, alternatives, order, asked)
                 data["_by"] = f"{label}:{model}"
                 data["_read_as"] = speech
+                data["_alts"] = [str((a.get("text") if isinstance(a, dict) else a) or "") for a in alternatives or []][:4]
                 print(f"[Brain] {label}:{model} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
                 return data
             print(f"[Brain] {label}:{model} returned unusable JSON")

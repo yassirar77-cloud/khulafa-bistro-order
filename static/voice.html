@@ -280,7 +280,8 @@ const NOISE_LIMIT = 3;
 let inCancelMode = false; // true when waiting for cancel selection
 let orderNote = '';       // whole-order remark ("semua bungkus")
 let waiterState = {};     // Aisha's conversation memory (suggestions made, read-back pending...)
-let confirmTapped = false;
+let voiceCut = false;          // a tap on Confirm cut Aisha's sentence short: the rest of it is not played
+let voiceDone = null;          // ends the sound that is playing now
 
 // ===== BARGE-IN STATE =====
 let bargeInAudioCtx = null;
@@ -307,6 +308,7 @@ function startSession() {
 
 async function initChat() {
   noiseStreak = 0; tapMode = false;        // a new customer starts with the phone listening
+  pendingTranscript = null; voiceCut = false;   // and with nothing left over from the customer before
   setStatus('Menghubungi Aisha...');
   addTypingIndicator();
   initSpeechRecognition();
@@ -665,15 +667,32 @@ async function sendOrder(body) {
 }
 
 // ===== PROCESS MESSAGE =====
-async function processMessage(text, alternatives) {
+// One turn at a time. What is said or tapped while Aisha is busy waits and is handled as soon as she is done,
+// whichever way her turn ends. A tap on Confirm Order is never replaced by words the microphone picks up
+// after it, and words the microphone picks up never borrow a tap that was meant to send the order.
+async function processMessage(text, alternatives, opts) {
   if (!text || text.length < 2) return;
-
-  // If already processing, save transcript for after
+  const confirmed = !!(opts && opts.confirmed);
   if (isProcessing) {
-    pendingTranscript = { text, alternatives };
+    if (confirmed || !(pendingTranscript && pendingTranscript.confirmed)) {
+      pendingTranscript = { text, alternatives, confirmed };
+    }
     return;
   }
+  try {
+    await handleTurn(text, alternatives, confirmed);
+  } finally {
+    const queued = pendingTranscript;
+    pendingTranscript = null;
+    const sent = document.getElementById('orderSent').classList.contains('show');
+    if (queued && !sent && !isProcessing) {
+      processMessage(queued.text, queued.alternatives, { confirmed: queued.confirmed });
+    }
+  }
+}
 
+async function handleTurn(text, alternatives, confirmed) {
+  voiceCut = false;
   isProcessing = true;
   setMicState('processing');
   setStatus('Memproses...');
@@ -690,7 +709,7 @@ async function processMessage(text, alternatives) {
     };
 
     payload.state = waiterState;
-    if (confirmTapped) { payload.confirmed = true; confirmTapped = false; }
+    if (confirmed) payload.confirmed = true;
 
     // weak restaurant wifi: give up after 25 s instead of spinning forever
     const ctl = new AbortController();
@@ -882,7 +901,10 @@ async function processMessage(text, alternatives) {
       isProcessing = false;
       setMicState('idle');
       setStatus('Bersedia');
-      if (noteNoise(data)) { pendingTranscript = null; return; }   // too noisy: wait for a tap on the microphone
+      if (noteNoise(data)) {            // too noisy: wait for a tap on the microphone (a tap on Confirm still counts)
+        if (pendingTranscript && !pendingTranscript.confirmed) pendingTranscript = null;
+        return;
+      }
       setTimeout(() => resumeMic(), 800);
       return;
     }
@@ -1005,14 +1027,7 @@ async function processMessage(text, alternatives) {
   setMicState('idle');
   setStatus('Bersedia');
 
-  // Process any speech that came in while we were busy
-  if (pendingTranscript) {
-    const queued = pendingTranscript;
-    pendingTranscript = null;
-    processMessage(queued.text, queued.alternatives);
-    return;
-  }
-
+  // (anything said or tapped while we were busy is handled by processMessage, right after this)
   setTimeout(() => { if (!shouldListen && !isProcessing && !isPlaying) resumeMic(); }, 800);
 }
 
@@ -1020,8 +1035,19 @@ async function processMessage(text, alternatives) {
 async function confirmOrder() {
   document.querySelectorAll('.order-card').forEach(c => c.remove());
   pauseMic();
-  confirmTapped = true;
-  await processMessage('confirm pesanan', []);
+  stopVoice();                 // the customer has decided: Aisha stops talking and the order goes
+  setStatus('Menghantar pesanan...');
+  await processMessage('confirm pesanan', [], { confirmed: true });
+}
+
+function stopVoice() {
+  voiceCut = true;
+  window._bargeInAborted = true;
+  if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
+  if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+  isPlaying = false;
+  try { document.getElementById('waveform').classList.remove('active'); } catch (e) {}
+  if (voiceDone) { const done = voiceDone; voiceDone = null; done(); }
 }
 
 function addMore() {
@@ -1178,6 +1204,7 @@ function showDisambiguationButtons(disambiguateData) {
 
 // ===== AUDIO PLAYBACK =====
 async function playAudioSequence(matches, ttsNames) {
+  if (voiceCut) { isPlaying = false; return; }
   isPlaying = true;
   window._bargeInAborted = false;
   setStatus('Aisha bercakap...');
@@ -1214,20 +1241,35 @@ function playSingleAudio(url) {
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
     const a = new Audio(url);
     currentAudio = a;
-    a.onended = () => { currentAudio = null; resolve(); };
-    a.onerror = () => { currentAudio = null; resolve(); };
+    voiceDone = resolve;
+    a.onended = () => { currentAudio = null; voiceDone = null; resolve(); };
+    a.onerror = () => { currentAudio = null; voiceDone = null; resolve(); };
     a.play().catch(resolve);
   });
 }
 
 function speakTTS(text) {
   return new Promise(resolve => {
-    if (!window.speechSynthesis) { resolve(); return; }
+    if (!window.speechSynthesis || voiceCut) { resolve(); return; }
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(guard);
+      if (voiceDone === done) voiceDone = null;
+      resolve();
+    };
+    // a phone whose voice never reports that it finished must not leave Aisha stuck
+    const guard = setTimeout(() => {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      done();
+    }, 2500 + 90 * String(text).length);
+    voiceDone = done;
     const utt = new SpeechSynthesisUtterance(text);
     utt.lang = 'ms-MY';
     utt.rate = 1;
-    utt.onend = resolve;
-    utt.onerror = resolve;
+    utt.onend = done;
+    utt.onerror = done;
     window.speechSynthesis.speak(utt);
   });
 }

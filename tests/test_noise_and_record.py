@@ -85,7 +85,7 @@ def test_noise_is_never_called_not_on_the_menu(shop, noise):
     order = [line(shop, "roti canai")]
     r = turn(shop, f"{noise} roti canai satu lagi", {"ops": [{"op": "add", "item": "roti canai", "qty": 1, "notes": []}],
                                                     "unmatched": [noise]}, order)
-    assert "tak ada dalam menu" not in r["text"] and not r.get("speak")
+    assert "tak ada dalam menu" not in r["text"] and "tak ada dalam menu" not in (r.get("speak") or "")
     assert got(r) == [("roti canai", 2, [])]
 
 
@@ -162,7 +162,8 @@ def test_a_first_order_is_read_back_as_before():
 def test_the_customer_page_waits_for_a_tap_after_three_noise_turns():
     html = open("static/voice.html").read()
     assert "const NOISE_LIMIT = 3;" in html and "function noteNoise(data)" in html
-    assert "if (noteNoise(data)) { pendingTranscript = null; return; }" in html
+    assert "if (noteNoise(data)) {" in html
+    assert "if (pendingTranscript && !pendingTranscript.confirmed) pendingTranscript = null;" in html   # a Confirm tap is kept
     assert "Bising di sini. Tekan butang mikrofon" in html
     assert "if (!data.noise || noiseStreak === 0) addAiMsg(reply);" in html   # the hint is not repeated after every noise
 
