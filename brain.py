@@ -15,6 +15,7 @@ import json
 import os
 import re
 import time
+from difflib import SequenceMatcher
 from functools import lru_cache
 
 import hearing
@@ -327,6 +328,159 @@ def exact_names_win(data, speech, alternatives=None):
     return data
 
 
+def _heard_words(speech, alternatives=None):
+    """Every word the phone heard: the sentence, its other possible hearings, and the menu's spelling of them."""
+    heard = set()
+    for text in [speech] + [(a.get("text") if isinstance(a, dict) else a) for a in alternatives or []]:
+        toks = hearing.words(str(text or ""))
+        heard |= set(toks) | set(hearing.as_menu_words(toks))
+    if heard & hearing.ICE_WORDS:
+        heard.add("ais")
+    if heard & hearing.HOT_WORDS:
+        heard.add("panas")
+    return heard
+
+
+def _sounds_like_one_of(word, heard):
+    w = hearing.sound(word)
+    return any(len(h) >= 3 and SequenceMatcher(None, w, hearing.sound(h), autojunk=False).ratio() >= 0.72 for h in heard)
+
+
+def no_unsaid_words(data, speech, alternatives=None):
+    """"maggi goreng tak nak sayur" written as "maggi goreng pattaya" (RM3 more), "teh" written as "teh ais":
+    when the menu has the item exactly as the customer said it, a word they never said is not added to it."""
+    said = hearing.said_items(speech)
+    if not said:
+        return data
+    heard = _heard_words(speech, alternatives)
+    hinted = {name for _, name in hearing.hints(speech)}
+    for o in data.get("ops") or []:
+        if o.get("op") not in ("add", "replace"):
+            continue
+        field = "with" if o.get("op") == "replace" else "item"
+        x = _key(o.get(field))
+        if not x or x in said or x in hinted:
+            continue                                  # said as written, or it sounds like what was said
+        unsaid = [w for w in x.split() if w not in heard]
+        if not unsaid or any(_sounds_like_one_of(w, heard) for w in unsaid):
+            continue                                  # a mis-heard word is the AI's to settle
+        y = " ".join(w for w in x.split() if w in heard)
+        if y in MENU and y in said:
+            print(f"[Brain] AI wrote '{x}' but the customer only said '{y}': using '{y}'")
+            o[field] = y
+            continue
+        # "maggi goreng" was said and the AI wrote "mee goreng mamak": a dish that WAS said word for word is
+        # missing from the result, and it holds every word of the AI's dish that the customer did say
+        chosen = {_key(p.get(f)) for p in data.get("ops") or [] for f in ("item", "with") if p.get(f)}
+        said_of_x = set(x.split()) & heard
+        fits = [m for m in said if m not in chosen and len(m.split()) >= 2 and said_of_x and said_of_x <= set(m.split())]
+        if len(fits) == 1:
+            print(f"[Brain] AI wrote '{x}' but the customer said '{fits[0]}': using '{fits[0]}'")
+            o[field] = fits[0]
+    return data
+
+
+def not_a_new_dish(data, speech, order):
+    """The customer repeats "nasi goreng ayam" (already ordered as nasi goreng ayam mamak) and the AI adds
+    "ayam goreng" from the same words: words that name a dish already on the order are not a different,
+    new dish. Only when the new dish was not itself said word for word."""
+    ops = data.get("ops") or []
+    if not order or not any(o.get("op") == "add" for o in ops):
+        return data
+    toks = hearing.as_menu_words(hearing.words(speech))
+    said = hearing.said_items(speech)
+    hinted = {name for _, name in hearing.hints(speech)}
+    about = {}                                        # word position -> the ordered dish it names
+    for l in order:
+        name = str(l.get("name", "")).lower().split()
+        for i in range(len(toks)):
+            n = 0
+            while n < len(name) and i + n < len(toks) and toks[i + n] == name[n]:
+                n += 1
+            if n >= 2:
+                about.update({i + k: " ".join(name) for k in range(n)})
+    if not about:
+        return data
+    keep = []
+    for o in ops:
+        x = _key(o.get("item")) if o.get("op") == "add" else None
+        if x and len(x.split()) >= 2 and x not in said and x not in hinted:
+            spots = [[i for i, t in enumerate(toks) if t == w] for w in x.split()]
+            owners = {about.get(i) for where in spots for i in where}
+            if all(spots) and None not in owners and x not in owners:
+                print(f"[Brain] '{x}' was made from the words of {sorted(owners)}, already on the order: not added")
+                continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
+_ASKING = {"berapa", "harga", "ada", "apa", "apakah", "mana", "ke", "kah", "ka", "tak", "boleh", "macam", "bila",
+           "kenapa", "siapa", "how", "what", "which", "price", "much", "is", "are", "do", "does", "can", "got"}
+
+
+def named_dish_is_an_order(data, speech):
+    """"... manis maggi goreng ayam" answered as a question about the dish: a dish named word for word, in a
+    sentence with no asking word at all, is an order - it is written down."""
+    if data.get("intent") != "question" or data.get("ops") or "?" in str(speech):
+        return data
+    if set(hearing.words(speech)) & _ASKING:
+        return data
+    named = [y for y in hearing.said_items(speech) if len(y.split()) >= 2]
+    if named:
+        print(f"[Brain] no question was asked and {named} was named: written as an order")
+        data["ops"] = [{"op": "add", "item": y, "qty": 1, "notes": []} for y in named]
+        data["intent"], data["answer"] = "order", None
+    return data
+
+
+# without one of these the customer did not ask for anything to be taken off or swapped
+_CHANGE_WORDS = {
+    "tukar", "tukarkan", "ganti", "gantikan", "change", "replace", "switch", "instead", "jadi", "jadikan", "buat",
+    "bukan", "salah", "silap", "tersalah", "tersilap", "betulkan", "sepatutnya", "patutnya", "upgrade",
+    "cancel", "kensel", "batal", "batalkan", "buang", "remove", "delete", "padam", "tolak", "kurangkan", "minus",
+    "taknak", "takjadi", "jangan", "sorry", "maaf", "eh",
+}
+_CHANGE_PAIRS = {"tak jadi", "tak nak", "tak mahu", "tak mau", "tak payah", "x jadi", "x nak", "x mahu", "tarik balik"}
+
+
+def _asks_for_a_change(speech, alternatives=None):
+    for text in [speech] + [(a.get("text") if isinstance(a, dict) else a) for a in alternatives or []]:
+        toks = hearing.words(str(text or ""))
+        if set(toks) & _CHANGE_WORDS or any(" ".join(toks[i:i + 2]) in _CHANGE_PAIRS for i in range(len(toks) - 1)):
+            return True
+    return False
+
+
+def changes_need_a_word(data, speech, alternatives=None, asked=None):
+    """The customer repeats "nasi goreng ayam, teh o panas" and the AI swaps the nasi goreng for ayam goreng:
+    nothing is taken off the order, and nothing is swapped, unless the customer used a word that asks
+    for it (tukar, ganti, cancel, buang, tak jadi, tak nak, bukan, salah ...)."""
+    ops = data.get("ops") or []
+    if not any(o.get("op") in ("remove", "replace", "clear") for o in ops):
+        return data
+    if "wrong" in str(asked or "").lower() or _asks_for_a_change(speech, alternatives):
+        return data                                   # they asked, or Aisha just asked which item is wrong
+    said = hearing.said_items(speech)
+    keep = []
+    for o in ops:
+        kind = o.get("op")
+        if kind in ("remove", "clear"):
+            print(f"[Brain] '{kind}' with no word asking for it: the order is left as it is")
+            continue
+        if kind == "replace":
+            new, old = _key(o.get("with")), _key(o.get("item"))
+            if new and new in said and old not in said:
+                print(f"[Brain] '{new}' was said with no word asking for a swap: added, '{old}' stays")
+                keep.append({"op": "add", "item": new, "qty": o.get("qty") or 1, "notes": o.get("notes") or []})
+            else:
+                print(f"[Brain] swap '{old}' -> '{new}' with no word asking for it: the order is left as it is")
+            continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
 _MORE_WORDS = hearing.NUMBER_WORDS | {"lagi", "tambah", "baru", "another", "more", "extra"}
 
 
@@ -354,9 +508,10 @@ def same_item_again(data, speech, order):
     return data
 
 
-def check(data, speech, alternatives, order):
+def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
+    data = named_dish_is_an_order(data, speech)                    # a dish named plainly is written down
     # an "item" that is not on the menu is not an item: it is judged below as a side request or a missing dish
     heard = set(hearing.words(speech)) | set(hearing.as_menu_words(hearing.words(speech)))
     said_items = hearing.said_items(speech)
@@ -390,6 +545,9 @@ def check(data, speech, alternatives, order):
             keep.append(o)
     data["ops"] = keep
     data = no_stand_ins(data, speech, alternatives)                 # never a substitute for a dish we lack
+    data = no_unsaid_words(data, speech, alternatives)             # never a word the customer did not say
+    data = changes_need_a_word(data, speech, alternatives, asked)  # nothing removed or swapped unasked
+    data = not_a_new_dish(data, speech, order)                     # repeating a dish is not ordering another
     data = exact_names_win(data, speech, alternatives)             # names said word for word win
     data = repair(data, speech)                                    # a note that names an item is an item
     data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
@@ -408,6 +566,12 @@ BUDGET_S = float(os.getenv("BRAIN_BUDGET", "11"))       # longest wait for all m
 def understand(speech, alternatives, order, asked, clients):
     """clients: list of (label, openai_client, model). First one that answers wins.
     Returns the parsed dict, or None if no AI could be reached in time."""
+    heard_as = speech
+    speech = hearing.fix(speech)                                   # known mishearings put right first
+    alternatives = [dict(a, text=hearing.fix(a.get("text"))) if isinstance(a, dict) else hearing.fix(a)
+                    for a in alternatives or []]
+    if speech != heard_as:
+        print(f"[Hearing] '{heard_as}' read as '{speech}'")
     user = build_user_prompt(speech, alternatives, order, asked)
     started = time.monotonic()
     for label, client, model in clients:
@@ -427,7 +591,7 @@ def understand(speech, alternatives, order, asked, clients):
             )
             data = _parse(resp.choices[0].message.content)
             if data is not None:
-                data = check(data, speech, alternatives, order)
+                data = check(data, speech, alternatives, order, asked)
                 data["_by"] = f"{label}:{model}"
                 print(f"[Brain] {label}:{model} '{speech}' -> {json.dumps({k: v for k, v in data.items() if k != '_by'}, ensure_ascii=False)}")
                 return data

@@ -45,3 +45,27 @@ def test_android_app_download(client):
     assert r.content[:2] == b"PK" and len(r.content) > 10000
     assert client.get("/apps/qr/apk.png").headers["content-type"] == "image/png"
     assert "/download/khulafa-cashier.apk" in client.get("/apps").text
+
+
+# ── 16 Dec live log: the only "not found" lines were phones asking for the page icon ──
+@pytest.mark.parametrize("path", ["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"])
+def test_page_icons_are_found(client, path):
+    r = client.get(path)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and len(r.content) > 500
+
+
+def test_screens_stop_asking_while_the_pin_box_is_open():
+    """A new tablet used to ask for orders every 4 s without a PIN (rows of '401' in the log)."""
+    for page in ("cashier", "dashboard"):
+        html = open(f"static/{page}.html").read()
+        assert "if ($('pinbox').style.display !== 'flex') load();" in html, page
+        assert "setInterval(load," not in html, page
+
+
+def test_what_customers_said_is_for_staff_only(client, monkeypatch):
+    """The record of what customers said to Aisha needs the staff PIN."""
+    monkeypatch.setenv("KDS_PIN", "4321")
+    assert client.get("/api/voice/order-logs").status_code == 401
+    assert client.get("/api/voice/order-logs", headers={"X-KDS-PIN": "0000"}).status_code == 401
+    ok = client.get("/api/voice/order-logs?limit=5", headers={"X-KDS-PIN": "4321"})
+    assert ok.status_code == 200 and "logs" in ok.json()

@@ -38,18 +38,23 @@ _NOT_SUBJECT = _NOT_OBJECT | _MORE | {"tak", "nak", "manis", "biasa"}
 _ITEM_MAY_CARRY = {"tambah", "extra", "bungkus", "tapau", "kosong"}
 
 
-def _item_starts(tokens, j, heard_starts):
-    """Do the words from j on name a menu item (so this is ordering or cancelling, not a remark)?"""
+def _item_starts(tokens, j, heard_starts, on_order=()):
+    """Do the words from j on name a menu item (so this is ordering or cancelling, not a remark)?
+    Some menus sell an ingredient on its own ("sayur", "limau", "halia"): after "tak nak" / "kurang" that
+    one word is a remark about the dish ("maggi goreng tak nak sayur") unless it is on the order itself."""
     if j in heard_starts:
         return True
     for k in range(4, 0, -1):
-        if j + k <= len(tokens) and " ".join(hearing.as_menu_words(tokens[j:j + k])) in MENU:
-            return True
+        if j + k <= len(tokens):
+            name = " ".join(hearing.as_menu_words(tokens[j:j + k]))
+            if name in MENU and not (k == 1 and name in _FOODISH and name not in on_order):
+                return True
     return False
 
 
-def requests(speech):
-    """Requests of a common shape in the transcript: [(position, text, key word, trigger)]."""
+def requests(speech, on_order=()):
+    """Requests of a common shape in the transcript: [(position, text, key word, trigger)].
+    on_order: names of the items already ordered (an ingredient that is itself ordered can be cancelled)."""
     t = hearing.words(speech)
     heard_starts = set()
     joined = " ".join(t)
@@ -63,9 +68,11 @@ def requests(speech):
         neg = 2 if two in _NEG2 else 1 if t[i] in _NEG1 else 0
         if neg and i + neg < len(t):
             j = i + neg
-            if t[j] not in _NOT_OBJECT and not _item_starts(t, j, heard_starts):
+            if t[j] not in _NOT_OBJECT and not _item_starts(t, j, heard_starts, on_order):
                 end = j + 1
-                if end < len(t) and t[end] in _BOOST:
+                starts_next = end + 1 < len(t) and t[end] in _MORE and t[end + 1] not in _NOT_OBJECT \
+                    and t[end + 1] not in _AFTER          # "tak nak sayur, kurang pedas": two requests
+                if end < len(t) and t[end] in _BOOST and not starts_next:
                     end += 1
                 out.append((i, " ".join(t[i:end]), t[j], "neg"))
                 used.update(range(i, end))
@@ -73,12 +80,14 @@ def requests(speech):
                 continue
         if t[i] in _MORE and i + 1 < len(t) and i not in used:
             j = i + 1
-            if t[j] not in _NOT_OBJECT and t[j] not in _AFTER and not _item_starts(t, j, heard_starts):
+            if t[j] not in _NOT_OBJECT and t[j] not in _AFTER and not _item_starts(t, j, heard_starts, on_order):
                 out.append((i, " ".join(t[i:j + 1]), t[j], t[i]))
                 used.update((i, j))
                 i = j + 1
                 continue
-        if t[i] in _AFTER and i > 0 and i not in used and (i - 1) not in used and t[i - 1] not in _NOT_SUBJECT:
+        doubled = i + 1 < len(t) and t[i + 1] == t[i]         # "kurang-kurang manis": the next one carries it
+        if t[i] in _AFTER and i > 0 and i not in used and (i - 1) not in used and t[i - 1] not in _NOT_SUBJECT \
+                and not doubled:
             if t[i - 1] in _STRONG:
                 out.append((i - 1, " ".join(t[i - 1:i + 1]), t[i - 1], t[i - 1]))
             else:
@@ -124,7 +133,7 @@ def keep_requests(data, speech, order):
     item_ops = [o for o in ops if o.get("op") in ("add", "note", "set_qty", "replace")]
     if not item_ops and (data.get("answer_to_aisha") or not order):
         return data                                   # an answer to Aisha, or nothing to write it on
-    said = requests(speech)
+    said = requests(speech, {str(l.get("name", "")).lower() for l in order or []})
     if not said:
         return data
 

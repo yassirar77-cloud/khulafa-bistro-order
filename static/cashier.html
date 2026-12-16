@@ -196,7 +196,7 @@
 
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString('ms-MY', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur'}), 1000);
   $('sndwarn').onclick = () => { unlock(); bell(2); setTimeout(remind, 300); };
-  setInterval(load, 4000);
+  setInterval(() => { if ($('pinbox').style.display !== 'flex') load(); }, 4000);   // no asking while the PIN box is open
   setInterval(remind, 5000);
   paintSnd();
   fetch('/api/kds/config').then(r => r.json()).then(cfg => {

@@ -268,6 +268,7 @@ def _which_wrong(order, state):
     """The customer says the order is wrong but not what: ask, and keep everything as it is."""
     if not order:
         return _reply(_base(order), ["ask_order"], _txt("ask_order"), state, action="none")
+    state["fixing"] = True                           # the next sentence names what to correct
     return _reply(_base(order), ["which_one"], FIX_TEXT, state, action="sync", fixing=True)
 
 
@@ -292,6 +293,7 @@ def before(speech, order, state, confirmed=False):
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
     state.pop("unclear_n", None)
+    state.pop("fixing", None)
 
     if ans == "wrong":
         says_wrong = re.search(r"\b(salah|silap|wrong|betul|right)\b", _key(speech))
@@ -458,7 +460,33 @@ def asked(state):
         return "Nak tambah minuman? / Nak minum apa?"
     if state.get("awaiting") == "confirm":
         return "Read the whole order back and asked: Betul ke pesanan ni?"
+    if state.get("fixing"):
+        return "The customer said the order is wrong. Asked: which item is wrong? (they now name what to correct)"
     return None
+
+
+# a longer sentence still counts as "yes" to a suggestion only when it is made of words like these
+_YES_FIRST = {"ya", "yes", "yup", "yeah", "haah", "aah", "ok", "okay", "okey", "boleh", "jom", "sure", "can", "betul", "set"}
+_YES_WORDS = _YES_FIRST | {
+    "ye", "yea", "ha", "ah", "bole", "nak", "mahu", "mau", "jadi", "on", "bagi", "kasi", "beri", "tambah", "upgrade",
+    "tukar", "ambil", "try", "cuba", "satu", "lah", "la", "je", "jer", "tu", "itu", "ni", "yang", "juga", "pun",
+    "please", "pls", "terima", "kasih", "thanks", "thank", "you", "tq", "baik", "bagus", "good", "sedap", "best",
+    "lagi", "saya", "aku", "kami", "kita", "dik", "kak", "bang", "boss", "bos", "besar", "jumbo", "sekali", "k",
+    "kalau", "macam", "gitu", "dengan", "sama", "dan", "puas",
+}
+
+
+def says_yes(speech, offer):
+    """Is this sentence really a yes to the suggestion? "boleh juga, bagi yang jumbo" is; "saya mahu order
+    boleh" is not - a suggestion changes the bill, so it is only taken on a clear yes."""
+    words = re.findall(r"[a-z0-9]+", str(speech or "").lower())
+    if not words:
+        return True                                 # nothing to judge by: the AI's reading stands
+    start = [w for w in words if w not in ("saya", "aku", "kami", "ha", "eh", "em", "hmm")]
+    if start and start[0] in _YES_FIRST:
+        return True
+    about = set(str(offer.get("offer") or "").split()) | set(str(offer.get("trigger") or "").split())
+    return all(w in _YES_WORDS or w in about for w in words)
 
 
 def _accept_offer(order, offer):
@@ -484,6 +512,7 @@ def respond(understood, order, state, speech):
     offer = state.pop("offer", None)
     awaiting = state.pop("awaiting", None)
     unclear_n = state.pop("unclear_n", 0)
+    fixing = state.pop("fixing", None)
     ans = understood.get("answer_to_aisha")
     intent = understood.get("intent")
     changes = []
@@ -494,7 +523,15 @@ def respond(understood, order, state, speech):
             state["offer"] = offer
         if awaiting:
             state["awaiting"] = awaiting
+        if fixing:
+            state["fixing"] = True
 
+    if offer and ans == "yes" and not says_yes(speech, offer):
+        # the AI read a yes into a sentence that was about something else: nothing is added to the bill
+        print(f"[Waiter] '{speech}' is not a clear yes to the suggestion '{offer.get('offer')}': not added")
+        ans, offer = None, None
+        if not understood.get("ops") and intent in ("order", "unclear", None):
+            intent = "other"
     if offer and ans == "yes":
         order, new = _accept_offer(order, offer)
         changes.append({"kind": "added", "line": new})
