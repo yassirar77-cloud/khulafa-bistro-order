@@ -21,7 +21,7 @@ BRANCHES = {
     "bistro": {"name": "Khulafa Bistro", "pos": "BISTRO7", "menu": "menu_pos.json", "tables": (1, 90)},
     "vista": {"name": "Khulafa Vista Alam", "pos": "VISTA", "menu": "menus/vista.json", "tables": (13, 37)},
     "sek6": {"name": "Restoran Hj Sharfuddin Sek 6", "pos": "SEK6", "menu": "menus/sek6.json", "tables": (17, 51)},
-    "jakel": {"name": "Nasi Kandar Khulafa Jakel", "pos": "JAKEL", "menu": "menus/jakel.json", "tables": (1, 23)},
+    "jakel": {"name": "Nasi Kandar Khulafa Sek 7", "pos": "JAKEL", "menu": "menus/jakel.json", "tables": (1, 23)},
 }
 
 
