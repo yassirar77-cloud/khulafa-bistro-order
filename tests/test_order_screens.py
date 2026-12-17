@@ -183,4 +183,5 @@ def test_menu_follows_pos_price_list():
         assert MENU[key]["price"] == row["price"] > 0
         assert MENU[key]["pos_name"] == row["pos_name"]
     assert MENU["roti canai"]["price"] == 1.70
-    assert MENU["teh o ais"]["pos_name"] == "Teh O Ais ( T )"
+    assert MENU["teh o ais"]["pos_name"] == "Teh O Ais" and MENU["teh o ais"]["price"] == 2.20      # at the table
+    assert MENU["teh o ais"]["takeaway_pos_name"] == "Teh O Ais ( T )" and MENU["teh o ais"]["takeaway_price"] == 2.50

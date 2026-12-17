@@ -128,22 +128,28 @@
 "popularity": 0
 },
 "barli ais": {
-"price": 2.8,
-"pos_name": "Barli Ais ( T )",
+"price": 2.3,
+"pos_name": "Barli Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "Barli Ais ( T )",
+"takeaway_price": 2.8
 },
 "barli lemon ais": {
-"price": 4.3,
-"pos_name": "Barli Lemon Ais ( T )",
+"price": 4.0,
+"pos_name": "Barli Lemon Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Barli Lemon Ais ( T )",
+"takeaway_price": 4.3
 },
 "barli limau ais": {
-"price": 3.1,
-"pos_name": "Barli Limau Ais ( T )",
+"price": 2.6,
+"pos_name": "Barli Limau Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Barli Limau Ais ( T )",
+"takeaway_price": 3.1
 },
 "barli limau panas": {
 "price": 2.6,
@@ -448,10 +454,12 @@
 "popularity": 1
 },
 "halia ais": {
-"price": 2.8,
-"pos_name": "Halia Ais ( T )",
+"price": 1.8,
+"pos_name": "Halia Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Halia Ais ( T )",
+"takeaway_price": 2.8
 },
 "halia panas": {
 "price": 1.5,
@@ -460,22 +468,28 @@
 "popularity": 0
 },
 "hi goat": {
-"price": 4.5,
-"pos_name": "Hi Goat ( T )",
+"price": 4.0,
+"pos_name": "Hi Goat",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Hi Goat ( T )",
+"takeaway_price": 4.5
 },
 "honey lemon": {
 "price": 4.0,
 "pos_name": "Honey Lemon",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_price": 4.5,
+"takeaway_pos_name": "Honey Lemon( T )"
 },
 "honey lemon ais": {
-"price": 4.5,
-"pos_name": "Honey Lemon Ais( T )",
+"price": 4.0,
+"pos_name": "Honey Lemon Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Honey Lemon Ais( T )",
+"takeaway_price": 4.5
 },
 "horlicks": {
 "price": 3.5,
@@ -486,10 +500,12 @@
 "takeaway_pos_name": "Horlicks ( T )"
 },
 "horlicks ais": {
-"price": 4.5,
-"pos_name": "Horlicks Ais ( T )",
+"price": 4.0,
+"pos_name": "Horlicks Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "Horlicks Ais ( T )",
+"takeaway_price": 4.5
 },
 "horlicks ais jumbo": {
 "price": 8.0,
@@ -501,7 +517,9 @@
 "price": 3.2,
 "pos_name": "Horlicks O",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_price": 4.2,
+"takeaway_pos_name": "Horlicks O ( T )"
 },
 "ikan goreng": {
 "price": 8.0,
@@ -590,16 +608,20 @@
 "takeaway_pos_name": "Kopi ( T )"
 },
 "kopi ais": {
-"price": 2.8,
-"pos_name": "Kopi Ais ( T )",
+"price": 2.5,
+"pos_name": "Kopi Ais",
 "category": "drink",
-"popularity": 3
+"popularity": 3,
+"takeaway_pos_name": "Kopi Ais ( T )",
+"takeaway_price": 2.8
 },
 "kopi c": {
 "price": 2.2,
 "pos_name": "Kopi C",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_price": 3.0,
+"takeaway_pos_name": "Kopi C ( T )"
 },
 "kopi c ais": {
 "price": 3.0,
@@ -616,10 +638,12 @@
 "takeaway_pos_name": "Kopi Jantan( T )"
 },
 "kopi jantan ais": {
-"price": 4.3,
-"pos_name": "Kopi Jantan Ais( T )",
+"price": 4.0,
+"pos_name": "Kopi Jantan Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Kopi Jantan Ais( T )",
+"takeaway_price": 4.3
 },
 "kopi o": {
 "price": 1.7,
@@ -630,16 +654,20 @@
 "takeaway_pos_name": "Kopi O ( T )"
 },
 "kopi o ais": {
-"price": 2.5,
-"pos_name": "Kopi O Ais ( T )",
+"price": 2.2,
+"pos_name": "Kopi O Ais",
 "category": "drink",
-"popularity": 2
+"popularity": 2,
+"takeaway_pos_name": "Kopi O Ais ( T )",
+"takeaway_price": 2.5
 },
 "kopi o halia": {
-"price": 2.8,
-"pos_name": "Kopi O Halia( T )",
+"price": 2.0,
+"pos_name": "Kopi O Halia",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Kopi O Halia( T )",
+"takeaway_price": 2.8
 },
 "kopi o limau ais": {
 "price": 2.8,
@@ -734,10 +762,12 @@
 "popularity": 0
 },
 "lemon ais": {
-"price": 4.0,
-"pos_name": "Lemon Ais ( T )",
+"price": 3.5,
+"pos_name": "Lemon Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "Lemon Ais ( T )",
+"takeaway_price": 4.0
 },
 "lemon panas": {
 "price": 3.5,
@@ -758,10 +788,12 @@
 "popularity": 0
 },
 "limau ais": {
-"price": 2.5,
-"pos_name": "Limau Ais ( T )",
+"price": 2.0,
+"pos_name": "Limau Ais",
 "category": "drink",
-"popularity": 6
+"popularity": 6,
+"takeaway_pos_name": "Limau Ais ( T )",
+"takeaway_price": 2.5
 },
 "limau ais jumbo": {
 "price": 5.0,
@@ -770,10 +802,12 @@
 "popularity": 0
 },
 "limau asam ais": {
-"price": 3.0,
-"pos_name": "Limau Asam Ais (t)",
+"price": 2.8,
+"pos_name": "Limau Asam Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Limau Asam Ais (t)",
+"takeaway_price": 3.0
 },
 "limau panas": {
 "price": 2.0,
@@ -782,10 +816,12 @@
 "popularity": 1
 },
 "lychee ais": {
-"price": 4.5,
-"pos_name": "Lychee Ais (t)",
+"price": 4.0,
+"pos_name": "Lychee Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Lychee Ais (t)",
+"takeaway_price": 4.5
 },
 "maggi goreng": {
 "price": 6.0,
@@ -958,10 +994,12 @@
 "takeaway_pos_name": "Milo ( T )"
 },
 "milo ais": {
-"price": 4.1,
-"pos_name": "Milo Ais ( T )",
+"price": 3.6,
+"pos_name": "Milo Ais",
 "category": "drink",
-"popularity": 13
+"popularity": 13,
+"takeaway_pos_name": "Milo Ais ( T )",
+"takeaway_price": 4.1
 },
 "milo ais jumbo": {
 "price": 8.0,
@@ -990,10 +1028,12 @@
 "takeaway_pos_name": "Milo O ( T )"
 },
 "milo o ais": {
-"price": 3.5,
-"pos_name": "Milo O Ais( T )",
+"price": 3.3,
+"pos_name": "Milo O Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Milo O Ais( T )",
+"takeaway_price": 3.5
 },
 "milo panas": {
 "price": 3.1,
@@ -1276,10 +1316,12 @@
 "takeaway_pos_name": "Nescafe( T )"
 },
 "nescafe ais": {
-"price": 4.1,
-"pos_name": "Nes Cafe Ais( T )",
+"price": 3.6,
+"pos_name": "Nescafe Ais",
 "category": "drink",
-"popularity": 10
+"popularity": 10,
+"takeaway_pos_name": "Nes Cafe Ais( T )",
+"takeaway_price": 4.1
 },
 "nescafe ais jumbo": {
 "price": 8.0,
@@ -1296,10 +1338,12 @@
 "takeaway_pos_name": "Nescafe C( T )"
 },
 "nescafe c ais": {
-"price": 4.3,
-"pos_name": "Nescafe C Ais( T )",
+"price": 3.6,
+"pos_name": "Nescafe C Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Nescafe C Ais( T )",
+"takeaway_price": 4.3
 },
 "nescafe o": {
 "price": 2.8,
@@ -1310,10 +1354,12 @@
 "takeaway_pos_name": "Nescafe O( T )"
 },
 "nescafe o ais": {
-"price": 3.5,
-"pos_name": "Nescafe O Ais( T )",
+"price": 3.3,
+"pos_name": "Nescafe O Ais",
 "category": "drink",
-"popularity": 4
+"popularity": 4,
+"takeaway_pos_name": "Nescafe O Ais( T )",
+"takeaway_price": 3.5
 },
 "nescafe o ais jumbo": {
 "price": 7.5,
@@ -1574,10 +1620,12 @@
 "popularity": 0
 },
 "s bandungais": {
-"price": 3.3,
-"pos_name": "S.bandungais(t)",
+"price": 2.8,
+"pos_name": "Sirap Bandung Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "S.bandungais(t)",
+"takeaway_price": 3.3
 },
 "sayur": {
 "price": 1.55,
@@ -1592,10 +1640,12 @@
 "popularity": 0
 },
 "sirap ais": {
-"price": 2.5,
-"pos_name": "Sirap Ais ( T )",
+"price": 2.0,
+"pos_name": "Sirap Ais",
 "category": "drink",
-"popularity": 2
+"popularity": 2,
+"takeaway_pos_name": "Sirap Ais ( T )",
+"takeaway_price": 2.5
 },
 "sirap ais jumbo": {
 "price": 5.0,
@@ -1616,10 +1666,12 @@
 "popularity": 0
 },
 "sirap limau ais": {
-"price": 2.8,
-"pos_name": "Sirap Limau Ais( T )",
+"price": 2.3,
+"pos_name": "Sirap Limau Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "Sirap Limau Ais( T )",
+"takeaway_price": 2.8
 },
 "sirap limau panas": {
 "price": 2.3,
@@ -1628,10 +1680,12 @@
 "popularity": 0
 },
 "sirap lychee ais": {
-"price": 5.0,
-"pos_name": "Sirap Lychee Ais( T )",
+"price": 4.8,
+"pos_name": "Sirap Lychee Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Sirap Lychee Ais( T )",
+"takeaway_price": 5.0
 },
 "sirap panas": {
 "price": 2.0,
@@ -1652,10 +1706,12 @@
 "popularity": 0
 },
 "susu ais": {
-"price": 2.8,
-"pos_name": "Susu Ais ( T )",
+"price": 2.5,
+"pos_name": "Susu Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Susu Ais ( T )",
+"takeaway_price": 2.8
 },
 "susu halia": {
 "price": 2.0,
@@ -1667,7 +1723,9 @@
 "price": 2.0,
 "pos_name": "Susu Tarik",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_price": 2.8,
+"takeaway_pos_name": "Susu Tarik ( T )"
 },
 "tambah nasi": {
 "price": 1.0,
@@ -1688,10 +1746,12 @@
 "popularity": 1
 },
 "teh ais": {
-"price": 2.8,
-"pos_name": "Teh Ais ( T )",
+"price": 2.5,
+"pos_name": "Teh Ais",
 "category": "drink",
-"popularity": 23
+"popularity": 23,
+"takeaway_pos_name": "Teh Ais ( T )",
+"takeaway_price": 2.8
 },
 "teh ais jumbo": {
 "price": 5.9,
@@ -1720,10 +1780,12 @@
 "takeaway_pos_name": "Teh C ( T )"
 },
 "teh c ais": {
-"price": 3.0,
-"pos_name": "Teh C Ais ( T )",
+"price": 2.5,
+"pos_name": "Teh C Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Teh C Ais ( T )",
+"takeaway_price": 3.0
 },
 "teh c halia": {
 "price": 2.3,
@@ -1740,10 +1802,12 @@
 "takeaway_pos_name": "Teh Halia ( T )"
 },
 "teh halia ais": {
-"price": 3.3,
-"pos_name": "Teh Halia Ais ( T )",
+"price": 2.8,
+"pos_name": "Teh Halia Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Teh Halia Ais ( T )",
+"takeaway_price": 3.3
 },
 "teh halia besar": {
 "price": 2.8,
@@ -1755,7 +1819,9 @@
 "price": 2.3,
 "pos_name": "Teh Khulafa",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_price": 3.3,
+"takeaway_pos_name": "Teh Khulafa ( T )"
 },
 "teh o": {
 "price": 1.7,
@@ -1766,10 +1832,12 @@
 "takeaway_pos_name": "Teh O ( T )"
 },
 "teh o ais": {
-"price": 2.5,
-"pos_name": "Teh O Ais ( T )",
+"price": 2.2,
+"pos_name": "Teh O Ais",
 "category": "drink",
-"popularity": 36
+"popularity": 36,
+"takeaway_pos_name": "Teh O Ais ( T )",
+"takeaway_price": 2.5
 },
 "teh o ais jumbo": {
 "price": 5.0,
@@ -1804,10 +1872,12 @@
 "popularity": 0
 },
 "teh o lemon ais": {
-"price": 4.3,
-"pos_name": "Teh O Lemon Ais( T )",
+"price": 3.8,
+"pos_name": "Teh O Lemon Ais",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_pos_name": "Teh O Lemon Ais( T )",
+"takeaway_price": 4.3
 },
 "teh o lemon panas": {
 "price": 3.8,
@@ -1819,7 +1889,9 @@
 "price": 2.0,
 "pos_name": "Teh O Limau",
 "category": "drink",
-"popularity": 1
+"popularity": 1,
+"takeaway_price": 3.0,
+"takeaway_pos_name": "Teh O Limau ( T )"
 },
 "teh o limau ais": {
 "price": 2.5,
@@ -1830,10 +1902,12 @@
 "takeaway_pos_name": "Teholimauais(t)"
 },
 "teh o lychee ais": {
-"price": 5.2,
-"pos_name": "Teh O Lychee Ais ( T )",
+"price": 4.9,
+"pos_name": "Teh O Lychee Ais",
 "category": "drink",
-"popularity": 0
+"popularity": 0,
+"takeaway_pos_name": "Teh O Lychee Ais ( T )",
+"takeaway_price": 5.2
 },
 "teh tarik": {
 "price": 2.0,
@@ -1844,10 +1918,12 @@
 "takeaway_pos_name": "Teh Tarik ( T )"
 },
 "teholimauais": {
-"price": 3.0,
-"pos_name": "Teholimauais(t)",
+"price": 2.5,
+"pos_name": "Teh O Limau Ais",
 "category": "drink",
-"popularity": 7
+"popularity": 7,
+"takeaway_pos_name": "Teholimauais(t)",
+"takeaway_price": 3.0
 },
 "telur 1/2 masak": {
 "price": 3.2,
