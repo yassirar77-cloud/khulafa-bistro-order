@@ -30,7 +30,7 @@
 "popularity": 2
 },
 "ais batu": {
-"price": 0.8,
+"price": 1.0,
 "pos_name": "Ais Batu",
 "category": "other",
 "popularity": 3
@@ -56,7 +56,7 @@
 "popularity": 0
 },
 "asam boi ais": {
-"price": 2.5,
+"price": 2.7,
 "pos_name": "Asam Boi Ais",
 "category": "drink",
 "popularity": 0
@@ -284,7 +284,7 @@
 "popularity": 0
 },
 "briyani ayam telur": {
-"price": 20.0,
+"price": 14.0,
 "pos_name": "Briyani Ayam Telur",
 "category": "rice",
 "popularity": 0
@@ -382,7 +382,7 @@
 "popularity": 0
 },
 "cham ais": {
-"price": 2.9,
+"price": 3.0,
 "pos_name": "Cham Ais",
 "category": "drink",
 "popularity": 0
@@ -394,13 +394,13 @@
 "popularity": 0
 },
 "cincau": {
-"price": 2.5,
+"price": 2.8,
 "pos_name": "Cincau Ais",
 "category": "drink",
 "popularity": 0
 },
 "cincau ais": {
-"price": 2.5,
+"price": 2.8,
 "pos_name": "Cincau Ais",
 "category": "drink",
 "popularity": 0
@@ -508,7 +508,7 @@
 "takeaway_price": 4.5
 },
 "horlicks ais jumbo": {
-"price": 8.0,
+"price": 8.8,
 "pos_name": "Horlicks Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -558,7 +558,7 @@
 "popularity": 0
 },
 "jumbo extra jus": {
-"price": 7.0,
+"price": 6.5,
 "pos_name": "Jumbo Extra Jus",
 "category": "drink",
 "popularity": 0
@@ -796,7 +796,7 @@
 "takeaway_price": 2.5
 },
 "limau ais jumbo": {
-"price": 5.0,
+"price": 5.5,
 "pos_name": "Limau Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1002,7 +1002,7 @@
 "takeaway_price": 4.1
 },
 "milo ais jumbo": {
-"price": 8.0,
+"price": 8.5,
 "pos_name": "Milo Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1068,7 +1068,7 @@
 "popularity": 0
 },
 "nasi ayam": {
-"price": 8.1,
+"price": 8.0,
 "pos_name": "Nasi Ayam",
 "category": "rice",
 "popularity": 15
@@ -1080,7 +1080,7 @@
 "popularity": 4
 },
 "nasi ayam bawang sayur": {
-"price": 13.15,
+"price": 13.0,
 "pos_name": "Nasi Ayam Bawang Sayur",
 "category": "rice",
 "popularity": 4
@@ -1110,7 +1110,7 @@
 "popularity": 1
 },
 "nasi ayam sayur": {
-"price": 9.1,
+"price": 9.0,
 "pos_name": "Nasi Ayam Sayur",
 "category": "rice",
 "popularity": 15
@@ -1152,7 +1152,7 @@
 "popularity": 1
 },
 "nasi goreng daging": {
-"price": 12.0,
+"price": 11.5,
 "pos_name": "Nasi Goreng Daging",
 "category": "rice",
 "popularity": 0
@@ -1230,7 +1230,7 @@
 "popularity": 9
 },
 "nasi putih": {
-"price": 3.05,
+"price": 2.5,
 "pos_name": "Nasi Putih",
 "category": "rice",
 "popularity": 6
@@ -1242,7 +1242,7 @@
 "popularity": 1
 },
 "nasi sayur": {
-"price": 3.6,
+"price": 3.5,
 "pos_name": "Nasi Sayur",
 "category": "rice",
 "popularity": 3
@@ -1290,7 +1290,7 @@
 "popularity": 0
 },
 "nasi sotong": {
-"price": 11.0,
+"price": 13.5,
 "pos_name": "Nasi Sotong",
 "category": "rice",
 "popularity": 0
@@ -1324,7 +1324,7 @@
 "takeaway_price": 4.1
 },
 "nescafe ais jumbo": {
-"price": 8.0,
+"price": 8.5,
 "pos_name": "Nescafe Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1362,7 +1362,7 @@
 "takeaway_price": 3.5
 },
 "nescafe o ais jumbo": {
-"price": 7.5,
+"price": 7.8,
 "pos_name": "Nescafe O Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1648,7 +1648,7 @@
 "takeaway_price": 2.5
 },
 "sirap ais jumbo": {
-"price": 5.0,
+"price": 5.5,
 "pos_name": "Sirap Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1754,7 +1754,7 @@
 "takeaway_price": 2.8
 },
 "teh ais jumbo": {
-"price": 5.9,
+"price": 6.3,
 "pos_name": "Teh Ais Jumbo",
 "category": "drink",
 "popularity": 0
@@ -1840,13 +1840,13 @@
 "takeaway_price": 2.5
 },
 "teh o ais jumbo": {
-"price": 5.0,
+"price": 5.5,
 "pos_name": "Teh O Ais Jumbo",
 "category": "drink",
 "popularity": 0
 },
 "teh o ais limau jumbo": {
-"price": 5.5,
+"price": 6.3,
 "pos_name": "Teh O Ais Limau Jumbo",
 "category": "drink",
 "popularity": 0
