@@ -102,11 +102,15 @@ def test_only_drinks_with_a_table_button_changed_and_only_downwards(shop):
                                        check=True).stdout)["items"]
     now = json.loads(Path(FILES[shop]).read_text(encoding="utf-8"))["items"]
     assert set(before) == set(now)
+    bistro = json.loads(Path(FILES["bistro"]).read_text(encoding="utf-8"))["items"]
     for k, old in before.items():
         new = now[k]
         if new["price"] == old["price"]:
             assert new["pos_name"] == old["pos_name"], k
             continue
+        was_t = re.search(r"\(\s*t\s*\)", old["pos_name"], re.I)
+        if shop != "bistro" and k in bistro and new["price"] == bistro[k]["price"] and not (was_t and new.get("takeaway_price")):
+            continue                                      # follows Bistro's price (tested below)
         assert old["category"] == "drink" and re.search(r"\(\s*t\s*\)", old["pos_name"], re.I), k
         assert new["takeaway_pos_name"] == old["pos_name"], k
         assert 0 < new["takeaway_price"] - new["price"] <= 1.5 and new["price"] < old["price"], k
@@ -138,7 +142,17 @@ def test_a_drink_with_a_takeaway_price_costs_the_same_in_every_shop():
             if row.get("takeaway_price"):
                 seen.setdefault(name, set()).add((row["price"], row["takeaway_price"]))
     odd = {n: v for n, v in seen.items() if len(v) > 1}
-    assert set(odd) <= {"limau asam ais"}, odd            # Vista's own reports ring it 2.30 at the table
+    assert not odd, odd
+
+
+def test_every_shop_follows_bistros_price_for_what_bistro_also_sells():
+    """The owner, 17 Dec: "Make all shops same price follow Bistro"."""
+    bistro = json.loads(Path(FILES["bistro"]).read_text(encoding="utf-8"))["items"]
+    for shop in SHOPS:
+        rows = json.loads(Path(FILES[shop]).read_text(encoding="utf-8"))["items"]
+        odd = {k: (r["price"], bistro[k]["price"]) for k, r in rows.items() if k in bistro
+               and (r["price"], r.get("takeaway_price")) != (bistro[k]["price"], bistro[k].get("takeaway_price"))}
+        assert set(odd) <= {"nasi goreng ayam mamak"}, (shop, odd)     # Bistro's 10.55 is an average; others stay 10.50
 
 
 def test_something_not_on_the_menu_has_no_price():

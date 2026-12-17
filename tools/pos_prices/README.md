@@ -28,3 +28,9 @@ Cashiers at Bistro, Sek 6 and Sek 7 ring iced drinks on the "( T )" button even 
 show almost only the "( T )" price. Each such drink is now listed with the plain button and price (as rung on the
 plain button in any shop's reports) and the "( T )" button and price as its takeaway price. A "( T )" drink with
 no plain button in any shop's reports is left at its one price.
+
+## The other shops follow Bistro
+
+The owner (17 Dec): "Make all shops same price follow Bistro". Anything a shop sells under the same menu name as
+Bistro is charged Bistro's price (and Bistro's takeaway price). Names Bistro does not sell keep the shop's own price.
+One exception: Bistro's "nasi goreng ayam mamak" is 10.55, an average, so the other shops stay at 10.50.

@@ -42,7 +42,7 @@
 "popularity": 1
 },
 "ais batu": {
-"price": 0.5,
+"price": 1.0,
 "pos_name": "Ais Batu ( T )",
 "category": "other",
 "popularity": 1
@@ -80,7 +80,7 @@
 "popularity": 1
 },
 "asam boi": {
-"price": 2.4,
+"price": 1.9,
 "pos_name": "Asam Boi",
 "category": "drink",
 "popularity": 0
@@ -308,7 +308,7 @@
 "popularity": 0
 },
 "bihun goreng veg": {
-"price": 6.5,
+"price": 5.0,
 "pos_name": "Bihungoreng Veg",
 "category": "noodle",
 "popularity": 0
@@ -404,13 +404,13 @@
 "popularity": 0
 },
 "briyani daging telur": {
-"price": 22.0,
+"price": 16.5,
 "pos_name": "Briyani Daging Telur",
 "category": "rice",
 "popularity": 0
 },
 "briyani ikan": {
-"price": 16.5,
+"price": 15.0,
 "pos_name": "Briyani Ikan",
 "category": "rice",
 "popularity": 0
@@ -508,7 +508,7 @@
 "popularity": 9
 },
 "chappathi cheese a": {
-"price": 4.5,
+"price": 5.0,
 "pos_name": "Chappathi Cheese A",
 "category": "bread",
 "popularity": 0
@@ -520,13 +520,13 @@
 "popularity": 0
 },
 "chappathi telur a": {
-"price": 3.8,
+"price": 4.3,
 "pos_name": "Chappathi Telur A",
 "category": "bread",
 "popularity": 0
 },
 "cincau": {
-"price": 2.5,
+"price": 2.8,
 "pos_name": "Cincau",
 "category": "drink",
 "popularity": 0
@@ -634,7 +634,7 @@
 "popularity": 0
 },
 "hati ayam": {
-"price": 2.65,
+"price": 1.5,
 "pos_name": "Hati Ayam",
 "category": "lauk",
 "popularity": 0
@@ -902,7 +902,7 @@
 "popularity": 0
 },
 "kuey teow goreng daging": {
-"price": 11.5,
+"price": 12.0,
 "pos_name": "Kueyteow G Daging",
 "category": "noodle",
 "popularity": 0
@@ -914,7 +914,7 @@
 "popularity": 1
 },
 "kuey teow goreng seafood": {
-"price": 12.0,
+"price": 14.0,
 "pos_name": "Kueyteow G Seafood",
 "category": "noodle",
 "popularity": 0
@@ -1036,7 +1036,7 @@
 "popularity": 8
 },
 "maggi goreng ayam": {
-"price": 15.0,
+"price": 10.5,
 "pos_name": "Maggi Goreng Ayam",
 "category": "noodle",
 "popularity": 0
@@ -1256,7 +1256,7 @@
 "popularity": 0
 },
 "milo ais tabur": {
-"price": 4.5,
+"price": 5.0,
 "pos_name": "Milo Ais Tabur",
 "category": "drink",
 "popularity": 0
@@ -1400,7 +1400,7 @@
 "popularity": 3
 },
 "naan mozzarella double": {
-"price": 13.0,
+"price": 12.0,
 "pos_name": "Naan Mozarella Dbl",
 "category": "bread",
 "popularity": 0
@@ -1418,7 +1418,7 @@
 "popularity": 0
 },
 "nasi ayam": {
-"price": 8.5,
+"price": 8.0,
 "pos_name": "Nasi Ayam",
 "category": "rice",
 "popularity": 13
@@ -1454,7 +1454,7 @@
 "popularity": 1
 },
 "nasi ayam sayur": {
-"price": 9.25,
+"price": 9.0,
 "pos_name": "Nasi Ayam Sayur",
 "category": "rice",
 "popularity": 10
@@ -1670,7 +1670,7 @@
 "popularity": 1
 },
 "nasi goreng tomyam seafood": {
-"price": 12.5,
+"price": 16.5,
 "pos_name": "Nasi G Tomyam Seafood",
 "category": "rice",
 "popularity": 0
@@ -1700,7 +1700,7 @@
 "popularity": 0
 },
 "nasi goreng veg": {
-"price": 5.5,
+"price": 5.0,
 "pos_name": "Nasi Goreng Veg",
 "category": "rice",
 "popularity": 0
@@ -1742,7 +1742,7 @@
 "popularity": 1
 },
 "nasi sayur": {
-"price": 4.0,
+"price": 3.5,
 "pos_name": "Nasi Sayur",
 "category": "rice",
 "popularity": 1
@@ -1784,7 +1784,7 @@
 "popularity": 0
 },
 "nasi sotong": {
-"price": 12.0,
+"price": 13.5,
 "pos_name": "Nasi Sotong",
 "category": "rice",
 "popularity": 0
@@ -2164,7 +2164,7 @@
 "popularity": 0
 },
 "sayur kobis": {
-"price": 2.5,
+"price": 1.5,
 "pos_name": "Sayur Kobis",
 "category": "lauk",
 "popularity": 0
@@ -2186,7 +2186,7 @@
 "takeaway_pos_name": "S.bandungais(t)"
 },
 "sirap bandung cincau ais": {
-"price": 4.3,
+"price": 4.1,
 "pos_name": "Sirap Bandung Cincau Ais",
 "category": "drink",
 "popularity": 0
@@ -2286,7 +2286,7 @@
 "popularity": 3
 },
 "sup sayur": {
-"price": 7.0,
+"price": 8.5,
 "pos_name": "Sup Sayur",
 "category": "lauk",
 "popularity": 0
@@ -2848,7 +2848,7 @@
 "popularity": 0
 },
 "tosai uttappam telur a": {
-"price": 4.4,
+"price": 3.9,
 "pos_name": "Tosai Uttappam Telur A",
 "category": "bread",
 "popularity": 0
