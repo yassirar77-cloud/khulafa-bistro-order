@@ -84,6 +84,12 @@ _PHRASES = [
     (r"\b(?:ku|kuo|koah|kuak|kuh)\s+(asing|asingkan|banjir|campur|lebih|sikit|kari|dal|ikan|daging|ayam)\b", r"kuah \1", ("ku", "koah", "kuak")),
     (r"\bmilo\s+(?:dinosaur|dinasour|dino|tabur)\b", "milo ais tabur", ("dinosaur", "dino")),           # milo dinosaur = milo ais tabur
     (r"(?<!bakar )\broti\s+kosong\b", "roti canai", ("rotikosong",)),                         # roti kosong = roti canai
+    (r"\b(?:si|nasik?|nasi)\s+(?:kandok|kanda|kandang|kendar|kandau|kandor)\b", "nasi kandar", ("kandok", "kanda", "kendar")),  # Vista T32
+    (r"\bkandar\s+(?:saja|sahaja|je|jer|aje)\b", "kandar biasa", ("sahaja",)),                    # "nasi kandar saja"
+    (r"(?<!kuey )(?<!kue )(?<!koay )\bteow\s+(?=(?:ais|ice|panas|limau|o)\b)", "teh o ", ("teowx",)),   # "teow aiz" (Sek 7 T10)
+    (r"\blima(?:iz|is|aiz|ays)\b", "limau ais", ("limaiz",)),                                         # "limaiz" (Bistro T01)
+    (r"\bescape\s+(?=tar)", "nescafe ", ("escape",)),                                                # "escape tari 1" (Sek 7 T16)
+    (r"\b(teh|nescafe|kopi|milo|neslo|horlicks)\s+(?:tari|taring|tarek|tarikh)\b", r"\1 tarik", ("taring", "tarek")),
     (r"\bkua\s+(asing|asingkan|banjir|campur|lebih|sikit)\b", r"kuah \1", ("kua",)),
     (r"\bkua(?:h)?(asing|banjir|campur)\b", r"kuah \1", ("kuaasing",)),            # "ku asing" = kuah asing (Bistro T01)
 ]
