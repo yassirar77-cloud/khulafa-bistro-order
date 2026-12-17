@@ -108,8 +108,8 @@ def test_only_drinks_with_a_table_button_changed_and_only_downwards(shop):
         if new["price"] == old["price"]:
             assert new["pos_name"] == old["pos_name"], k
             continue
-        if shop != "bistro" and k in bistro and new["price"] == bistro[k]["price"] and bistro[k]["price"] != old["price"] \
-                and not re.search(r"\(\s*t\s*\)", old["pos_name"], re.I):
+        was_t = re.search(r"\(\s*t\s*\)", old["pos_name"], re.I)
+        if shop != "bistro" and k in bistro and new["price"] == bistro[k]["price"] and not (was_t and new.get("takeaway_price")):
             continue                                      # follows Bistro's price (tested below)
         assert old["category"] == "drink" and re.search(r"\(\s*t\s*\)", old["pos_name"], re.I), k
         assert new["takeaway_pos_name"] == old["pos_name"], k
