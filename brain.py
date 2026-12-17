@@ -31,7 +31,8 @@ MAX_NOTES_PER_LINE = 6
 def _menu_block():
     by_cat = {}
     for name, m in MENU.items():
-        by_cat.setdefault(m.get("category", "other"), []).append(f"{name} ({m['price']:.2f})")
+        price = f"{m['price']:.2f}" + (f", bungkus {m['takeaway_price']:.2f}" if m.get("takeaway_price") else "")
+        by_cat.setdefault(m.get("category", "other"), []).append(f"{name} ({price})")
     return "\n".join(f"[{cat}] " + "; ".join(sorted(items)) for cat, items in sorted(by_cat.items()))
 
 
@@ -587,6 +588,401 @@ def already_ordered(speech, order):
     return out
 
 
+# ── drink here or take away, said about something already on the order ──
+# "minum sini", "minum di kedai", "makan kat sini", "duduk sini", "dine in"
+DINE_IN = re.compile(r"\b(?:minum|makan|duduk)\s+(?:(?:di|kat|dekat|dalam)\s+)?(?:sini|situ|kedai|restoran|restaurant)\b"
+                     r"|\bdine\s*-?\s*in\b|\b(?:tak|tidak|x)\s+(?:nak\s+|payah\s+|mahu\s+)?(?:bungkus|tapau)\b", re.I)
+_PLAIN_MINUM = re.compile(r"\bminum\b", re.I)
+_NUM = {"satu": 1, "se": 1, "one": 1, "dua": 2, "two": 2, "tiga": 3, "three": 3, "empat": 4, "four": 4, "lima": 5,
+        "five": 5, "enam": 6, "six": 6, "tujuh": 7, "seven": 7, "lapan": 8, "eight": 8, "sembilan": 9, "nine": 9,
+        "sepuluh": 10, "ten": 10}
+
+
+def here_note(key):
+    """The note for "to have here": "minum sini" on a drink, "makan sini" on food."""
+    return "minum sini" if str((MENU.get(key) or {}).get("category")) == "drink" else "makan sini"
+
+
+def _away(texts):
+    import order_engine
+    return order_engine.takeaway_said(list(texts))
+
+
+def _number(toks):
+    for t in toks:
+        if t.isdigit() and 0 < int(t) <= 20:
+            return int(t)
+        if t in _NUM:
+            return _NUM[t]
+    return None
+
+
+def _spans(toks, names):
+    """Where each named menu item stands in the sentence: [(start, end, name)], longest names first, no overlaps."""
+    taken, out = set(), []
+    for name in sorted(set(names), key=lambda n: -len(n.split())):
+        n = name.split()
+        for i in range(len(toks) - len(n) + 1):
+            if toks[i:i + len(n)] == n and not taken & set(range(i, i + len(n))):
+                taken |= set(range(i, i + len(n)))
+                out.append((i, i + len(n), name))
+    return sorted(out)
+
+
+def _how_wanted(toks, spans, k):
+    """("away" | "here" | None, quantity) for the k-th named item: the words after it (up to the next item) decide,
+    else the words before it (back to the one before)."""
+    start, end, _ = spans[k]
+    after = toks[end:spans[k + 1][0] if k + 1 < len(spans) else len(toks)]
+    before = toks[spans[k - 1][1] if k else 0:start]
+    for part in (after, before):
+        text = " ".join(part)
+        if DINE_IN.search(text):
+            return "here", _number(after) or _number(before[-2:])
+        if _away([text]):
+            return "away", _number(after) or _number(before[-2:])
+    for part in (after, before):
+        if _PLAIN_MINUM.search(" ".join(part)):
+            return "minum", _number(after) or _number(before[-2:])
+    return None, _number(after) or _number(before[-2:])
+
+
+def here_notes_plain(data):
+    """"untuk makan di kedai" on a teh tarik is written "minum sini"; "dine in" on a nasi is "makan sini"."""
+    for o in data.get("ops") or []:
+        key = _key(o.get("with") if o.get("op") == "replace" else o.get("item"))
+        notes = o.get("notes") or []
+        if key and any(DINE_IN.search(str(n)) and not _away([n]) for n in notes):
+            plain = here_note(key)
+            o["notes"] = [plain if DINE_IN.search(str(n)) and not _away([n]) else n for n in notes]
+            o["notes"] = [n for i, n in enumerate(o["notes"]) if n not in o["notes"][:i]]
+    note = str(data.get("order_note") or "")
+    if note and len(hearing.words(note)) <= 2 and (_away([note]) or DINE_IN.search(note)) \
+            and any(_away(o.get("notes") or []) == bool(_away([note])) and o.get("notes")
+                    for o in data.get("ops") or [] if o.get("op") == "add"):
+        data["order_note"] = None                     # "tapau" was said for that drink, and is written on it
+    return data
+
+
+def here_or_away_is_a_new_line(data, speech, order):
+    """"teh tarik bungkus" is on the order, then "satu teh tarik nak minum di kedai": a second teh tarik, to drink
+    here - not a repeat ("dah ada dalam pesanan") and not a note on the bungkus one. The same the other way round.
+    Only for an item named in full, already on the order only the other way, that the AI did not add as such."""
+    if not order:
+        return data
+    toks = hearing.as_menu_words(hearing.words(speech))
+    spans = _spans(toks, [y for y in hearing.said_items(speech) if y in MENU])
+    ops = data.setdefault("ops", [])
+    for k, (_, _, x) in enumerate(spans):
+        lines = [l for l in order if str(l.get("name", "")).lower() == x]
+        if not lines:
+            continue
+        how, qty = _how_wanted(toks, spans, k)
+        words_said = set(hearing.words(speech))
+        if qty is None and not words_said & {"lagi", "tambah", "another", "more", "satu"} \
+                and words_said & {"tu", "itu", "tadi", "yang"}:
+            continue                                         # "teh tarik tu bungkus": about the one ordered
+        lines_away = [_away(l.get("modifiers") or []) for l in lines]
+        if how == "minum" and all(lines_away):
+            how = "here"                                     # "teh tarik nak minum" after a bungkus teh tarik
+        if how not in ("here", "away") or (how == "away") in lines_away:
+            continue                                         # a line wanted this way is already there
+        mine = [o for o in ops if _key(o.get("item")) == x and o.get("op") in ("add", "note", "set_qty")]
+        if any(o.get("op") == "add" and _away(o.get("notes") or []) == (how == "away") for o in mine):
+            continue                                         # the AI already added it the right way
+        note = "bungkus" if how == "away" else here_note(x)
+        for o in mine:                                       # not a note or a new count on the other line
+            ops.remove(o)
+        print(f"[Brain] '{x}' is on the order the other way; asked for {note}: a new line")
+        ops.append({"op": "add", "item": x, "qty": qty or 1, "notes": [note]})
+    return data
+
+
+def no_copy_of_the_order(data, speech, alternatives, order):
+    """"lagi" alone, and the AI wrote every line of the order again. An item added that is already on the order,
+    while not one of its words (or a word that sounds like one) was said, is a copy: it is not added - unless a
+    number was said and it is the only thing added ("satu lagi")."""
+    if not order:
+        return data
+    ops = data.get("ops") or []
+    adds = [o for o in ops if o.get("op") == "add"]
+    on = {str(l.get("name", "")).lower() for l in order}
+    heard = _heard_words(speech, alternatives)
+    hinted = {name for _, name in hearing.hints(speech)}
+    said_number = _number(hearing.words(speech)) is not None
+    keep = []
+    for o in ops:
+        x = _key(o.get("item")) if o.get("op") == "add" else None
+        if x and x in on and x not in hinted and not (said_number and len(adds) == 1) \
+                and not any(w in heard or (len(w) >= 3 and _sounds_like_one_of(w, heard)) for w in x.split()):
+            print(f"[Brain] '{x}' was not said, and is already on the order: not added again")
+            continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
+_KANDAR_PLAIN = {"biasa", "kosong", "putih"}
+
+
+def nasi_kandar(data, speech):
+    """No shop has a "nasi kandar" button: the plate is rung by its main dish ("nasi kandar ayam goreng" is
+    Nasi Ayam, with "ayam goreng" written on it; "nasi kandar ikan" is Nasi Putih Ikan; "nasi kandar biasa" is
+    Nasi Putih). A nasi kandar the AI could not place is put on the order that way, never "tak ada dalam menu"."""
+    toks = hearing.as_menu_words(hearing.words(speech))
+    keep = []
+    for u in data.get("unmatched") or []:
+        w = hearing.as_menu_words(hearing.words(str(u)))
+        if "kandar" not in w:
+            keep.append(u)
+            continue
+        rest = [x for x in w[w.index("kandar") + 1:] if x not in ("nak", "satu", "dua", "tiga")]
+        found = None
+        if not rest or rest[0] in _KANDAR_PLAIN:
+            found = ("nasi putih", rest[1:])
+        else:
+            for n in range(len(rest), 0, -1):
+                for pre in ("nasi ", "nasi putih "):
+                    if pre + " ".join(rest[:n]) in MENU:
+                        found = (pre + " ".join(rest[:n]), rest[n:])
+                        break
+                if found:
+                    break
+        if not found or found[0] not in MENU:
+            keep.append(u)
+            continue
+        name, left = found
+        at = next((i for i in range(len(toks) - len(w) + 1) if toks[i:i + len(w)] == w), None)
+        after = []
+        if at is not None:
+            others = {i for y in hearing.said_items(speech) for i, _ in enumerate(toks)
+                      if toks[i:i + len(y.split())] == y.split() and i >= at + len(w)}
+            for i in range(at + len(w), len(toks)):
+                if i in others or toks[i].isdigit() or toks[i] in _NUM:
+                    break
+                after.append(toks[i])
+        qty = _number(toks[at + len(w) + len(after):at + len(w) + len(after) + 2]) if at is not None else None
+        if qty is None and at:
+            qty = _number(toks[max(0, at - 1):at])
+        notes = ([" ".join(rest)] if left else []) + ([" ".join(after)] if 0 < len(after) <= 4 else [])
+        print(f"[Brain] '{u}' is rung as '{name}'" + (f" with '{notes[0]}'" if notes else ""))
+        data.setdefault("ops", []).append({"op": "add", "item": name, "qty": qty or 1, "notes": notes})
+    data["unmatched"] = keep
+    return data
+
+
+_WORD_NUM = {w: n for w, n in _NUM.items()}
+_COUNTERS = {"keping", "biji", "cawan", "gelas", "pinggan", "mangkuk", "cup", "cups", "pcs", "piece", "pieces"}
+_FILLER = {"saya", "nak", "bagi", "kasi", "minta", "tolong", "dik", "kak", "bang", "boss", "bos", "ya", "la", "lah",
+           "je", "jer", "pun", "juga", "please", "pls", "eh", "ha", "lagi", "tambah", "another", "more", "one", "add"}
+
+
+def one_more_of_the_last(data, speech, order):
+    """"satu lagi" / "lagi dua" / "tambah satu": nothing named, so it is more of the last thing on the order, the
+    same way it was ordered (a bungkus one stays bungkus) - never the drink Aisha just suggested."""
+    toks = hearing.words(speech)
+    if not order or not toks or not set(toks) & {"lagi", "tambah", "another", "more", "add"}:
+        return data
+    if any(t not in _FILLER and t not in _WORD_NUM and not t.isdigit() for t in toks):
+        return data
+    n = _number(toks)
+    if n is None:
+        return data                                   # "lagi" alone: nothing to add (see no_copy_of_the_order)
+    last = order[-1]
+    key = _key(last.get("name"))
+    if not key:
+        return data
+    print(f"[Brain] '{speech}': {n} more of '{key}'")
+    data["ops"] = [{"op": "add", "item": key, "qty": n, "notes": list(last.get("modifiers") or [])}]
+    data["intent"], data["answer_to_aisha"] = "order", None
+    return data
+
+
+def _segment_note(words, key):
+    text = " ".join(words)
+    if DINE_IN.search(text) and not _away([text]):
+        return here_note(key)
+    if _away([text]):
+        return "bungkus"
+    return text
+
+
+def one_of_each_way(data, speech):
+    """"dua teh tarik, satu bungkus satu minum sini" / "teh tarik satu kurang gula satu kaw": the same drink said
+    with a count for each way it is wanted is one line per way, never one line with every note on it."""
+    toks = hearing.as_menu_words(hearing.words(speech))
+    names = [y for y in hearing.said_items(speech) if y in MENU]
+    spans = _spans(toks, names)
+    ops = data.get("ops") or []
+    for k, (start, end, x) in enumerate(spans):
+        stop = spans[k + 1][0] if k + 1 < len(spans) else len(toks)
+        after = toks[end:stop]
+        total = _WORD_NUM.get(toks[start - 1]) if start and toks[start - 1] in _WORD_NUM else None
+        segs = []                                     # [(count, [words])], each started by a number word
+        for t in after:
+            if t in _WORD_NUM:
+                segs.append((_WORD_NUM[t], []))
+            elif segs:
+                segs[-1][1].append(t)
+            elif t not in _FILLER:
+                segs = []
+                break
+        if segs and set(segs[0][1]) <= _COUNTERS and total is None:
+            total = segs.pop(0)[0]                    # "teh tarik dua, satu kurang manis" / "roti dua keping, satu banjir"
+        wanted = [(n, w) for n, w in segs if w]
+        if not wanted or len(wanted) != len(segs):
+            continue
+        if not all(_segment_note(w, x) in ("bungkus", "minum sini", "makan sini")
+                   or set(w) & (hearing._INSTRUCTION - _WORD_NUM.keys()) for _, w in wanted):
+            continue                                  # "satu dengan lima ais": another item, not a way to have it
+        got = sum(n for n, _ in wanted)
+        if len(wanted) < 2 and not (total and got < total):
+            continue
+        if total and got > total:
+            continue
+        mine = [o for o in ops if o.get("op") in ("add", "note") and _key(o.get("item")) == x]
+        if not mine:
+            continue
+        lines = [{"op": "add", "item": x, "qty": n, "notes": [_segment_note(w, x)]} for n, w in wanted]
+        if total and got < total:
+            lines.insert(0, {"op": "add", "item": x, "qty": total - got, "notes": []})
+        print(f"[Brain] '{x}' wanted {[(l['qty'], l['notes']) for l in lines]}: one line each")
+        at = ops.index(mine[0])
+        for o in mine:
+            ops.remove(o)
+        ops[at:at] = lines
+        note = str(data.get("order_note") or "")
+        if note and set(hearing.words(note)) <= set(after) | _FILLER | set(_WORD_NUM):
+            data["order_note"] = None                 # it was these very words
+    data["ops"] = ops
+    return data
+
+
+def part_of_a_line(data, speech, order):
+    """"tukar satu jadi bungkus" with two teh tarik ordered: one of them is bungkus, the other stays."""
+    toks = hearing.words(speech)
+    n = _number(toks)
+    text = " ".join(toks)
+    if not order or n is None or not (_away([text]) or DINE_IN.search(text)):
+        return data
+    how = "away" if _away([text]) and not DINE_IN.search(text) else "here"
+    ops = data.get("ops") or []
+    for o in list(ops):
+        key = _key(o.get("with") if o.get("op") == "replace" else o.get("item"))
+        if o.get("op") not in ("note", "replace") or not key or (o.get("op") == "replace" and _key(o.get("item")) != key):
+            continue
+        lines = [l for l in order if str(l.get("name", "")).lower() == key]
+        if len(lines) != 1 or int(lines[0].get("qty") or 1) <= n:
+            continue
+        note = "bungkus" if how == "away" else here_note(key)
+        q = int(lines[0].get("qty") or 1)
+        print(f"[Brain] {n} of the {q} '{key}' is {note}: the rest stays as it is")
+        at = ops.index(o)
+        ops[at:at + 1] = [{"op": "set_qty", "item": key, "qty": q - n},
+                          {"op": "add", "item": key, "qty": n, "notes": list(lines[0].get("modifiers") or []) + [note]}]
+    data["ops"] = ops
+    return data
+
+
+def no_jumbo_here(data, speech=""):
+    """"teh o ais jumbo" where this shop sells no jumbo: not written as a normal drink with a "jumbo" note at the
+    normal price, nor with "jumbo" quietly dropped - Aisha says the jumbo is not on the menu (once)."""
+    if any("jumbo" in k for k in MENU):
+        return data
+    un = data.setdefault("unmatched", [])
+    for o in data.get("ops") or []:
+        key = _key(o.get("item"))
+        if o.get("op") == "add" and key and any("jumbo" in str(n).lower() for n in o.get("notes") or []):
+            o["notes"] = [n for n in o["notes"] if "jumbo" not in str(n).lower()]
+            if f"{key} jumbo" not in un:
+                un.append(f"{key} jumbo")
+            print(f"[Brain] no jumbo at this shop: '{key} jumbo' is not on the menu")
+    toks = hearing.as_menu_words(hearing.words(speech))
+    if "jumbo" in toks and not any("jumbo" in str(u).lower() for u in un):
+        at = toks.index("jumbo")
+        drinks = [(_key(o.get("item")), o) for o in data.get("ops") or [] if o.get("op") == "add" and _key(o.get("item"))]
+        before = [k for k, _ in drinks if any(toks[j:j + len(k.split())] == k.split() for j in range(0, at))]
+        name = before[-1] if before else (drinks[-1][0] if drinks else None)
+        if name:
+            un.append(f"{name} jumbo")
+            data["ops"] = [o for o in data.get("ops") or [] if not (o.get("op") == "add" and _key(o.get("item")) == name)]
+            print(f"[Brain] no jumbo at this shop: '{name} jumbo' is not on the menu (no normal one in its place)")
+    if any("jumbo" in str(u).lower() for u in un):
+        data["noise"] = [n for n in data.get("noise") or [] if "jumbo" not in str(n).lower()]
+    data["unmatched"] = [u for i, u in enumerate(un) if u not in un[:i]]
+    return data
+
+
+def asing_kept(data, speech):
+    """"kuah kari asing": the AI wrote "kuah kari" and left out "asing" - the kuah on the side, which changes how the
+    plate is served. When "asing" was said and no note has it, it goes on the note about kuah (or the dish it followed)."""
+    toks = hearing.words(speech)
+    if not set(toks) & {"asing", "asingkan"}:
+        return data
+    item_ops = [o for o in data.get("ops") or [] if o.get("op") in ("add", "note", "set_qty", "replace")]
+    if not item_ops or any("asing" in str(n).lower() for o in item_ops for n in o.get("notes") or []):
+        return data
+    for o in item_ops:
+        notes = list(o.get("notes") or [])
+        for i, n in enumerate(notes):
+            if "kuah" in str(n).lower():
+                notes[i] = f"{n} asing"
+                o["notes"] = notes
+                print(f"[Brain] 'asing' was said: '{notes[i]}'")
+                return data
+    o = item_ops[-1]
+    o["notes"] = list(o.get("notes") or []) + ["kuah asing" if "kuah" in toks else "asing"]
+    print(f"[Brain] 'asing' was said: written on '{o.get('item')}'")
+    return data
+
+
+def no_swapped_word(data, speech):
+    """"ikan bakar" written as Ikan Goreng with the note "bakar": a dish the menu does not have, made from one that it
+    does by swapping a word, is not on the menu - the customer would get something else."""
+    toks = hearing.as_menu_words(hearing.words(speech))
+    keep = []
+    for o in data.get("ops") or []:
+        x = _key(o.get("item")) if o.get("op") == "add" else None
+        swapped = None
+        if x and len(x.split()) >= 2:
+            for n in o.get("notes") or []:
+                nw = hearing.words(str(n))
+                if len(nw) != 1 or nw[0] in x.split():
+                    continue
+                for i in range(len(x.split())):
+                    if x.split()[i] in toks:
+                        continue                      # that word of the dish was said: nothing was swapped
+                    said = x.split()[:i] + nw + x.split()[i + 1:]
+                    if " ".join(said) not in MENU and any(toks[j:j + len(said)] == said for j in range(len(toks))):
+                        swapped = " ".join(said)
+        if swapped:
+            print(f"[Brain] '{swapped}' was said, not '{x}': not on the menu")
+            if swapped not in data.setdefault("unmatched", []):
+                data["unmatched"].append(swapped)
+            continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
+def ais_or_panas_left_out(data):
+    """"air sirap bandung" where the menu has only Sirap Bandung Ais: said without ais or panas, and the menu has the
+    drink only one way - that is the drink, not "tak ada dalam menu"."""
+    keep = []
+    for u in data.get("unmatched") or []:
+        w = hearing.as_menu_words(hearing.words(str(u)))
+        w = [x for x in w if x not in ("air", "satu", "dua", "tiga")]
+        ways = [" ".join(w + [t]) for t in ("ais", "panas")] if len(w) >= 2 and not set(w) & {"ais", "panas"} else []
+        found = [y for y in ways if y in MENU]
+        if len(found) == 1:
+            print(f"[Brain] '{u}' said without ais/panas; the menu has only '{found[0]}'")
+            data.setdefault("ops", []).append({"op": "add", "item": found[0], "qty": 1, "notes": []})
+            continue
+        keep.append(u)
+    data["unmatched"] = keep
+    return data
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -623,23 +1019,33 @@ def check(data, speech, alternatives, order, asked=None):
         else:
             keep.append(o)
     data["ops"] = keep
+    data = one_more_of_the_last(data, speech, order)               # "satu lagi" is one more of the last thing
+    data = no_copy_of_the_order(data, speech, alternatives, order) # "lagi" alone does not order it all again
     data = no_stand_ins(data, speech, alternatives)                 # never a substitute for a dish we lack
     data = no_unsaid_words(data, speech, alternatives)             # never a word the customer did not say
     data = changes_need_a_word(data, speech, alternatives, asked)  # nothing removed or swapped unasked
     data = not_a_new_dish(data, speech, order)                     # repeating a dish is not ordering another
     data = exact_names_win(data, speech, alternatives)             # names said word for word win
     data = repair(data, speech)                                    # a note that names an item is an item
+    data = nasi_kandar(data, speech)                               # "nasi kandar ayam" is rung as nasi ayam
+    data = no_swapped_word(data, speech)                           # "ikan bakar" is not ikan goreng + "bakar"
+    data = ais_or_panas_left_out(data)                             # "sirap bandung" where only the ais one is sold
     data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
     data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
     data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
     data = same_item_again(data, speech, order)                    # a remark about an item already ordered
     data = a_lone_menu_word(data, speech)                          # "ayam" alone is never "not on the menu"
+    data = here_or_away_is_a_new_line(data, speech, order)         # "teh tarik minum sini" after a bungkus one
+    data = one_of_each_way(data, speech)                           # "satu bungkus satu minum sini": two lines
+    data = part_of_a_line(data, speech, order)                     # "tukar satu jadi bungkus": one of the two
+    data = here_notes_plain(data)                                  # "untuk makan di kedai" -> "minum sini"
+    data = asing_kept(data, speech)                                # "kuah kari asing" keeps "asing"
     heard_nothing = [str(u) for u in data.get("unmatched") or []]
     data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"), speech)
     # what was said but could not be read: kept for the record, and Aisha says that she missed something
     data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
-    return data
+    return no_jumbo_here(data, speech)
 
 
 TIMEOUT_S = float(os.getenv("BRAIN_TIMEOUT", "6"))      # longest wait for one model

@@ -2499,8 +2499,9 @@ def _save_voice_order(table, items, order_note, branch=branches.DEFAULT):
     Returns (order_id, order_number, total_price)."""
     engine = branches.engine(branch).order_engine     # this branch's own prices
     MENU = engine.MENU
+    every_line = engine.note_for_every_line(order_note, items)
     for i in items:                                    # a drink to take away is charged its "( T )" price
-        priced = engine.line_price(i['name'], i['modifiers'], order_note)
+        priced = engine.line_price(i['name'], i['modifiers'], every_line)
         if priced:
             i['price'] = priced['price']
     total_price = sum((i.get('price') or 0) * i['qty'] for i in items)

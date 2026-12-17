@@ -344,9 +344,15 @@ def _load_pos_menu(menu: dict) -> dict:
 # The POS keeps takeaway drinks under "MINUM(T)": "Teh ( T )" RM2.80 against "Teh" RM2.00 at the table.
 # A drink line that the customer asked to be packed ("bungkus", "tapau", "ikat tepi"), or any drink on an
 # order whose whole-order remark says so ("semua bungkus"), is charged that price. Food has no such price.
-_TAKEAWAY = re.compile(r"\b(?:bungkus(?:kan)?|tapau|tapao|ta\s?pau|take\s?-?away|bawa\s+balik|ikat\s+(?:tepi|mati))\b", re.I)
+_TAKEAWAY = re.compile(r"\b(?:bungkus(?:kan)?|tapau|tapao|ta\s?pau|take\s?-?away|takeout|bawak?\s+(?:balik|pulang)"
+                       r"|ikat\s+(?:tepi|mati)|(?:dalam\s+|beg\s+)?plastik)\b", re.I)
 _NOT_TAKEAWAY = re.compile(r"\b(?:tak|tidak|x|jangan|bukan|tanpa|tak\s?nak|tak\s?payah|tak\s?jadi|tak\s?mahu)\s+"
-                           r"(?:nak\s+|payah\s+|jadi\s+|mahu\s+)?(?:bungkus|tapau|tapao|take\s?-?away)", re.I)
+                           r"(?:nak\s+|payah\s+|jadi\s+|mahu\s+)?(?:bungkus|tapau|tapao|take\s?-?away|plastik)", re.I)
+
+
+# "minum sini" on a line: that one is drunk here even when the customer said "semua bungkus"
+_HERE = re.compile(r"\b(?:minum|makan|duduk)\s+(?:(?:di|kat|dekat|dalam)\s+)?(?:sini|situ|kedai|restoran)\b|\bdine\s*-?\s*in\b"
+                   r"|\b(?:tak|tidak|x)\s+(?:nak\s+|payah\s+|mahu\s+)?(?:bungkus|tapau)\b", re.I)
 
 
 def takeaway_said(*texts) -> bool:
@@ -365,14 +371,36 @@ def line_price(name, modifiers=(), order_note="") -> dict:
     item = MENU.get(str(name or "").lower().strip())
     if not item:
         return None
-    if item.get("takeaway_price") is not None and takeaway_said(list(modifiers or []), order_note):
+    mods = list(modifiers or [])
+    here = any(_HERE.search(str(m)) for m in mods) and not takeaway_said(mods)
+    if item.get("takeaway_price") is not None and (takeaway_said(mods) or (not here and takeaway_said(order_note))):
         return {"price": item["takeaway_price"], "pos_name": item.get("takeaway_pos_name") or item.get("pos_name"),
                 "takeaway": True}
     return {"price": item["price"], "pos_name": item.get("pos_name"), "takeaway": False}
 
 
+_ALL = re.compile(r"\b(?:semua|semuanya|kesemua|all|everything)\b", re.I)
+
+
+def note_for_every_line(order_note, order) -> str:
+    """The order's note, when it makes every drink takeaway: "semua bungkus" always; a plain "bungkus" only when no
+    line was asked for here or away on its own (the AI also writes "tapau" here when it was said for one drink).
+    "satu bungkus satu minum sini" is about single drinks, never every line."""
+    note = "; ".join(str(n) for n in order_note) if isinstance(order_note, (list, tuple)) else str(order_note or "")
+    if not takeaway_said(note) or _HERE.search(note):
+        return ""
+    if _ALL.search(note):
+        return note
+    for line in order or []:
+        mods = [str(m) for m in (line.get("modifiers") or [])] if isinstance(line, dict) else []
+        if takeaway_said(mods) or any(_HERE.search(m) for m in mods):
+            return ""
+    return note
+
+
 def reprice(order, order_note="") -> float:
     """Every line of the order at the price it is charged at now (a drink turned bungkus, or back). Returns the total."""
+    order_note = note_for_every_line(order_note, order)
     total = 0.0
     for line in order or []:
         if not isinstance(line, dict):

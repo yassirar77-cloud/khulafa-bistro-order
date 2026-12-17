@@ -81,6 +81,11 @@ _PHRASES = [
     (r"\b(?:waiz|wais|aiz)\b", "ais", ("waiz", "wais", "aiz")),
     (r"(?<!kacang )\b(?:tanah|tanak)\b", "tak nak", ("tanah", "tanak")),              # "tanah sayur" = tak nak sayur
     (r"\bti\b", "teh", ("ti",)),                                                      # "ti" = tea
+    (r"\b(?:ku|kuo|koah|kuak|kuh)\s+(asing|asingkan|banjir|campur|lebih|sikit|kari|dal|ikan|daging|ayam)\b", r"kuah \1", ("ku", "koah", "kuak")),
+    (r"\bmilo\s+(?:dinosaur|dinasour|dino|tabur)\b", "milo ais tabur", ("dinosaur", "dino")),           # milo dinosaur = milo ais tabur
+    (r"(?<!bakar )\broti\s+kosong\b", "roti canai", ("rotikosong",)),                         # roti kosong = roti canai
+    (r"\bkua\s+(asing|asingkan|banjir|campur|lebih|sikit)\b", r"kuah \1", ("kua",)),
+    (r"\bkua(?:h)?(asing|banjir|campur)\b", r"kuah \1", ("kuaasing",)),            # "ku asing" = kuah asing (Bistro T01)
 ]
 _MENU_WORDS = {w for name in MENU for w in re.findall(r"[a-z0-9/]+", name.lower())}
 _FIXES = [(re.compile(p, re.IGNORECASE), to) for p, to, guard in _PHRASES if not (set(guard) & _MENU_WORDS)]
@@ -359,6 +364,9 @@ def item_like(note, own_item=None):
     toks = words(note)
     if len(toks) < 2 or len(toks) > 5 or any(t in _INSTRUCTION for t in toks):
         return None
+    own = (own_item or "").lower().split()
+    if own[:1] == ["nasi"] and as_menu_words(toks)[0] in set(own) - {"nasi", "putih", "sayur"}:
+        return None              # "ayam goreng" on a nasi ayam is the kind of ayam on the plate, not a second dish
     fixed = " ".join(as_menu_words(toks))
     hit = (fixed, 1.0) if fixed in MENU and len(fixed.split()) >= 2 else nearest(as_menu_words(toks), min_words=2)
     if hit and hit[0] != (own_item or "").lower():
