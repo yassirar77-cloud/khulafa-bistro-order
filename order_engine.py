@@ -330,7 +330,61 @@ def _load_pos_menu(menu: dict) -> dict:
         item["price"] = row["price"]
         item["pos_name"] = row["pos_name"]
         item["popularity"] = row["popularity"]
+        for extra in ("takeaway_price", "takeaway_pos_name"):       # a drink's own "( T )" button and price
+            if row.get(extra) is not None:
+                item[extra] = row[extra]
+            else:
+                item.pop(extra, None)
     return menu
+
+
+# ================================================================
+# BUNGKUS — a drink taken away has its own POS button and price
+# ================================================================
+# The POS keeps takeaway drinks under "MINUM(T)": "Teh ( T )" RM2.80 against "Teh" RM2.00 at the table.
+# A drink line that the customer asked to be packed ("bungkus", "tapau", "ikat tepi"), or any drink on an
+# order whose whole-order remark says so ("semua bungkus"), is charged that price. Food has no such price.
+_TAKEAWAY = re.compile(r"\b(?:bungkus(?:kan)?|tapau|tapao|ta\s?pau|take\s?-?away|bawa\s+balik|ikat\s+(?:tepi|mati))\b", re.I)
+_NOT_TAKEAWAY = re.compile(r"\b(?:tak|tidak|x|jangan|bukan|tanpa|tak\s?nak|tak\s?payah|tak\s?jadi|tak\s?mahu)\s+"
+                           r"(?:nak\s+|payah\s+|jadi\s+|mahu\s+)?(?:bungkus|tapau|tapao|take\s?-?away)", re.I)
+
+
+def takeaway_said(*texts) -> bool:
+    """Does any of these notes ask for it to be packed to take away?"""
+    for t in texts:
+        for part in (t if isinstance(t, (list, tuple)) else [t]):
+            part = str(part or "")
+            if _TAKEAWAY.search(part) and not _NOT_TAKEAWAY.search(part):
+                return True
+    return False
+
+
+def line_price(name, modifiers=(), order_note="") -> dict:
+    """What one line costs and which POS button it is: {"price", "pos_name", "takeaway"}.
+    None when the name is not on this shop's menu."""
+    item = MENU.get(str(name or "").lower().strip())
+    if not item:
+        return None
+    if item.get("takeaway_price") is not None and takeaway_said(list(modifiers or []), order_note):
+        return {"price": item["takeaway_price"], "pos_name": item.get("takeaway_pos_name") or item.get("pos_name"),
+                "takeaway": True}
+    return {"price": item["price"], "pos_name": item.get("pos_name"), "takeaway": False}
+
+
+def reprice(order, order_note="") -> float:
+    """Every line of the order at the price it is charged at now (a drink turned bungkus, or back). Returns the total."""
+    total = 0.0
+    for line in order or []:
+        if not isinstance(line, dict):
+            continue
+        priced = line_price(line.get("name"), line.get("modifiers"), order_note)
+        if priced:
+            line["price"] = priced["price"]
+        try:
+            total += float(line.get("price") or 0) * int(line.get("qty") or 1)
+        except (TypeError, ValueError):
+            pass
+    return round(total, 2)
 
 
 _load_pos_menu(MENU)

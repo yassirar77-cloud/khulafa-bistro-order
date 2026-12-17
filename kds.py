@@ -90,9 +90,13 @@ def _load_items(conn, order_ids, branch=None):
     out: dict = {}
     for r in rows:
         menu = MENU.get((r["name"] or "").lower().strip(), {})
+        pos_name = menu.get("pos_name") or r["name"]
+        takeaway = menu.get("takeaway_price")
+        if takeaway is not None and abs((r["price"] or 0) - takeaway) < 0.005 and takeaway != menu.get("price"):
+            pos_name = menu.get("takeaway_pos_name") or pos_name     # charged as bungkus: the "( T )" button
         out.setdefault(r["order_id"], []).append({
             "name": r["name"],
-            "pos_name": menu.get("pos_name") or r["name"],   # the button name on the POS
+            "pos_name": pos_name,                            # the button name on the POS
             "qty": r["quantity"],
             "price": r["price"],
             "note": r["note"],

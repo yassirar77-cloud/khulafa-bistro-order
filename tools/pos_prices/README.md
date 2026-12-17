@@ -11,3 +11,12 @@ report emails (ITEMWISE SALES: item, qty, amount).
 
 To refresh prices: download newer reports, adjust the paths at the top of the
 scripts, run both, commit the new `menu_pos.json`.
+
+## Takeaway (bungkus) drink prices
+
+The POS keeps takeaway drinks as separate "( T )" buttons under the category "MINUM(T)" at a higher price
+("Teh" 2.00, "Teh ( T )" 2.80). Where a menu drink carries the table button and the same shop's reports show
+its "( T )" button, the menu row also has `takeaway_price` and `takeaway_pos_name`. Aisha charges that price
+for a drink the customer asked to be packed, and the cashier screen then shows the "( T )" button name.
+Table prices are never changed by this step. Drinks whose menu row already is the "( T )" button (most iced
+drinks, because that is the button the cashiers ring up) have no separate takeaway price.
