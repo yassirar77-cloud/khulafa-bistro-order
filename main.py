@@ -1361,7 +1361,22 @@ async def voice_chat(request: Request, background_tasks: BackgroundTasks):
     """Aisha's turn. The word guard is the last step: no rude or non-halal word is ever
     said, shown or written into the order, whichever path made the reply."""
     import speech_guard
-    return speech_guard.clean_reply(await _voice_chat_turn(request, background_tasks))
+    return speech_guard.clean_reply(_bungkus_prices(await _voice_chat_turn(request, background_tasks), await request.json()))
+
+
+def _bungkus_prices(result, body):
+    """A drink asked to be packed ("bungkus"), or any drink when the whole order is, costs its takeaway price.
+    Done on every reply, so the order card on the customer's phone always shows what will be charged."""
+    try:
+        if not isinstance(result, dict) or not isinstance(result.get("order"), list):
+            return result
+        body = body if isinstance(body, dict) else {}
+        state = result.get("state") if isinstance(result.get("state"), dict) else {}
+        notes = "; ".join([str(n) for n in state.get("order_notes") or []] + [str(result.get("order_note") or "")])
+        result["total"] = branches.engine(branches.pick(body.get("branch"))).order_engine.reprice(result["order"], notes)
+    except Exception as e:
+        print(f"[Bungkus] prices left as they were: {e}")
+    return result
 
 
 async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
@@ -2482,8 +2497,13 @@ def _clean_items(items):
 def _save_voice_order(table, items, order_note, branch=branches.DEFAULT):
     """Write one order, all of it or nothing (runs in a worker thread).
     Returns (order_id, order_number, total_price)."""
-    MENU = branches.engine(branch).MENU               # this branch's own prices
-    total_price = sum((MENU.get(i['name'].lower(), i).get('price') or 0) * i['qty'] for i in items)
+    engine = branches.engine(branch).order_engine     # this branch's own prices
+    MENU = engine.MENU
+    for i in items:                                    # a drink to take away is charged its "( T )" price
+        priced = engine.line_price(i['name'], i['modifiers'], order_note)
+        if priced:
+            i['price'] = priced['price']
+    total_price = sum((i.get('price') or 0) * i['qty'] for i in items)
     conn = get_db()
     try:
         for attempt in range(5):
@@ -2503,7 +2523,7 @@ def _save_voice_order(table, items, order_note, branch=branches.DEFAULT):
                         menu_item = cursor.fetchone()
                         menu_item_id = menu_item['id'] if menu_item else 0
                         _pos = MENU.get(i['name'].lower())      # POS price list wins over the old menu table
-                        item_price = _pos['price'] if _pos else (i['price'] or (menu_item['price'] if menu_item else 0))
+                        item_price = i['price'] if _pos else (i['price'] or (menu_item['price'] if menu_item else 0))
                         item_note = ', '.join(i['modifiers']) if i['modifiers'] else None
                         cursor.execute('''
                             INSERT INTO order_items (order_id, menu_item_id, quantity, price, note, item_name)
