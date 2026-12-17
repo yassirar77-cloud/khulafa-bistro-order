@@ -94,14 +94,51 @@ def test_food_costs_the_same_packed_or_not(shop, food):
 
 
 @pytest.mark.parametrize("shop", SHOPS)
-def test_no_table_price_was_changed_by_adding_takeaway_prices(shop):
-    """The table price of every item is still the one that was live before."""
+def test_only_drinks_with_a_table_button_changed_and_only_downwards(shop):
+    """Against the list that was live before takeaway prices: food is untouched, and a drink's table price only
+    changed where it was the "( T )" price, which is now its takeaway price."""
     import subprocess
     before = json.loads(subprocess.run(["git", "show", "0e24335:" + FILES[shop]], capture_output=True, text=True,
                                        check=True).stdout)["items"]
     now = json.loads(Path(FILES[shop]).read_text(encoding="utf-8"))["items"]
     assert set(before) == set(now)
-    assert all(now[k]["price"] == before[k]["price"] and now[k]["pos_name"] == before[k]["pos_name"] for k in before)
+    for k, old in before.items():
+        new = now[k]
+        if new["price"] == old["price"]:
+            assert new["pos_name"] == old["pos_name"], k
+            continue
+        assert old["category"] == "drink" and re.search(r"\(\s*t\s*\)", old["pos_name"], re.I), k
+        assert new["takeaway_pos_name"] == old["pos_name"], k
+        assert 0 < new["takeaway_price"] - new["price"] <= 1.5 and new["price"] < old["price"], k
+
+
+# All four shops use one price list: the table price at the table, the "( T )" price only when taken away.
+ONE_LIST = [("teh o ais", 2.20, 2.50), ("teh ais", 2.50, 2.80), ("milo ais", 3.60, 4.10), ("limau ais", 2.00, 2.50),
+            ("teh o limau ais", 2.50, 3.00), ("kopi o ais", 2.20, 2.50), ("nescafe ais", 3.60, 4.10),
+            ("sirap ais", 2.00, 2.50), ("teh tarik", 2.00, 2.80), ("teh o", 1.70, 2.50), ("milo", 3.10, 4.10)]
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+@pytest.mark.parametrize("name,table,away", ONE_LIST)
+def test_every_shop_charges_the_same_table_and_takeaway_price(shop, name, table, away):
+    menu = branches.engine(shop).MENU
+    if name not in menu:
+        pytest.skip("not sold here")
+    at_table, taken = price(shop, name), price(shop, name, ["bungkus"])
+    assert at_table["price"] == table and not at_table["takeaway"] and "( T )" not in at_table["pos_name"].replace("(T)", "( T )")
+    assert taken["price"] == away and taken["takeaway"] and re.search(r"\(\s*t\s*\)", taken["pos_name"], re.I)
+    assert price(shop, name, [], "semua bungkus")["price"] == away
+    assert price(shop, name, ["tak nak bungkus"])["price"] == table
+
+
+def test_a_drink_with_a_takeaway_price_costs_the_same_in_every_shop():
+    seen = {}
+    for shop in SHOPS:
+        for name, row in branches.engine(shop).MENU.items():
+            if row.get("takeaway_price"):
+                seen.setdefault(name, set()).add((row["price"], row["takeaway_price"]))
+    odd = {n: v for n, v in seen.items() if len(v) > 1}
+    assert set(odd) <= {"limau asam ais"}, odd            # Vista's own reports ring it 2.30 at the table
 
 
 def test_something_not_on_the_menu_has_no_price():

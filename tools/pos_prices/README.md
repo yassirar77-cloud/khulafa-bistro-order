@@ -20,3 +20,11 @@ its "( T )" button, the menu row also has `takeaway_price` and `takeaway_pos_nam
 for a drink the customer asked to be packed, and the cashier screen then shows the "( T )" button name.
 Table prices are never changed by this step. Drinks whose menu row already is the "( T )" button (most iced
 drinks, because that is the button the cashiers ring up) have no separate takeaway price.
+
+## One price list for all four shops
+
+The owner confirmed (17 Dec) that every shop charges the same prices and only a drink taken away costs more.
+Cashiers at Bistro, Sek 6 and Sek 7 ring iced drinks on the "( T )" button even at the table, so their reports
+show almost only the "( T )" price. Each such drink is now listed with the plain button and price (as rung on the
+plain button in any shop's reports) and the "( T )" button and price as its takeaway price. A "( T )" drink with
+no plain button in any shop's reports is left at its one price.

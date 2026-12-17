@@ -16,7 +16,7 @@ class TestTopSellersFuzzyMatch:
         result = validate_menu_item("teh o ais")
         assert result["valid"] is True
         assert result["item_key"] == "teh o ais"
-        assert result["price"] == 2.5
+        assert result["price"] == 2.2
 
     def test_roti_canai_misspelled(self):
         """#3 best-seller: roti canai — misspelled as 'roti cana'"""
