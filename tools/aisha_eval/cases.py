@@ -200,7 +200,7 @@ QUESTIONS = [
  ("ada wifi tak", O2, None, E(same=True, n=2)),
  ("berapa semua", O2, None, E(same=True, n=2)),
  ("ada ayam goreng tak", [], None, E(same=True, n=0, intent="question")),
- ("limau ais berapa ringgit", [], None, lambda o, d, c: not o and d["intent"] == "question" and "2.50" in (d.get("answer") or "")),
+ ("limau ais berapa ringgit", [], None, lambda o, d, c: not o and d["intent"] == "question" and "2.00" in (d.get("answer") or "")),   # 2.00 at the table, 2.50 bungkus (17 Dec)
 ]
 
 # ── G. answers to Aisha's own questions ──

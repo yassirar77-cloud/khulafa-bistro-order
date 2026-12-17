@@ -512,6 +512,8 @@ def says_yes(speech, offer):
     if start and start[0] in _YES_FIRST:
         return True
     about = set(str(offer.get("offer") or "").split()) | set(str(offer.get("trigger") or "").split())
+    if set(words) & {"lagi", "tambah"} and not set(words) & (about - {"ais", "panas"}) and not set(words) & _YES_FIRST:
+        return False                                # "satu lagi": one more of what they have, not the suggestion
     return all(w in _YES_WORDS or w in about for w in words)
 
 

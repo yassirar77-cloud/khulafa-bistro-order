@@ -68,8 +68,10 @@ def chat_ids(branch) -> list:
 NASI_KANDAR = """
 
 At this restaurant the menu names a nasi kandar plate by its main dish: "nasi kandar ayam" is "nasi ayam",
-"nasi kandar ikan" is "nasi ikan" (if on the menu), "nasi kandar biasa" / "nasi kandar kosong" is "nasi putih".
-Use those menu names; the kuah the customer asks for ("kuah campur", "banjir") is a note on that item."""
+"nasi kandar ikan" is "nasi ikan" (if on the menu, else "nasi putih ikan"), "nasi kandar biasa" / "nasi kandar
+kosong" is "nasi putih". "nasi kandar ayam goreng" is "nasi ayam" with the note "ayam goreng" - never "nasi goreng ayam",
+which is fried rice. Use those menu names; the kuah the customer asks for ("kuah asing", "kuah campur", "banjir") is a
+note on that item."""
 
 _CHAIN = ["order_engine", "menu_validator", "hearing", "notes_guard", "brain", "waiter"]
 _engines: dict = {}
