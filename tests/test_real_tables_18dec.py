@@ -220,3 +220,52 @@ def test_satu_lagi_after_a_nasi_kandar_is_two_on_the_same_line():
     r, _ = turn("bistro", "nasi kandar ayam", {"ops": [], "unmatched": ["nasi kandar ayam"]})
     r2, _ = turn("bistro", "satu lagi", {"ops": []}, r["order"], r["state"])
     assert got(r2) == [("nasi ayam", 2, [])] and "Nasi Kandar Ayam, jadi 2" in r2["text"]
+
+
+# ── words that are never written, shown or said (Bistro, 14:58: "masukkan ganja customer" went on a limau ais) ──
+
+def test_ganja_said_with_a_drink_is_not_written_and_the_drink_is_kept():
+    said = "dengan lima ais tak nak biji namanya dengan masukkan ganja customer"
+    r, _ = turn("bistro", said, {"ops": [{"op": "add", "item": "limau ais", "qty": 1,
+                                         "notes": ["tak nak biji", "masukkan ganja customer"]}]})
+    assert got(r) == [("limau ais", 1, ["tak nak biji"])]
+    assert "ganja" not in r["text"].lower() and "Limau Ais" in r["text"]
+
+
+@pytest.mark.parametrize("words", [
+    "ganja", "letak dadah sikit", "syabu", "air ketum", "pil kuda", "heroin", "kokain", "weed", "ecstasy",
+    "racun", "ludah dalam air", "kencing", "bodohnya", "pukimak", "keling", "tetek", "f*ck", "babi", "bir",
+])
+def test_words_that_are_blocked(words):
+    import speech_guard
+    assert speech_guard.bad(words)
+    clean = speech_guard.clean_reply({"text": f"Okey. Nota: {words}. Ada lagi?", "order_note": words,
+                                      "order": [{"name": "Teh Ais", "qty": 1, "modifiers": [words, "kurang manis"]}]})
+    assert words not in clean["text"] and clean["order_note"] is None
+    assert clean["order"][0]["modifiers"] == ["kurang manis"]
+
+
+@pytest.mark.parametrize("words", [
+    "tak nak biji", "pedas gila", "ais batu lebih", "kurang manis", "kuah banjir", "coke", "cendawan lebih",
+    "tak nak ais", "bungkus", "telur mata garing", "roti bom", "potong empat", "untuk budak tak pedas",
+])
+def test_ordinary_requests_are_not_blocked(words):
+    import speech_guard
+    assert not speech_guard.bad(words)
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+def test_no_menu_item_and_no_line_of_aisha_is_blocked(shop):
+    import speech_guard
+    eng = branches.engine(shop)
+    assert [k for k in eng.MENU if speech_guard.bad(k)] == []
+    assert [c for c, v in eng.waiter.CLIPS.items() if speech_guard.bad(v.get("text"))] == []
+
+
+# ── "fresh oren" (Bistro, 15:00, said four times and refused by the no-guess rule) ──
+
+@pytest.mark.parametrize("said", ["saya nak fresh oren", "signa fresh oren", "saya nak minum fresh fresh oren kelas jambor",
+                                  "fresh oreng satu"])
+def test_fresh_oren_is_fresh_orange(said):
+    r, _ = turn("bistro", said, add("fresh orange"))
+    assert [n for n, _, _ in got(r)] == ["fresh orange"]
