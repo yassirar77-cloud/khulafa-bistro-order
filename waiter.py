@@ -150,7 +150,8 @@ def item_clips(name, qty=1):
 
 def _item_text(i):
     q = int(i.get("qty", 1) or 1)
-    t = f"{i['name']} {q}" if q > 1 else i["name"]
+    name = i.get("said") or i["name"]                 # the customer's own name for it ("Nasi Kandar Ayam")
+    t = f"{name} {q}" if q > 1 else name
     mods = i.get("modifiers") or []
     return f"{t} ({', '.join(mods)})" if mods else t
 
@@ -245,6 +246,9 @@ def _readback(order, state):
         clips += item_clips(i["name"], i.get("qty", 1))
     clips.append("is_correct")
     text = "Saya ulang pesanan ya: " + ", ".join(_item_text(i) for i in order) + ". Betul ke pesanan ni?"
+    if any(i.get("said") for i in order):
+        # a plate with the customer's own name has no recording: the phone's voice reads the whole order
+        return _reply(_base(order), [], text, state, action="readback", speak=text)
     return _reply(_base(order), clips, text, state, action="readback")
 
 
@@ -264,6 +268,24 @@ CHATTER_TEXT = "Baik. Kalau nak order, sebut je nama makanan atau minuman."
 CONFIRM_HINT_TEXT = "Kalau pesanan dah betul, cakap \"betul\" atau tekan Confirm Order."
 HARD_TO_HEAR_TEXT = "Maaf, saya susah nak dengar. Cuba dekatkan telefon dan sebut nama makanan satu-satu."
 MISSED_TEXT = "Maaf, ada yang saya tak dengar jelas."
+ONE_MORE_TEXT = "Kalau nak tambah, sebut \"satu lagi\"."
+_JUST_ORDERING = {"saya", "aku", "kami", "nak", "mahu", "mau", "order", "oder", "pesan", "boleh", "tolong", "ya", "la",
+                  "lah", "hello", "helo", "hai", "hi", "aisha", "makan", "minum", "please", "sikit", "kejap"}
+
+
+def _kandar_question():
+    """"Nasi kandar lauk apa? Ayam, ikan atau daging?" - with the plates this shop has."""
+    menu, hearing = _menu(), _mod("brain").hearing
+    have = [d for d in ("ayam", "ikan", "daging", "kambing", "sotong", "udang")
+            if d in hearing.PLATE_DISHES and (f"nasi {d}" in menu or f"nasi putih {d}" in menu)]
+    if not have:
+        return None
+    return "Nasi kandar lauk apa? " + (", ".join(have[:-1]).capitalize() + " atau " + have[-1] if len(have) > 1 else have[0].capitalize()) + "?"
+
+
+def _only_wants_to_order(speech):
+    said = set(re.findall(r"[a-z]+", str(speech or "").lower()))
+    return bool(said & {"order", "oder", "pesan"}) and said <= _JUST_ORDERING
 
 
 def _worth_saying(part):
@@ -472,6 +494,8 @@ def asked(state):
         return "Nak tambah minuman? / Nak minum apa?"
     if state.get("awaiting") == "confirm":
         return "Read the whole order back and asked: Betul ke pesanan ni?"
+    if state.get("awaiting") == "kandar":
+        return "The customer ordered nasi kandar. Asked: nasi kandar lauk apa? (they now name the dish: ayam, ikan, daging ...)"
     if state.get("fixing"):
         return "The customer said the order is wrong. Asked: which item is wrong? (they now name what to correct)"
     return None
@@ -577,7 +601,12 @@ def respond(understood, order, state, speech):
     elif offer and ans == "no":
         state["declined"] = True
 
-    order, ch, unmatched = brain.apply(understood.get("ops"), order)
+    # the same thing said again straight after her answer is not ordered a second time
+    last_said, state["last_said"] = state.get("last_said"), speech
+    ops, said_again = understood.get("ops"), []
+    if last_said and not (awaiting or fixing):
+        ops, said_again = brain.said_again(ops, speech, last_said, order)
+    order, ch, unmatched = brain.apply(ops, order)
     changes += ch
     unmatched += [u for u in understood.get("unmatched", []) if u not in unmatched]
     if intent not in ("order", "unclear", None):
@@ -600,6 +629,10 @@ def respond(understood, order, state, speech):
 
     base = _base(order)
     base["pipeline"] = "brain:" + str(understood.get("_by", ""))
+    ask_kandar = understood.get("_ask") == "kandar" and _kandar_question()
+    if ask_kandar and not changes:
+        state["awaiting"] = "kandar"
+        return done(_reply(base, [], ask_kandar, state, action="sync", speak=ask_kandar))
 
     # answers to Aisha's own questions, when the customer changed nothing else
     if not changes:
@@ -646,13 +679,18 @@ def respond(understood, order, state, speech):
             c = "ask_order" if not order else _more(state)
             return done(_reply(base, [c], _txt(c), state, action="sync"))
         still_asking()
-        again = [] if (offer or awaiting or fixing) else brain.already_ordered(speech, order)
+        again = said_again or ([] if (offer or awaiting or fixing) else brain.already_ordered(speech, order))
         if again:
             # the customer said dishes that are already written down: tell them so, instead of "boleh ulang?"
             # or silence - a sentence that names their own dish is not noise
             more = _more(state)
-            return done(_reply(base, [more], "Dah ada dalam pesanan: " + ", ".join(again) + ". " + _txt(more),
-                               state, action="sync"))
+            told = "Dah ada dalam pesanan: " + ", ".join(again) + "." + (" " + ONE_MORE_TEXT if said_again else "")
+            return done(_reply(base, [more], told + " " + _txt(more), state, action="sync",
+                               **({"speak": told} if said_again else {})))
+        if intent in ("order", None) and not (offer or awaiting or fixing) and _only_wants_to_order(speech):
+            # "saya nak order": she asks what they would like, not "boleh ulang?"
+            c = "ask_order" if not order else _more(state)
+            return done(_reply(base, [c], _txt(c), state, action="sync"))
         if intent == "other":
             # people talking to each other, or noise: nothing is written and Aisha does not interrupt
             hint = CONFIRM_HINT_TEXT if awaiting == "confirm" else CHATTER_TEXT
@@ -716,6 +754,8 @@ def respond(understood, order, state, speech):
             parts.append(f"Buang {c['line']['name']}.")
         elif k == "order_note":
             parts.append(f"Nota: {c['note']}.")
+    if said_again:
+        parts.append("Dah ada dalam pesanan: " + ", ".join(said_again) + ". " + ONE_MORE_TEXT)
     if unmatched:
         parts.append("Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami.")
     missed = any(_worth_saying(u) for u in understood.get("noise") or []) and not unmatched
@@ -733,7 +773,13 @@ def respond(understood, order, state, speech):
         closing["new_items"] = added
         return done(closing)
 
-    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added and not missed else None
+    own_names = any(l.get("said") for l in added)
+    if ask_kandar:
+        state["awaiting"] = "kandar"
+        r = _reply(base, clips, " ".join(parts + [ask_kandar]), state, action="sync", speak=ask_kandar)
+        r["new_items"] = added
+        return done(r)
+    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added and not missed and not own_names else None
     if sug:
         state["offer"] = {"offer": sug["offer"], "mode": sug["mode"], "trigger": _key(added[0]["name"])}
         state["n_sug"] = state.get("n_sug", 0) + 1
@@ -744,6 +790,11 @@ def respond(understood, order, state, speech):
         more = _more(state) if order else "ask_order"
         clips.append(more)
         parts.append(_txt(more))
+    if own_names:
+        # "Nasi Kandar Ayam" has no recording: the phone's voice says what was written, then her "ada lagi?"
+        r = _reply(base, clips[-1:], " ".join(parts), state, action="sync", speak=" ".join(parts[:-1]))
+        r["new_items"] = added
+        return done(r)
     r = _reply(base, clips, " ".join(parts), state, action="sync")
     r["new_items"] = added
     if unmatched:                                   # no recording for this: the phone's own voice says it

@@ -1,4 +1,4 @@
-"""Aisha never says, shows or writes down a rude word or anything that is not halal.
+"""Aisha never says, shows or writes down a rude word, an illegal drug or anything that is not halal.
 
 One last check on every reply before it leaves the server: whatever the AI or the
 customer's own words put into a reply, a sentence that holds such a word is replaced
@@ -32,6 +32,27 @@ RUDE = [
     "slut", "whore", "nigga", "nigger", "retard", "idiot", "stupid", "damn",
 ]
 
+# More rude words and slurs heard in Malaysia (whole words only).
+RUDE += [
+    "bodo", "bengong", "sengal", "siot", "barua", "gampang", "lahabau", "hanat", "celake", "cilake", "cibei",
+    "lanjiau", "kotek", "pelir", "pele", "tetek", "kopek", "bontot", "telanjang", "bogel", "porn", "porno",
+    "rogol", "rape", "horny", "sangap", "boobs", "tits", "penis", "vagina", "ass", "piss", "wanker", "crap",
+    "kurang ajar", "anak haram", "kepala bapak", "kepala hotak", "hotak", "mak kau", "bapak kau", "pukimak kau",
+    "keling", "paria", "pariah", "hamjadah",
+]
+
+# Illegal drugs and other things that must never be put in food or a drink - not said, shown or written down.
+# ("ais" / "ice", "batu", "coke" and "cendawan" are drinks and dishes here, so only the clear names are listed.)
+ILLEGAL = [
+    "ganja", "dadah", "marijuana", "mariyuana", "cannabis", "kanabis", "weed", "hashish", "syabu", "shabu", "sabu sabu",
+    "heroin", "kokain", "cocaine", "kokaina", "ketum", "kratom", "ecstasy", "ekstasi", "meth", "methamphetamine",
+    "amphetamine", "amfetamin", "morfin", "morphine", "opium", "candu", "lsd", "ketamin", "ketamine", "fentanyl",
+    "eramin", "erimin", "pil kuda", "pil khayal", "magic mushroom", "cendawan ajaib", "narkotik", "narcotic", "drugs",
+    "drug", "mdma", "kodein", "codeine", "fit dadah",
+    "racun", "poison", "toxic", "toksik", "ludah", "ludahkan", "spit", "kencing", "urine", "pee", "tahi", "najis",
+    "muntah", "vomit", "kahak", "hingus", "bunuh",
+]
+
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i"})
 
 
@@ -50,6 +71,7 @@ def _pattern(words):
 
 _NOT_HALAL_RE = _pattern(NOT_HALAL)
 _RUDE_RE = _pattern(RUDE)
+_ILLEGAL_RE = _pattern(ILLEGAL)
 _NOT_RUDE_INSIDE = ("shiitake", "shitake")          # a mushroom
 _INSIDE_RE = re.compile(r"^f+k+(?:ing|in|er|ed)?$|f+[u*]*c+k+|f+[u*]+k+|sh+[i*]+t+|b+[i*]+t+c+h+|c+[u*]+n+t+")   # "f*ck", "fking", "shithead"
 
@@ -58,8 +80,10 @@ HALAL = "Semua makanan dan minuman kami halal."
 
 
 def kind(text) -> str | None:
-    """'not_halal', 'rude' or None."""
+    """'not_halal', 'rude', 'illegal' or None."""
     n = _norm(text)
+    if _ILLEGAL_RE.search(n):
+        return "illegal"
     raw = str(text or "").lower().translate(_LEET).replace("!", "i").split()
     if _RUDE_RE.search(n) or any(_INSIDE_RE.search(w) and not w.startswith(_NOT_RUDE_INSIDE)
                                          for w in (re.sub(r"[^a-z*]", "", w) for w in raw)):
