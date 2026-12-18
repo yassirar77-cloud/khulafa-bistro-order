@@ -807,6 +807,11 @@ def kandar_said(data, speech):
     end = at + 1
     while end < len(toks) and end - at <= 4 and toks[end] in _KANDAR_WORDS:
         end += 1
+    # "nasi kandar ayam bawang": the menu's own Nasi Ayam Bawang - the words that go on naming a plate belong to it
+    plate = lambda words: any(n == p + " ".join(words) or n.startswith(p + " ".join(words) + " ")
+                              for n in MENU for p in ("nasi ", "nasi putih "))
+    while end < len(toks) and end - at <= 5 and end > at + 1 and plate(toks[at + 1:end + 1]):
+        end += 1
     span = toks[start:end]
     elsewhere = set(hearing.said_items(" ".join(toks[:start])) + hearing.said_items(" ".join(toks[end:])))
     keep = []
@@ -973,6 +978,35 @@ def said_again(ops, speech, last_said, order):
             continue
         keep.append(o)
     return keep, again
+
+
+def a_named_item_is_not_a_note(data, speech, order):
+    """"teh ais ais kosong": two drinks, a Teh Ais and an Ais Kosong - the AI wrote one Teh Ais with the note
+    "kosong". A menu item said word for word, missing from the result, whose words were left as a note on
+    another item, is that item."""
+    said = [y for y in hearing.said_items(speech) if len(y.split()) >= 2 and y in MENU]
+    ops = data.get("ops") or []
+    chosen = {_key(o.get(f)) for o in ops for f in ("item", "with") if o.get(f)}
+    on = {str(l.get("name", "")).lower() for l in order or []}
+    toks = hearing.as_menu_words(hearing.words(speech))
+    for y in said:
+        if y in chosen or y in on:
+            continue
+        for o in ops:
+            if o.get("op") not in ("add", "note") or _key(o.get("item")) == y:
+                continue
+            mine = [n for n in clean_notes(o.get("notes")) if set(hearing.words(n)) < set(y.split())]   # part of the name ("kosong"), never a whole request ("ayam goreng")
+            if not mine:
+                continue
+            at = next((i for i in range(len(toks) - len(y.split()) + 1) if toks[i:i + len(y.split())] == y.split()), None)
+            qty = _number(toks[at + len(y.split()):at + len(y.split()) + 1]) if at is not None else None
+            print(f"[Brain] '{y}' was said; {mine} on '{o.get('item')}' was that item: written as its own line")
+            o["notes"] = [n for n in clean_notes(o.get("notes")) if n not in mine]
+            ops.append({"op": "add", "item": y, "qty": qty or 1, "notes": []})
+            chosen.add(y)
+            break
+    data["ops"] = ops
+    return data
 
 
 def one_more_of_the_last(data, speech, order):
@@ -1238,6 +1272,7 @@ def check(data, speech, alternatives, order, asked=None):
     data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
     data = notes_guard.temperature_kept(data, speech)              # "ais" / "panas" after a drink is kept
+    data = a_named_item_is_not_a_note(data, speech, order)         # "teh ais ais kosong" is two drinks
     data = same_item_again(data, speech, order)                    # a remark about an item already ordered
     data = a_lone_menu_word(data, speech)                          # "ayam" alone is never "not on the menu"
     data = here_or_away_is_a_new_line(data, speech, order)         # "teh tarik minum sini" after a bungkus one
