@@ -61,6 +61,8 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    (r"\bkanda[kq]?\b|\bkander\b|\bkandal\b", "kandar", ("kanda",)),                              # "nasi kanda ayam" (Bistro T01, 18 Dec)
+    (r"\bna[kt]?\s?(?:tio|teo|teho|tiu|theo)\b", "nak teh o", ("natio", "nateo")),                 # "natio ais limau" = nak teh o ais limau
     (r"\b(?:tamo|tamau|takmo|takmau)(teo|teho|theo|teh)\b", r"tak mahu \1", ("tamo", "tamau")),   # "tamoteo" = tak mahu teh o
     (r"\bsignature\s+(?=(?:ais|ice|limau|o)\b)", "saya nak teh o ", ("signature",)),              # "signature ais limau"
     (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
@@ -261,6 +263,21 @@ def said_items(speech):
     return out
 
 
+# what goes on a plate of rice: "nasi ayam goreng" / "nasi kandar ikan" name the plate by it
+PLATE_DISHES = {"ayam", "ikan", "daging", "kambing", "sotong", "udang", "telur"}
+
+
+def plate_with_fried(tokens):
+    """"nasi ayam goreng": a plate of rice with fried chicken - the menu's Nasi Ayam, not Nasi Goreng Ayam
+    (fried rice). The plate as the menu has it ("nasi ayam", "nasi putih ikan"), or None when the words are
+    not exactly nasi + one dish + goreng, or the shop has no such plate."""
+    if len(tokens) != 3 or tokens[0] != "nasi" or tokens[2] != "goreng" or tokens[1] not in PLATE_DISHES:
+        return None
+    if " ".join(tokens) in MENU:
+        return None
+    return next((n for n in (f"nasi {tokens[1]}", f"nasi putih {tokens[1]}") if n in MENU), None)
+
+
 def _word_by_word(tokens, name):
     """With the same number of words, every word must itself sound like its partner."""
     for a, b in zip(tokens, words(name)):
@@ -329,6 +346,8 @@ def hints(speech, limit=4):
                 continue                   # several menu items said word for word, one after another
             fixed = " ".join(as_menu_words(g))
             shuffled = None if g[0] in _DESCRIBES_BEFORE else _SAME_WORDS.get(tuple(sorted(fixed.split())))
+            if shuffled and plate_with_fried(fixed.split()):
+                shuffled = None            # "nasi ayam goreng" is rice with fried chicken, not nasi goreng ayam
             hit = (fixed, 1.0) if fixed in MENU else (shuffled, 1.0) if shuffled else nearest(as_menu_words(g))
             if hit and not _inside_a_longer_name(toks, i, i + n):
                 found.append((i, i + n, " ".join(g), hit[0], hit[1]))
@@ -475,7 +494,7 @@ _JUMBO_HEARD = {"jumbo", "jambu"}
 _REQUEST_WORDS = {
     "biji", "gula", "susu", "sayur", "bawang", "cili", "cabai", "timun", "taugeh", "tauge", "daun", "kuah", "sambal",
     "kicap", "sos", "garam", "santan", "minyak", "lada", "halia", "straw", "plastik", "cawan", "gelas", "mangkuk",
-    "pinggan", "sudu", "garpu", "aisha", "aisyah", "aishah",
+    "pinggan", "sudu", "garpu", "aisha", "aisyah", "aishah", "kandar",
 }
 
 
