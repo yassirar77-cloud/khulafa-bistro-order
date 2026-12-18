@@ -50,7 +50,7 @@ _HEARD_AS = {
     "copy": "kopi", "telor": "telur", "ayang": "ayam", "goring": "goreng", "going": "goreng",
     "canal": "canai", "chanai": "canai", "cenai": "canai", "horlick": "horlicks", "tomyum": "tomyam",
     "neskafe": "nescafe", "sirup": "sirap", "syrup": "sirap", "cis": "cheese", "chis": "cheese", "ciz": "cheese",
-    "eyes": "ais", "ays": "ais",
+    "eyes": "ais", "ays": "ais", "oren": "orange", "oreng": "orange", "orens": "orange",
 }
 _MILK_C = {"si", "see", "ci", "sea"}          # "teh si" = teh c (evaporated milk)
 # said for an iced / a hot drink: with one of these the customer did ask for "ais" / "panas"

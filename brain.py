@@ -20,6 +20,7 @@ from functools import lru_cache
 
 import hearing
 import notes_guard
+import speech_guard
 from menu_validator import validate_menu_item
 from order_engine import MENU
 
@@ -907,6 +908,11 @@ def no_guess_for_an_unknown_word(data, speech, alternatives=None):
         while a and _unknown(toks[a - 1]):
             a -= 1
         strange = [t for t in toks[a:b + 1] if _unknown(t)]
+        # "fresh oren" for Fresh Orange: the strange word is the dish's own word as the phone wrote it
+        if any(t[:2] == w[:2] or SequenceMatcher(None, hearing.sound(t), hearing.sound(w), autojunk=False).ratio() >= 0.55
+               for t in strange for w in mine if w not in heard):
+            keep.append(o)
+            continue
         if not strange:
             keep.append(o)
             continue
@@ -1309,6 +1315,9 @@ def clean_notes(notes):
         notes = [notes]
     for n in notes or []:
         n = re.sub(r"\s+", " ", re.sub(r"[<>\[\]{}|]", " ", str(n))).strip(" .,;").lower()
+        if n and speech_guard.bad(n):
+            print("[Brain] a note with a word that is not allowed was not written")
+            continue                                  # a rude word, a drug, anything not halal: never on an order
         if n and n not in out:
             out.append(n[:MAX_NOTE_LEN])
     return out[:MAX_NOTES_PER_LINE]
