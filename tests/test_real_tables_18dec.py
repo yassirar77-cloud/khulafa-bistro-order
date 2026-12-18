@@ -170,3 +170,53 @@ def test_dengan_is_not_written_on_the_nasi_kandar():
     r, _ = turn("bistro", "nasi kandar ayam goreng dengan teh o ais",
                 {"ops": [{"op": "add", "item": "teh o ais", "qty": 1, "notes": []}], "unmatched": ["nasi kandar ayam goreng"]})
     assert sorted(got(r)) == [("nasi ayam", 1, ["ayam goreng"]), ("teh o ais", 1, [])]
+
+
+# ── the customer's own name for the plate, and "nasi kandar" with no dish ──
+
+def test_aisha_says_nasi_kandar_ayam_and_the_kitchen_gets_nasi_ayam():
+    r, _ = turn("bistro", "nasi kandar ayam", {"ops": [], "unmatched": ["nasi kandar ayam"]})
+    assert got(r) == [("nasi ayam", 1, [])] and r["order"][0]["said"] == "Nasi Kandar Ayam"
+    assert "Nasi Kandar Ayam" in r["text"] and "Nasi Kandar Ayam" in r["speak"] and r["order"][0]["price"] == 8.0
+
+
+def test_the_read_back_says_nasi_kandar_ayam_too():
+    eng = branches.engine("bistro")
+    r, _ = turn("bistro", "nasi kandar ayam dengan teh ais", add("nasi goreng ayam", "teh ais"))
+    back = eng.waiter.before("dah", r["order"], r["state"])
+    assert "Nasi Kandar Ayam" in back["text"] and back["speak"] == back["text"] and back["state"]["awaiting"] == "confirm"
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+@pytest.mark.parametrize("said", ["nasi kandar", "nasi kanda", "saya nak nasi kandar satu"])
+def test_nasi_kandar_with_no_dish_named_is_asked_about(shop, said):
+    r, _ = turn(shop, said, {"ops": [], "unmatched": ["nasi kandar"]})
+    assert got(r) == [] and r["speak"].startswith("Nasi kandar lauk apa?") and r["state"]["awaiting"] == "kandar"
+    r2, shown = turn(shop, "ayam", {"ops": [], "unmatched": ["nasi kandar ayam"]}, r["order"], r["state"])
+    assert got(r2) == [("nasi ayam", 1, [])] and "nasi kandar ayam" in shown
+
+
+def test_the_answer_ayam_goreng_is_nasi_kandar_ayam_with_ayam_goreng():
+    r, _ = turn("bistro", "ayam goreng", add("ayam goreng"), [], {"awaiting": "kandar"})
+    assert got(r) == [("nasi ayam", 1, ["ayam goreng"])] and r["order"][0]["said"] == "Nasi Kandar Ayam"
+
+
+def test_another_dish_instead_of_an_answer_is_just_ordered():
+    r, _ = turn("bistro", "teh ais", add("teh ais"), [], {"awaiting": "kandar"})
+    assert got(r) == [("teh ais", 1, [])]
+
+
+def test_nasi_kandar_with_a_drink_keeps_the_drink_and_asks():
+    r, _ = turn("bistro", "teh ais dengan nasi kandar", {"ops": add("teh ais")["ops"], "unmatched": ["nasi kandar"]})
+    assert got(r) == [("teh ais", 1, [])] and "lauk apa" in r["speak"]
+
+
+def test_nasi_kandar_biasa_is_still_plain_rice():
+    r, _ = turn("vista", "nasi kandar biasa", {"ops": [], "unmatched": ["nasi kandar biasa"]})
+    assert got(r) == [("nasi putih", 1, [])]
+
+
+def test_satu_lagi_after_a_nasi_kandar_is_two_on_the_same_line():
+    r, _ = turn("bistro", "nasi kandar ayam", {"ops": [], "unmatched": ["nasi kandar ayam"]})
+    r2, _ = turn("bistro", "satu lagi", {"ops": []}, r["order"], r["state"])
+    assert got(r2) == [("nasi ayam", 2, [])] and "Nasi Kandar Ayam, jadi 2" in r2["text"]

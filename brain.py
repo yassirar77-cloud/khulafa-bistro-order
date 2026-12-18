@@ -738,7 +738,12 @@ def nasi_kandar(data, speech):
             continue
         rest = [x for x in w[w.index("kandar") + 1:] if x not in ("nak", "satu", "dua", "tiga")]
         found = None
-        if not rest or rest[0] in _KANDAR_PLAIN:
+        if not rest:
+            # "nasi kandar" with no dish named: plain rice is not what they mean - Aisha asks which dish
+            print(f"[Brain] '{u}' names no dish: Aisha asks which one")
+            data["_ask"] = "kandar"
+            continue
+        if rest[0] in _KANDAR_PLAIN:
             found = ("nasi putih", rest[1:])
         else:
             for n in range(len(rest), 0, -1):
@@ -766,7 +771,8 @@ def nasi_kandar(data, speech):
             qty = _number(toks[max(0, at - 1):at])
         notes = ([" ".join(rest)] if left else []) + ([" ".join(after)] if 0 < len(after) <= 4 else [])
         print(f"[Brain] '{u}' is rung as '{name}'" + (f" with '{notes[0]}'" if notes else ""))
-        data.setdefault("ops", []).append({"op": "add", "item": name, "qty": qty or 1, "notes": notes})
+        said = "nasi kandar " + " ".join(rest[:len(rest) - len(left)] if rest[0] not in _KANDAR_PLAIN else rest[:1])
+        data.setdefault("ops", []).append({"op": "add", "item": name, "qty": qty or 1, "notes": notes, "said": said})
     data["unmatched"] = keep
     return data
 
@@ -980,6 +986,8 @@ def one_more_of_the_last(data, speech, order):
         return data
     print(f"[Brain] '{speech}': {n} more of '{key}'")
     data["ops"] = [{"op": "add", "item": key, "qty": n, "notes": list(last.get("modifiers") or [])}]
+    if last.get("said"):
+        data["ops"][0]["said"] = last["said"]         # one more "Nasi Kandar Ayam" stays on that line
     data["intent"], data["answer_to_aisha"] = "order", None
     return data
 
@@ -1250,6 +1258,9 @@ def understand(speech, alternatives, order, asked, clients):
     alternatives = [dict(a, text=hearing.fix(a.get("text"))) if isinstance(a, dict) else hearing.fix(a)
                     for a in alternatives or []]
     speech, alternatives = hearing.best_hearing(speech, alternatives)   # the reading that makes sense here
+    first = [t for t in hearing.as_menu_words(hearing.words(speech)) if t not in _FILLER][:1]
+    if asked and "nasi kandar" in str(asked).lower() and first and first[0] in _KANDAR_WORDS:
+        speech = "nasi kandar " + speech                           # "ayam" answers "nasi kandar lauk apa?"
     if speech != heard_as:
         print(f"[Hearing] '{heard_as}' read as '{speech}'")
     user = build_user_prompt(speech, alternatives, order, asked)
@@ -1367,8 +1378,13 @@ def _qty(v, default=1):
         return default
 
 
-def _line(key, qty, notes):
-    return {"name": key.title(), "qty": qty, "price": MENU[key]["price"], "modifiers": notes}
+def _line(key, qty, notes, said=None):
+    """said: the customer's own name for it ("Nasi Kandar Ayam" for the menu's Nasi Ayam). Aisha and the
+    customer's screen use it; the kitchen and the bill get the menu name."""
+    line = {"name": key.title(), "qty": qty, "price": MENU[key]["price"], "modifiers": notes}
+    if said:
+        line["said"] = str(said).title()[:40]
+    return line
 
 
 def _find(order, key, last_touched=None):
@@ -1419,15 +1435,17 @@ def apply(ops, order):
                     unmatched.append(str(raw))
                 continue
             qty = _qty(op.get("qty"))
+            said = op.get("said")
             same = next((i for i, l in enumerate(order)
-                         if str(l["name"]).lower() == key and l["modifiers"] == notes), None)
+                         if str(l["name"]).lower() == key and l["modifiers"] == notes
+                         and str(l.get("said") or "").lower() == str(said or "").lower()), None)
             if same is not None:
                 order[same]["qty"] += qty
                 last = same
             else:
-                order.append(_line(key, qty, notes))
+                order.append(_line(key, qty, notes, said))
                 last = len(order) - 1
-            changes.append({"kind": "added", "line": _line(key, qty, notes)})
+            changes.append({"kind": "added", "line": _line(key, qty, notes, said)})
             continue
 
         if kind in ("remove", "set_qty"):

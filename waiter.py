@@ -150,7 +150,8 @@ def item_clips(name, qty=1):
 
 def _item_text(i):
     q = int(i.get("qty", 1) or 1)
-    t = f"{i['name']} {q}" if q > 1 else i["name"]
+    name = i.get("said") or i["name"]                 # the customer's own name for it ("Nasi Kandar Ayam")
+    t = f"{name} {q}" if q > 1 else name
     mods = i.get("modifiers") or []
     return f"{t} ({', '.join(mods)})" if mods else t
 
@@ -245,6 +246,9 @@ def _readback(order, state):
         clips += item_clips(i["name"], i.get("qty", 1))
     clips.append("is_correct")
     text = "Saya ulang pesanan ya: " + ", ".join(_item_text(i) for i in order) + ". Betul ke pesanan ni?"
+    if any(i.get("said") for i in order):
+        # a plate with the customer's own name has no recording: the phone's voice reads the whole order
+        return _reply(_base(order), [], text, state, action="readback", speak=text)
     return _reply(_base(order), clips, text, state, action="readback")
 
 
@@ -267,6 +271,16 @@ MISSED_TEXT = "Maaf, ada yang saya tak dengar jelas."
 ONE_MORE_TEXT = "Kalau nak tambah, sebut \"satu lagi\"."
 _JUST_ORDERING = {"saya", "aku", "kami", "nak", "mahu", "mau", "order", "oder", "pesan", "boleh", "tolong", "ya", "la",
                   "lah", "hello", "helo", "hai", "hi", "aisha", "makan", "minum", "please", "sikit", "kejap"}
+
+
+def _kandar_question():
+    """"Nasi kandar lauk apa? Ayam, ikan atau daging?" - with the plates this shop has."""
+    menu, hearing = _menu(), _mod("brain").hearing
+    have = [d for d in ("ayam", "ikan", "daging", "kambing", "sotong", "udang")
+            if d in hearing.PLATE_DISHES and (f"nasi {d}" in menu or f"nasi putih {d}" in menu)]
+    if not have:
+        return None
+    return "Nasi kandar lauk apa? " + (", ".join(have[:-1]).capitalize() + " atau " + have[-1] if len(have) > 1 else have[0].capitalize()) + "?"
 
 
 def _only_wants_to_order(speech):
@@ -480,6 +494,8 @@ def asked(state):
         return "Nak tambah minuman? / Nak minum apa?"
     if state.get("awaiting") == "confirm":
         return "Read the whole order back and asked: Betul ke pesanan ni?"
+    if state.get("awaiting") == "kandar":
+        return "The customer ordered nasi kandar. Asked: nasi kandar lauk apa? (they now name the dish: ayam, ikan, daging ...)"
     if state.get("fixing"):
         return "The customer said the order is wrong. Asked: which item is wrong? (they now name what to correct)"
     return None
@@ -613,6 +629,10 @@ def respond(understood, order, state, speech):
 
     base = _base(order)
     base["pipeline"] = "brain:" + str(understood.get("_by", ""))
+    ask_kandar = understood.get("_ask") == "kandar" and _kandar_question()
+    if ask_kandar and not changes:
+        state["awaiting"] = "kandar"
+        return done(_reply(base, [], ask_kandar, state, action="sync", speak=ask_kandar))
 
     # answers to Aisha's own questions, when the customer changed nothing else
     if not changes:
@@ -753,7 +773,13 @@ def respond(understood, order, state, speech):
         closing["new_items"] = added
         return done(closing)
 
-    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added and not missed else None
+    own_names = any(l.get("said") for l in added)
+    if ask_kandar:
+        state["awaiting"] = "kandar"
+        r = _reply(base, clips, " ".join(parts + [ask_kandar]), state, action="sync", speak=ask_kandar)
+        r["new_items"] = added
+        return done(r)
+    sug = pick_suggestion(added, order, state) if len(changes) == 1 and added and not missed and not own_names else None
     if sug:
         state["offer"] = {"offer": sug["offer"], "mode": sug["mode"], "trigger": _key(added[0]["name"])}
         state["n_sug"] = state.get("n_sug", 0) + 1
@@ -764,6 +790,11 @@ def respond(understood, order, state, speech):
         more = _more(state) if order else "ask_order"
         clips.append(more)
         parts.append(_txt(more))
+    if own_names:
+        # "Nasi Kandar Ayam" has no recording: the phone's voice says what was written, then her "ada lagi?"
+        r = _reply(base, clips[-1:], " ".join(parts), state, action="sync", speak=" ".join(parts[:-1]))
+        r["new_items"] = added
+        return done(r)
     r = _reply(base, clips, " ".join(parts), state, action="sync")
     r["new_items"] = added
     if unmatched:                                   # no recording for this: the phone's own voice says it
