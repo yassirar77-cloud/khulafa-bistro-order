@@ -61,6 +61,7 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    (r"\b(teh|kopi|nescafe|neskafe|milo)\s+(?:of|oh)\b", r"\1 o", ("of",)),      # 19 Dec 07:19: "nescafe of kosong panas" is Nescafe O
     # from the real tables of 18 Dec, afternoon and night
     (r"\b(?:laici|leci|lici|laichi|laichee|lychi)\b", "lychee", ("laici", "leci")),                 # "teh o ais laici"
     (r"\banggur\b", "angur", ("anggur",)),                                                        # the menu writes "angur"
