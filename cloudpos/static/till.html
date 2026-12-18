@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MejaPOS - Till</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+body{overflow-x:hidden}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#0c2b28;color:#fff;position:sticky;top:0;z-index:6;flex-wrap:wrap}
+#bar b{font-size:16px}#bar .btn{background:#12403b;border-color:#1c554f;color:#fff}
+#alerts .note{margin:8px 12px 0}
+#view{padding:12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.tabs .btn[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.tbl{border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px;min-height:92px;text-align:left;cursor:pointer}
+.tbl b{font-size:19px;display:block}.tbl.busy{border-color:var(--brand);background:var(--soft)}.tbl.billed{border-color:#d97706;background:var(--warnbg)}
+.tbl.alert{border-color:var(--bad);background:var(--badbg)}
+#order{display:grid;grid-template-columns:1fr 380px;gap:12px;align-items:start}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}.cats .btn{white-space:nowrap}
+.cats .btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.it{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px;min-height:76px;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between}
+.it:active{background:var(--soft)}.it[disabled]{opacity:.45}.it .p{color:var(--mut);font-variant-numeric:tabular-nums}
+#bill{position:sticky;top:62px}
+.line{display:flex;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.line .q{font-weight:800;min-width:30px}.line.void{text-decoration:line-through;color:var(--mut)}.line.new{background:#fffbea}
+.tot td{padding:4px 2px;border:0}.tot .big td{font-size:22px;font-weight:800;padding-top:8px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:14px auto}.pad .btn{font-size:22px;min-height:60px}
+@media (max-width:860px){#order{grid-template-columns:1fr}#bill{position:static}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/static/common.js"></script>
+<script src="/static/till.js"></script>
+</body>
+</html>

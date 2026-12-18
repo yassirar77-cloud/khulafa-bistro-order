@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MejaPOS - User manual</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+body{background:#fff}main{max-width:780px;margin:auto;padding:20px 16px 60px}
+h2{margin-top:34px;padding-top:14px;border-top:2px solid var(--line);font-size:20px}
+ol,ul{padding-left:22px}li{margin-bottom:7px}
+.ex{background:var(--soft);border-radius:10px;padding:12px 14px;margin:10px 0}
+.ex table td,.ex table th{border-color:#c9e2dd}
+nav a{display:inline-block;margin:0 10px 6px 0}
+kbd{background:#eef2f1;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:inherit;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>MejaPOS user manual</h1>
+<p class="mut">Set-up takes about one hour for a restaurant with three printers. Words in <kbd>boxes</kbd> are buttons or menu names on the screen.</p>
+<nav aria-label="Contents">
+<a href="#need">1. What you need</a><a href="#first">2. First set-up</a><a href="#app">3. Install the app</a><a href="#printer">4. Connect printers</a>
+<a href="#station">5. Printers by station</a><a href="#test">6. Test before opening</a><a href="#daily">7. Daily use</a><a href="#fail">8. If a ticket does not print</a>
+<a href="#voice">9. Voice and QR orders</a><a href="#mail">10. Automatic e-mail</a>
+</nav>
+
+<h2 id="need">1. What you need</h2>
+<ul>
+<li><b>One Android tablet or phone</b> (Android 7 or newer) at the counter. It runs the MejaPOS app, which is the till <i>and</i> the link to your printers.</li>
+<li><b>Thermal receipt printers</b> that speak "ESC/POS" (almost every 80 mm or 58 mm kitchen/receipt printer: Epson, Xprinter, Rongta, Sunmi, iMin ...). One per station that needs a ticket, plus one at the counter for bills.</li>
+<li><b>Printers with a network port (LAN cable or Wi-Fi) are strongly recommended.</b> Bluetooth printers work, but only near the tablet and only one tablet can use them.</li>
+<li><b>One Wi-Fi router.</b> The tablet and all printers must be on the same router. Internet is needed for orders to reach the cloud.</li>
+</ul>
+
+<h2 id="first">2. First set-up (in the cloud dashboard)</h2>
+<ol>
+<li>Create the restaurant and sign in. Write down the <b>outlet code</b> shown at the top (staff type it at the till).</li>
+<li><kbd>Kitchen &gt; Kitchen stations</kbd>: make one station for each place that prepares orders. A typical mamak: <b>Kitchen</b> (goreng, nasi), <b>Drinks</b> (minuman), <b>Roti</b> (roti canai, naan).</li>
+<li><kbd>Menu &gt; Categories</kbd>: make the categories and choose for each one <b>which station it prints at</b>.</li>
+<li><kbd>Menu &gt; Items</kbd>: add the items with prices. An item normally follows its category; set a station on the item only when it is different (for example "Roti Bakar" in category Makanan but made at the Drinks counter).</li>
+<li><kbd>Floor &gt; Tables &amp; QR</kbd>: add the tables. Each table gets its own QR code to print and stick on the table.</li>
+<li><kbd>People &gt; Staff</kbd>: add each cashier and waiter with their own PIN.</li>
+<li><kbd>Settings &gt; Report e-mails</kbd>: add the addresses that should receive the shift report.</li>
+</ol>
+
+<h2 id="app">3. Install the app on the tablet</h2>
+<ol>
+<li>On the tablet's browser open the dashboard, go to <kbd>Help &gt; Download the app</kbd> and press <kbd>Download</kbd>. Open the file; if Android asks, allow installing from the browser.</li>
+<li>In the dashboard on another screen: <kbd>Settings &gt; Printer settings &gt; Pair a tablet</kbd>. A 6-digit code appears (valid 15 minutes).</li>
+<li>Open the app, type the <b>server address</b> shown with the code, and the <b>pairing code</b>. Press <kbd>Connect</kbd>.</li>
+<li>Allow <b>notifications</b>. In Android settings &gt; Apps &gt; MejaPOS &gt; Battery choose <b>Unrestricted</b>, otherwise Android may stop printing when the screen is off.</li>
+<li>The dashboard now shows the tablet as <span class="pill ok">Connected</span>.</li>
+</ol>
+<p class="note warn">Keep the tablet on charge and the app open during business hours. If the tablet is off, nothing prints; the till and dashboard then show a red warning.</p>
+
+<h2 id="printer">4. Connect each printer</h2>
+<h3>A. LAN / Wi-Fi printer (recommended)</h3>
+<ol>
+<li>Plug the printer into the router with a LAN cable (or join it to the Wi-Fi with the maker's tool).</li>
+<li><b>Find the printer's IP address:</b> switch the printer off, hold the <kbd>FEED</kbd> button, switch it on, release after 2 seconds. A self-test page prints with a line like <code>IP Address: 192.168.1.50</code>.</li>
+<li>The first three numbers must match your router (for example the tablet is 192.168.1.23 and the printer 192.168.1.50). If they do not match, the printer still has its factory address: change it with the maker's tool, or ask your installer.</li>
+<li><b>Make the address permanent.</b> In the router, reserve the address for the printer ("DHCP reservation" / "static IP"). Without this the address can change after a power cut and printing stops.</li>
+<li>Dashboard: <kbd>Settings &gt; Printer settings &gt; Add printer</kbd>. Name it after where it stands ("Kitchen printer"), type the IP address, leave port 9100, choose the paper width, <kbd>Save</kbd>.</li>
+<li>Press <kbd>Test print</kbd>. A test slip must come out within a few seconds. The slip also lists which stations use this printer.</li>
+</ol>
+<h3>B. Bluetooth printer</h3>
+<ol>
+<li>Switch the printer on. In the tablet's Android <b>Bluetooth settings</b> pair with it (PIN is usually 0000 or 1234).</li>
+<li>Note the printer's Bluetooth address (on its self-test page, like <code>00:11:22:AA:BB:CC</code>).</li>
+<li><kbd>Add printer</kbd>, choose <b>Bluetooth</b>, type the address, and under "Which tablet prints to it" choose the tablet it is paired with. <kbd>Test print</kbd>.</li>
+</ol>
+<p class="mut">USB-only printers are not supported directly. Most have a LAN model for a small price difference; that is the reliable choice for a kitchen.</p>
+
+<h2 id="station">5. Printers by station</h2>
+<p>The chain is always: <b>item &rarr; category &rarr; station &rarr; printer</b>.</p>
+<div class="ex">
+<table>
+<tr><th>Station</th><th>Printer</th><th>Categories sent there</th></tr>
+<tr><td>Kitchen</td><td>Kitchen printer 192.168.1.50</td><td>Makanan, Mamak Goreng, Thai Food, Western</td></tr>
+<tr><td>Drinks</td><td>Bar printer 192.168.1.51</td><td>Minuman, Soft Drinks</td></tr>
+<tr><td>Roti</td><td>Roti printer 192.168.1.52</td><td>Roti, Naan, Tosai</td></tr>
+<tr><td>(bills, receipts, shift report)</td><td>Counter printer 192.168.1.53</td><td>-</td></tr>
+</table>
+</div>
+<ol>
+<li><kbd>Kitchen &gt; Kitchen stations</kbd>: open each station and choose its <b>printer</b>. Two stations may share one printer; each still gets its own ticket.</li>
+<li><kbd>Settings &gt; Printer settings</kbd>, part 3 "What prints where": choose the printer for <b>bills and receipts</b>, and the station for items that have no station.</li>
+<li>The same page lists every station with its printer. A station marked <span class="pill bad">No printer</span> will not print.</li>
+</ol>
+<p>When one table orders nasi goreng, roti canai and teh tarik, three tickets print: one at each station, each showing only that station's items, the table, the time, who took the order, and notes such as "kurang pedas". It is the same whether the order was <b>keyed in at the till</b>, came from the <b>table QR code</b>, or from <b>voice ordering</b> (the ticket is then marked VOICE ORDER or QR ORDER).</p>
+
+<h2 id="test">6. Test before opening (15 minutes)</h2>
+<ol>
+<li><kbd>Test print</kbd> on every printer.</li>
+<li>At the till open a table, add one item from <b>every category</b>, press <kbd>Send to kitchen</kbd>. Walk to each printer and check the right items came out at the right place.</li>
+<li>Press <kbd>Print bill</kbd>, then <kbd>Pay</kbd>: the bill and receipt come out at the counter.</li>
+<li>Scan one table QR code with a phone and send a test order. It must print at the stations.</li>
+<li>Switch one printer off and send an order: within about 30 seconds the till shows a red line "ticket did NOT print". Switch the printer on and press <kbd>Print again</kbd>.</li>
+<li>Cancel the test bill (<kbd>More &gt; Cancel this bill</kbd>).</li>
+</ol>
+
+<h2 id="daily">7. Daily use</h2>
+<ul>
+<li><b>Open the shift</b> (top of the till): type the cash in the drawer. Payment is not possible without an open shift.</li>
+<li><b>Order:</b> tap a table (or Takeaway / Delivery), tap items, <kbd>Send to kitchen</kbd>. Items already sent are never sent twice; only new ones print.</li>
+<li><b>Change before sending:</b> tap the line to change quantity, add a note or remove it.</li>
+<li><b>Cancel after sending:</b> only staff with that right. A reason is asked, a CANCEL ticket prints at the station, and it appears in the shift report.</li>
+<li><b>Pay:</b> <kbd>Pay</kbd>, type the amount received, tap the method. Two methods on one bill are fine (part QR, part cash). The change is shown.</li>
+<li><b>Cash out / in:</b> <kbd>Shift</kbd> &gt; Cash out (for example buying ice) with a reason.</li>
+<li><b>Close the shift:</b> <kbd>Shift &gt; Close shift</kbd>, count the notes and coins. The report shows sales, payments, cash over/short, open bills, cancelled items, and sales by category and item. It prints at the counter and is <b>e-mailed automatically</b>.</li>
+<li><b>Close the day</b> (dashboard, <kbd>Reports &gt; Day close report</kbd>): adds all shifts of the day into one report and e-mails it.</li>
+</ul>
+
+<h2 id="fail">8. If a ticket does not print</h2>
+<p>The till shows a red line at the top and the tablet shows a "PRINT FAILED" notification. First <b>tell the kitchen the order by voice</b>, then check in this order:</p>
+<ol>
+<li>Printer: power on, paper in, cover closed, no red light.</li>
+<li>Tablet: MejaPOS app open, Wi-Fi on, same router as the printers.</li>
+<li>Dashboard <kbd>Settings &gt; Printer settings</kbd>: is the tablet <span class="pill ok">Connected</span>? What does "Last result" say for the printer?
+ <ul><li><i>"Connection refused / timed out"</i>: the IP address is wrong or changed. Print the self-test page and compare (step 4A).</li>
+ <li><i>"No printer is set for this ticket"</i>: the station has no printer (step 5).</li></ul></li>
+<li>Press <kbd>Print again</kbd> on the failed ticket, or <kbd>Dismiss</kbd> if the kitchen already has the order.</li>
+</ol>
+<p class="mut">The system tries a failed ticket again by itself several times. A ticket printed on a later try is marked "RESENT - check for duplicate" so the kitchen does not cook it twice. Tickets older than 20 minutes are not printed any more.</p>
+<p class="mut">What the system cannot see: a printer that accepted the ticket but ran out of paper halfway. Keep spare rolls at every station.</p>
+
+<h2 id="voice">9. Voice and QR orders</h2>
+<ul>
+<li><b>QR:</b> on by default. Under <kbd>Settings &gt; Till settings</kbd> choose whether QR orders go straight to the kitchen or wait for staff to press <kbd>Accept</kbd>.</li>
+<li><b>Voice ordering / other systems:</b> <kbd>Settings &gt; Voice &amp; online orders</kbd> gives the order key and the format. Orders are added to the table's bill and printed by station.</li>
+<li>An item that is not on the menu is refused, never replaced with a similar one. For voice, add the names customers really say under the item's "Other names".</li>
+</ul>
+
+<h2 id="mail">10. Automatic e-mail (for the POS supplier)</h2>
+<p>E-mail is sent by the server, so it works even when the tablet is switched off right after closing. The server needs one of these, set once as environment variables:</p>
+<ul>
+<li><b>E-mail service:</b> <code>CLOUDPOS_RESEND_API_KEY</code> and <code>CLOUDPOS_MAIL_FROM</code> (an address on your own domain).</li>
+<li><b>Any mailbox (SMTP):</b> <code>CLOUDPOS_SMTP_HOST</code>, <code>CLOUDPOS_SMTP_PORT</code>, <code>CLOUDPOS_SMTP_USER</code>, <code>CLOUDPOS_SMTP_PASS</code>, <code>CLOUDPOS_MAIL_FROM</code>. For Gmail use host smtp.gmail.com, port 587 and an "app password".</li>
+</ul>
+<p>Until this is set, reports are saved and can be opened under <kbd>Reports &gt; Shift closing report</kbd>, and the dashboard says clearly that e-mail is not set up. A failed e-mail can be sent again with <kbd>E-mail again</kbd>.</p>
+</main>
+<script>if (location.search.includes('embed')) document.querySelector('main').style.paddingTop = '6px';</script>
+</body>
+</html>
