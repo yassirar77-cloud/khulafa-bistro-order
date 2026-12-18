@@ -51,6 +51,7 @@ _HEARD_AS = {
     "canal": "canai", "chanai": "canai", "cenai": "canai", "horlick": "horlicks", "tomyum": "tomyam",
     "neskafe": "nescafe", "sirup": "sirap", "syrup": "sirap", "cis": "cheese", "chis": "cheese", "ciz": "cheese",
     "eyes": "ais", "ays": "ais", "oren": "orange", "oreng": "orange", "orens": "orange",
+    "laici": "lychee", "laichi": "lychee", "laicy": "lychee", "lychees": "lychee",   # "teh o ais laici" (Sek 6 T19, 18 Dec)
 }
 _MILK_C = {"si", "see", "ci", "sea"}          # "teh si" = teh c (evaporated milk)
 # said for an iced / a hot drink: with one of these the customer did ask for "ais" / "panas"
@@ -67,6 +68,9 @@ _PHRASES = [
     (r"\bsignature\s+(?=(?:ais|ice|limau|o)\b)", "saya nak teh o ", ("signature",)),              # "signature ais limau"
     (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
     (r"\bsanak\b", "saya nak", ("sanak",)),
+    # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"
+    (r"\broti\s+canai\s+telur\b(?!\s+(?:mata|dadar|separuh|setengah|goreng|rebus|masak|1/2|3/4|\d))", "roti telur", ()),
+    (r"\broti\s+canai\s+(?=telur\s+(?:mata|dadar|separuh|setengah|1/2|3/4)\b)", "roti canai dengan ", ()),   # two things
     (r"\bthe\s+voi\b|\b(?:tewi|teori)\b", "teh o ais", ("voi", "tewi", "teori")),                  # the iPhone's "teh o ais"
     (r"\blimo(?:iz|is|ais|ays|aiz|ice|es|ez)\b", "limau ais", ("limoiz",)),                          # "teo limoiz"
     (r"\blimo\b", "limau", ("limo",)),

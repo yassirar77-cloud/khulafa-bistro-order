@@ -2661,7 +2661,7 @@
 "price": 2.5,
 "pos_name": "Teh O Limau Ais",
 "category": "drink",
-"popularity": 7,
+"popularity": 9,
 "takeaway_price": 3.0,
 "takeaway_pos_name": "Teholimauais(t)"
 },
@@ -2680,14 +2680,6 @@
 "popularity": 19,
 "takeaway_price": 2.8,
 "takeaway_pos_name": "Teh Tarik ( T )"
-},
-"teholimauais": {
-"price": 2.5,
-"pos_name": "Teh O Limau Ais",
-"category": "drink",
-"popularity": 2,
-"takeaway_pos_name": "Teholimauais(t)",
-"takeaway_price": 3.0
 },
 "telur 1/2 masak": {
 "price": 3.2,
