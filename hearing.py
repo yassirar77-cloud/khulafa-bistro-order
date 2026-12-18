@@ -61,6 +61,15 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    # from the real tables of 18 Dec, afternoon and night
+    (r"\b(?:laici|leci|lici|laichi|laichee|lychi)\b", "lychee", ("laici", "leci")),                 # "teh o ais laici"
+    (r"\banggur\b", "angur", ("anggur",)),                                                        # the menu writes "angur"
+    (r"\b(?:extra|ekstra)\s+(?:jersey|jos|jose|josh)\b", "extra joss", ("jersey", "josh")),         # "extra jersey anggur"
+    (r"\bstruggles\s+(?=(?:anggur|angur|mangga|ori|orange)\b)", "extra joss ", ("struggles",)),
+    (r"\b(?:tamu|tamur)\s+(?=(?:pedas|sayur|ayam|telur|nasi|ais|gula|bawang|manis|cili|kuah|susu|daging|ikan)\b)",
+     "tak mahu ", ("tamu", "tamur")),                                                              # "tamu ayam" = tak mahu ayam
+    (r"\bsusu\s+(?:lumbo|lombok|lembo|lumbu|lambu)\b", "susu lembu", ("lumbo", "lombok")),
+    (r"\b(?:nancy|naan|nan|non)\s+kosong\b", "naan biasa", ("nancy",)),                            # a plain naan
     (r"\bkanda[kq]?\b|\bkander\b|\bkandal\b", "kandar", ("kanda",)),                              # "nasi kanda ayam" (Bistro T01, 18 Dec)
     (r"\bna[kt]?\s?(?:tio|teo|teho|tiu|theo)\b", "nak teh o", ("natio", "nateo")),                 # "natio ais limau" = nak teh o ais limau
     (r"\b(?:tamo|tamau|takmo|takmau)(teo|teho|theo|teh)\b", r"tak mahu \1", ("tamo", "tamau")),   # "tamoteo" = tak mahu teh o
