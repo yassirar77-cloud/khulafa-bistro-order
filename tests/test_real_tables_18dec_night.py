@@ -47,7 +47,8 @@ def test_teh_ais_kosong_is_one_drink_with_no_sugar():
     ("air anggur besar", "air angur besar"),
     ("thomas sayur tamur pedas tamu ayam tamu telur", "thomas sayur tak mahu pedas tak mahu ayam tak mahu telur"),   # 02:56
     ("susu lumbo", "susu lembu"),                                              # 16:52
-    ("nancy kosong satu", "naan biasa satu"),                                  # 01:05
+    ("nancy kosong satu", "nasi putih satu"),                                  # 01:05 - the owner: nasi kosong
+    ("nasi kosong satu", "nasi putih satu"),                                  # 01:05
 ])
 def test_mishearings_of_the_night_are_put_right(shop, heard, really):
     assert fix(shop, heard) == really
@@ -68,3 +69,10 @@ def test_extra_joss_anggur_is_heard_and_not_met_with_silence(shop):
     assert eng.brain.hearing.for_aisha("air anggur besar")
     r, _ = turn(shop, "extra jersey anggur besar", add("extra joss angur"))
     assert [n for n, _, _ in got(r)] == ["extra joss angur"]
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+def test_nasi_kosong_is_plain_rice_and_ais_kosong_is_still_ais_kosong(shop):
+    r, _ = turn(shop, "nancy kosong satu", add("nasi putih"))
+    assert got(r) == [("nasi putih", 1, [])]
+    assert fix(shop, "ais kosong satu") == "ais kosong satu"

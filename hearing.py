@@ -69,7 +69,7 @@ _PHRASES = [
     (r"\b(?:tamu|tamur)\s+(?=(?:pedas|sayur|ayam|telur|nasi|ais|gula|bawang|manis|cili|kuah|susu|daging|ikan)\b)",
      "tak mahu ", ("tamu", "tamur")),                                                              # "tamu ayam" = tak mahu ayam
     (r"\bsusu\s+(?:lumbo|lombok|lembo|lumbu|lambu)\b", "susu lembu", ("lumbo", "lombok")),
-    (r"\b(?:nancy|naan|nan|non)\s+kosong\b", "naan biasa", ("nancy",)),                            # a plain naan
+    (r"\b(?:nancy|nasi)\s+kosong\b", "nasi putih", ("nancy",)),         # the owner: "nancy kosong" is nasi kosong - plain rice
     (r"\bkanda[kq]?\b|\bkander\b|\bkandal\b", "kandar", ("kanda",)),                              # "nasi kanda ayam" (Bistro T01, 18 Dec)
     (r"\bna[kt]?\s?(?:tio|teo|teho|tiu|theo)\b", "nak teh o", ("natio", "nateo")),                 # "natio ais limau" = nak teh o ais limau
     (r"\b(?:tamo|tamau|takmo|takmau)(teo|teho|theo|teh)\b", r"tak mahu \1", ("tamo", "tamau")),   # "tamoteo" = tak mahu teh o

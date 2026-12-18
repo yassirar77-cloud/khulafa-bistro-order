@@ -124,7 +124,7 @@ def test_teh_ais_and_ais_kosong_do_not_depend_on_the_ai_guessing(shop, heard, re
 
 
 @pytest.mark.parametrize("shop", SHOPS)
-@pytest.mark.parametrize("speech", ["this is good", "ais kosong dua", "teh ais satu", "nasi kosong"])
+@pytest.mark.parametrize("speech", ["this is good", "ais kosong dua", "teh ais satu", "nasi lemak"])
 def test_ordinary_words_near_them_are_left_alone(shop, speech):
     assert fix(shop, speech) == speech
 
