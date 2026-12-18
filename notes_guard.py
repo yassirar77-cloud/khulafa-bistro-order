@@ -142,6 +142,9 @@ def keep_requests(data, speech, order):
     notes_text += " " + " ".join(str(u).lower() for u in data.get("unmatched") or [])
     notes_text += " " + " ".join(str(m).lower() for l in order or [] for m in (l.get("modifiers") or []))
     names_text = " ".join(str(o.get("with") or o.get("item") or "").lower() for o in item_ops)
+    # "air kosong cepat sikit" with air kosong on the order: "kosong" is the drink's own name, said again
+    whole = " ".join(hearing.as_menu_words(hearing.words(speech)))
+    names_text += " " + " ".join(n for n in (str(l.get("name", "")).lower() for l in order or []) if n and n in whole)
 
     tokens = hearing.words(speech)
     hints_by_item = {name: heard for heard, name in hearing.hints(speech)}
