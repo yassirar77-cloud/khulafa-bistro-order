@@ -16,7 +16,7 @@ for _k in ("CLOUDPOS_RESEND_API_KEY", "CLOUDPOS_SMTP_HOST", "CLOUDPOS_SIGNUP_COD
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from cloudpos import mailer, models as m, printing  # noqa: E402
+from cloudpos import mailer, models as m, printing, reports  # noqa: E402
 from cloudpos.app import app  # noqa: E402
 from cloudpos.database import SessionLocal, init_db  # noqa: E402
 from cloudpos.security import limiter  # noqa: E402
@@ -740,3 +740,84 @@ def test_said_order_becomes_separate_lines_with_counts_bungkus_and_requests_and_
     r = hear("kerabu satu")
     assert r["lines"] == [] and r["unsure"][0]["said"] == "kerabu"
     assert s.get("/api/till/orders") == []                    # hearing never opens or adds to a bill
+
+
+# ------------------------------------------------------------ morning / night shifts and the monthly report
+
+def test_shift_slots_follow_the_7am_and_7pm_times():
+    from types import SimpleNamespace
+    from datetime import datetime
+    o = SimpleNamespace(settings={}, tz_offset_min=480)
+    at = lambda day, hh, mm: datetime(2026, 12, day, hh, mm) - timedelta(hours=8)          # local Malaysia time -> UTC
+    sl = reports.slot(o, at(18, 7, 0))
+    assert (sl["business_day"], sl["period"]) == ("2026-12-18", "Morning") and sl["due_at"] == at(18, 19, 0)
+    assert reports.slot(o, at(18, 6, 50))["period"] == "Morning"                            # closed a little early
+    sl = reports.slot(o, at(18, 19, 10))
+    assert (sl["business_day"], sl["period"]) == ("2026-12-18", "Night") and sl["due_at"] == at(19, 7, 0)
+    sl = reports.slot(o, at(19, 2, 0))                                                      # after midnight still the 18th's night
+    assert (sl["business_day"], sl["period"]) == ("2026-12-18", "Night")
+    o.settings = {"shift_times": "off"}
+    sl = reports.slot(o, at(19, 2, 0))
+    assert (sl["business_day"], sl["period"], sl["due_at"]) == ("2026-12-19", "", None)
+
+
+def test_closing_a_shift_opens_the_next_one_and_the_month_report_adds_up(monkeypatch):
+    sent = []
+    monkeypatch.setattr(mailer, "configured", lambda: "resend")
+    monkeypatch.setattr(mailer, "transport", lambda to, subject, text, html, an, at, sender: sent.append((to, subject, text)))
+    monkeypatch.setattr(mailer, "deliver_in_background", lambda *a, **k: mailer.deliver(*a, **k))
+    s = Shop()
+    s.post("/api/till/shift/open", {"opening_float": 30000})
+    boot = s.get("/api/till/bootstrap")["shift"]
+    assert boot["period"] in ("Morning", "Night") and boot["due_at"].endswith("Z")
+    a = s.table_order("T1", [{"item_id": s.nasi, "qty": 1}, {"item_id": s.teh, "qty": 1}])                  # 12.00
+    s.post(f"/api/till/orders/{a['id']}/pay", {"payments": [{"method_id": s.methods["QR Pay"], "amount": 1200}]})
+    s.post("/api/till/shift/cash", {"kind": "out", "amount": 500, "reason": "Pay to gas"})
+    out = s.post("/api/till/shift/close", {"counted_cash": 29500, "closing_float": 29500})
+    assert out["next_shift"]["number"] == 2 and out["summary"]["difference"] == 0
+    assert s.get("/api/till/bootstrap")["shift"]["number"] == 2                                             # selling goes on
+    to, subject, text = sent[0]
+    assert to == [s.email] and boot["period"].upper() + " SHIFT CLOSE 1" in subject                         # no address list -> the owner
+    assert "SALES BY STAFF" in text and "SALES BY TABLE" in text and "SALES BY HOUR" in text and "QR / CARD / ONLINE PAYMENTS" in text
+    b = s.table_order("T2", [{"item_id": s.roti, "qty": 2}])                                                # 3.00
+    s.post(f"/api/till/orders/{b['id']}/pay", {"payments": [{"method_id": s.methods["Cash"], "amount": 300}]})
+    s.post("/api/till/shift/cash", {"kind": "out", "amount": 200, "reason": "pay to GAS"})
+    s.post("/api/till/shift/close", {"counted_cash": 29600, "closing_float": 29600})
+    month = out["summary"]["business_day"][:7]
+    d = s.get("/api/reports/month-report?month=" + month)
+    r = d["report"]
+    assert (r["total"], r["bills"], r["cash_out"], r["difference"]) == (1500, 2, 700, 0) and len(r["shifts"]) == 2
+    assert sum(x["total"] for x in r["days"]) == 1500 and sum(x["amount"] for x in r["methods"]) == 1500
+    assert r["paid_out"] == [{"name": "PAY TO GAS", "qty": 2, "amount": 700}]
+    assert "MONTHLY REPORT" in d["text"] and "PAY TO GAS" in d["text"] and "Roti Canai" in d["text"] and "STAFF MONTHLY SALES" in d["text"]
+    n = len(sent)
+    assert s.post("/api/reports/month-report/email?month=" + month)["status"] == "sent" and len(sent) == n + 1 and "MONTHLY REPORT" in sent[-1][1]
+    s.get("/api/reports/month-report?month=bad", 422)
+    # day close no longer waits for the (always open) next shift
+    assert s.post("/api/reports/day-close")["summary"]["total"] == 1500
+    # shift times can be changed or switched off; nonsense is refused
+    assert "07:00" in s.put("/api/admin/settings", {"settings": {"shift_times": "25:00"}}, 422)["detail"]
+    s.put("/api/admin/settings", {"settings": {"shift_times": ""}})
+    assert s.get("/api/till/bootstrap")["shift"]["due_at"] is None
+    assert s.post("/api/till/shift/close", {"counted_cash": 29600})["next_shift"] is None
+
+
+def test_last_shift_of_the_month_sends_the_monthly_report_once(monkeypatch):
+    sent = []
+    monkeypatch.setattr(mailer, "configured", lambda: "resend")
+    monkeypatch.setattr(mailer, "transport", lambda to, subject, text, html, an, at, sender: sent.append(subject))
+    monkeypatch.setattr(mailer, "deliver_in_background", lambda *a, **k: mailer.deliver(*a, **k))
+    s = Shop()
+    s.post("/api/till/shift/open", {})
+    real = reports.slot
+    calls = {"n": 0}
+
+    def fake(outlet, at):                      # pretend the shift being closed was last month's night shift
+        calls["n"] += 1
+        r = dict(real(outlet, at))
+        if calls["n"] == 1:
+            r["business_day"] = "2026-11-30"
+        return r
+    monkeypatch.setattr(reports, "slot", fake)
+    s.post("/api/till/shift/close", {"counted_cash": 0})
+    assert sum("MONTHLY REPORT Nov 2026" in x for x in sent) == 1 and sum("SHIFT CLOSE" in x for x in sent) == 1

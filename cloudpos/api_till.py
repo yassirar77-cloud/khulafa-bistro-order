@@ -61,9 +61,16 @@ def bootstrap(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
         "tables": [{"id": t.id, "name": t.name, "section_id": t.section_id, "seats": t.seats} for t in rows(m.DiningTable)],
         "payment_methods": [{"id": p.id, "name": p.name, "kind": p.kind} for p in rows(m.PaymentMethod, m.PaymentMethod.sort)],
         "platforms": [{"id": p.id, "name": p.name} for p in rows(m.DeliveryPlatform)],
-        "shift": {"id": sh.id, "number": sh.number, "opened_by": sh.opened_by, "opened_at": sh.opened_at.isoformat() + "Z"} if sh else None,
+        "shift": _shift_now(o, sh) if sh else None,
         "notes": reports.NOTES,
     }
+
+
+def _shift_now(o: m.Outlet, sh: m.Shift) -> dict:
+    sl = reports.slot(o, sh.opened_at)
+    return {"id": sh.id, "number": sh.number, "opened_by": sh.opened_by, "opened_at": sh.opened_at.isoformat() + "Z",
+            "period": sl["period"], "business_day": sl["business_day"],
+            "due_at": sl["due_at"].isoformat() + "Z" if sl["due_at"] else None}
 
 
 @router.get("/api/till/orders")
@@ -396,8 +403,14 @@ def shift_close(body: dict = Body(default={}), c: Ctx = Depends(ctx), db: Sessio
     sh.summary = reports.shift_summary(db, c.outlet, sh)
     audit(db, c, c.outlet.id, "shift_close", f"Shift {sh.number}: cash {'over' if (sh.summary['difference'] or 0) >= 0 else 'short'} "
           f"{printing.money(abs(sh.summary['difference'] or 0))}", sh.summary["total"])
+    # With fixed shift times (07:00 / 19:00) the shop never stops: the next shift opens by itself with the cash left in the drawer.
+    nxt = None
+    if reports.shift_times(c.outlet) and body.get("open_next", True):
+        nxt = m.Shift(outlet_id=c.outlet.id, number=svc.next_seq(db, c.outlet, "shift_seq"), opened_by=c.who, opening_float=closing_float)
+        db.add(nxt)
+        audit(db, c, c.outlet.id, "shift_open", f"Shift {nxt.number} (opened by closing shift {sh.number})", closing_float)
     db.commit()
-    title = f"SHIFT CLOSE {sh.number}"
+    title = reports.shift_title(sh.summary)
     text = reports.summary_text(sh.summary, title)
     if body.get("print", True) and _receipt_printer(c.outlet):
         short = text.split("\n\n")[0]                       # the money part; the item list goes by e-mail
@@ -407,4 +420,10 @@ def shift_close(body: dict = Body(default={}), c: Ctx = Depends(ctx), db: Sessio
     if (c.outlet.settings or {}).get("email_on_shift_close", True):
         log = reports.email_report(db, c.outlet, "shift_close", sh.id, sh.summary, title)
         email = {"status": log.status, "to": log.to, "error": log.error}
-    return {"summary": sh.summary, "text": text, "email": email}
+        # last shift of the month closed -> the monthly report goes out too (once)
+        month = sh.summary["business_day"][:7]
+        if reports.slot(c.outlet, now())["business_day"][:7] != month and not db.scalar(select(m.EmailLog.id).where(
+                m.EmailLog.outlet_id == c.outlet.id, m.EmailLog.kind == "month", m.EmailLog.ref_id == int(month.replace("-", "")))):
+            reports.email_month(db, c.outlet, month)
+    return {"summary": sh.summary, "text": text, "email": email,
+            "next_shift": {"number": nxt.number, "period": reports.slot(c.outlet, nxt.opened_at)["period"]} if nxt else None}

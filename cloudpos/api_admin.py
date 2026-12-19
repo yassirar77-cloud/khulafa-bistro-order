@@ -28,10 +28,11 @@ SETTING_KEYS = {
     "service_charge_bp": int, "service_on_takeaway": bool, "tax_inclusive": bool, "rounding_5sen": bool,
     "default_tax_id": int, "default_station_id": int, "receipt_printer_id": int,
     "print_receipt_on_pay": bool, "print_bill_copies": int, "qr_ordering": bool, "qr_auto_accept": bool,
-    "email_on_shift_close": bool, "require_cash_count": bool,
+    "email_on_shift_close": bool, "require_cash_count": bool, "shift_times": str,
 }
 DEFAULT_SETTINGS = {"rounding_5sen": True, "print_receipt_on_pay": True, "qr_ordering": True, "qr_auto_accept": True,
-                    "email_on_shift_close": True, "require_cash_count": True, "service_charge_bp": 0}
+                    "email_on_shift_close": True, "require_cash_count": True, "service_charge_bp": 0,
+                    "shift_times": "07:00,19:00"}
 
 
 # ------------------------------------------------------------ sign-up / sign-in
@@ -178,6 +179,15 @@ def save_settings(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = D
         if k not in SETTING_KEYS:
             continue
         t = SETTING_KEYS[k]
+        if k == "shift_times":
+            v = str(v or "").strip().lower() or "off"           # empty box = no fixed shift times
+            if v != "off":
+                try:
+                    v = ",".join(f"{x // 60:02d}:{x % 60:02d}" for x in reports.parse_times(v)) or "off"
+                except ValueError:
+                    raise HTTPException(422, "Shift times must look like 07:00,19:00 (up to 4 times), or leave it empty")
+            s[k] = v
+            continue
         if v in (None, ""):
             s.pop(k, None)
         elif t is bool:
@@ -777,7 +787,8 @@ def monthly(month: str | None = None, c: Ctx = Depends(ctx), db: Session = Depen
 
 def _shift_json(sh: m.Shift, outlet: m.Outlet) -> dict:
     s = sh.summary or {}
-    return {"id": sh.id, "number": sh.number, "opened_at": printing.fmt_dt(outlet, sh.opened_at), "opened_by": sh.opened_by,
+    day, period = reports.shift_day(outlet, sh)
+    return {"id": sh.id, "number": sh.number, "business_day": day, "period": period, "opened_at": printing.fmt_dt(outlet, sh.opened_at), "opened_by": sh.opened_by,
             "closed_at": printing.fmt_dt(outlet, sh.closed_at) if sh.closed_at else None, "closed_by": sh.closed_by,
             "total": s.get("total"), "bills": s.get("bills"), "difference": s.get("difference"), "day_closed": sh.day_closed}
 
@@ -807,7 +818,7 @@ def shift_detail(sid: int, c: Ctx = Depends(ctx), db: Session = Depends(get_db))
     if not sh:
         raise HTTPException(404, "Shift not found")
     s = sh.summary if sh.closed_at else reports.shift_summary(db, c.outlet, sh)
-    title = f"SHIFT CLOSE {sh.number}" if sh.closed_at else f"SHIFT {sh.number} (STILL OPEN)"
+    title = reports.shift_title(s) if sh.closed_at else f"SHIFT {sh.number} (STILL OPEN)"
     return {"summary": s, "text": reports.summary_text(s, title)}
 
 
@@ -817,7 +828,7 @@ def shift_email(sid: int, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     sh = db.scalar(select(m.Shift).where(m.Shift.id == sid, m.Shift.outlet_id == c.outlet.id, m.Shift.closed_at.is_not(None)))
     if not sh:
         raise HTTPException(404, "Closed shift not found")
-    log = reports.email_report(db, c.outlet, "shift_close", sh.id, sh.summary, f"SHIFT CLOSE {sh.number}", background=False)
+    log = reports.email_report(db, c.outlet, "shift_close", sh.id, sh.summary, reports.shift_title(sh.summary), background=False)
     return {"status": log.status, "error": log.error, "to": log.to}
 
 
@@ -829,6 +840,8 @@ def day_close_preview(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     running = db.scalar(select(func.count(m.Shift.id)).where(m.Shift.outlet_id == c.outlet.id, m.Shift.closed_at.is_(None)))
     s = reports.merge([sh.summary for sh in todo])
     s.update(outlet=c.outlet.name, currency=c.outlet.currency)
+    if reports.shift_times(c.outlet):
+        running = 0
     return {"shifts": [_shift_json(sh, c.outlet) for sh in todo], "running_shifts": running, "summary": s,
             "text": reports.summary_text(s, "DAY CLOSE") if todo else ""}
 
@@ -836,7 +849,8 @@ def day_close_preview(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
 @router.post("/api/reports/day-close")
 def day_close(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     c.need("shift.manage")
-    if db.scalar(select(func.count(m.Shift.id)).where(m.Shift.outlet_id == c.outlet.id, m.Shift.closed_at.is_(None))):
+    running = db.scalar(select(func.count(m.Shift.id)).where(m.Shift.outlet_id == c.outlet.id, m.Shift.closed_at.is_(None)))
+    if running and not reports.shift_times(c.outlet):          # with fixed shift times the next shift is always open
         raise HTTPException(409, "A shift is still open. Close the shift first, then close the day.")
     todo = list(db.scalars(select(m.Shift).where(m.Shift.outlet_id == c.outlet.id, m.Shift.closed_at.is_not(None),
                                                  m.Shift.day_closed.is_(False)).order_by(m.Shift.id)))
@@ -850,6 +864,29 @@ def day_close(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     db.commit()
     log = reports.email_report(db, c.outlet, "day_close", todo[-1].id, s, "DAY CLOSE")
     return {"summary": s, "text": reports.summary_text(s, "DAY CLOSE"), "email": log.status if log else None}
+
+
+def _month(c: Ctx, month: str | None) -> str:
+    month = month or (now() + timedelta(minutes=c.outlet.tz_offset_min)).strftime("%Y-%m")
+    try:
+        datetime.strptime(month + "-01", "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(422, "Month must look like 2026-12")
+    return month
+
+
+@router.get("/api/reports/month-report")
+def month_report(month: str | None = None, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    c.need("reports.view")
+    r = reports.month_report(db, c.outlet, _month(c, month))
+    return {"report": r, "text": reports.month_text(r)}
+
+
+@router.post("/api/reports/month-report/email")
+def month_report_email(month: str | None = None, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    c.need("reports.view")
+    log = reports.email_month(db, c.outlet, _month(c, month), background=False)
+    return {"status": log.status, "error": log.error, "to": log.to}
 
 
 @router.get("/api/reports/email-log")

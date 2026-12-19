@@ -132,10 +132,20 @@ kbd{background:#eef2f1;border:1px solid var(--line);border-radius:6px;padding:1p
 <li>An item that is not on the menu is refused, never replaced with a similar one. For voice, add the names customers really say under the item's "Other names".</li>
 </ul>
 
+<h2 id="shifts">Morning and night shifts, and the monthly report</h2>
+<ul>
+<li><kbd>Settings &gt; Till settings &gt; Shift change times</kbd> is <b>07:00,19:00</b> to start with: the morning shift is 7 am to 7 pm, the night shift 7 pm to 7 am.</li>
+<li>At 7 am and 7 pm the till shows a red button and asks the cashier to <b>count the cash and close</b>. The cashier writes the notes, or simply the total cash in the Coins box.</li>
+<li>As soon as the cashier closes, the shift report is e-mailed and <b>the next shift opens by itself</b> with the cash left in the drawer. Selling never stops; bills still open carry over.</li>
+<li>The night shift belongs to the day it started on, so "Night 18/12" runs from 7 pm on the 18th to 7 am on the 19th.</li>
+<li><kbd>Reports &gt; Monthly report</kbd> adds every shift of the month together: sales day by day, payments, cash paid out, every item and every staff. It is e-mailed by itself when the last shift of the month is closed, and you can print it or e-mail it again at any time.</li>
+<li>Money paid from the drawer (supplier, gas, staff advance) is keyed in at the till under <kbd>Shift &gt; Cash out</kbd> with what it was for. It shows on the shift report and is grouped on the monthly report.</li>
+</ul>
+
 <h2 id="mail">10. Automatic e-mail (for the POS supplier)</h2>
 <p>E-mail is sent by the server, so it works even when the tablet is switched off right after closing. The server needs one of these, set once as environment variables:</p>
 <ul>
-<li><b>E-mail service:</b> <code>CLOUDPOS_RESEND_API_KEY</code> and <code>CLOUDPOS_MAIL_FROM</code> (an address on your own domain).</li>
+<li><b>E-mail service (recommended):</b> <code>CLOUDPOS_RESEND_API_KEY</code> from resend.com. Without <code>CLOUDPOS_MAIL_FROM</code> it sends from Resend's test address, which only delivers to the e-mail the Resend account was opened with. To send to anyone, verify your own domain at Resend and set <code>CLOUDPOS_MAIL_FROM</code> to an address on it.</li>
 <li><b>Any mailbox (SMTP):</b> <code>CLOUDPOS_SMTP_HOST</code>, <code>CLOUDPOS_SMTP_PORT</code>, <code>CLOUDPOS_SMTP_USER</code>, <code>CLOUDPOS_SMTP_PASS</code>, <code>CLOUDPOS_MAIL_FROM</code>. For Gmail use host smtp.gmail.com, port 587 and an "app password".</li>
 </ul>
 <p>Until this is set, reports are saved and can be opened under <kbd>Reports &gt; Shift closing report</kbd>, and the dashboard says clearly that e-mail is not set up. A failed e-mail can be sent again with <kbd>E-mail again</kbd>.</p>

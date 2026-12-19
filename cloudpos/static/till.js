@@ -69,14 +69,28 @@ async function start() {
 function shiftPill() {
   const p = document.getElementById('shiftPill');
   if (!p) return;
-  p.replaceChildren(B.shift ? el('span', {class: 'pill ok', text: 'Shift ' + B.shift.number + ' open'}) :
+  const sh = B.shift, due = shiftDue();
+  p.replaceChildren(sh ? (due ? el('button', {class: 'btn sm', style: 'background:#b91c1c;border-color:#b91c1c', text: `${dueTime()} - close ${shiftName()} now`, onclick: () => can('shift.manage') ? shiftMenu() : toast('Tell the cashier: it is time to count the cash and close the shift.', true)}) :
+    el('span', {class: 'pill ok', text: shiftName() + ' ' + sh.number + ' open'})) :
     el('button', {class: 'btn sm', style: 'background:#b45309;border-color:#b45309', text: 'No shift open - Open shift', onclick: openShift}));
+}
+// Fixed shift times (e.g. 7 am and 7 pm): when the time comes the cashier is asked to count the cash and close.
+const shiftName = () => B.shift && B.shift.period ? B.shift.period + ' shift' : 'Shift';
+const shiftDue = () => !!(B.shift && B.shift.due_at && Date.now() >= Date.parse(B.shift.due_at));
+const dueTime = () => new Date(Date.parse(B.shift.due_at)).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+let dueAsked = 0;
+function askShiftClose() {
+  if (!shiftDue() || !can('shift.manage') || busy || document.querySelector('.modal') || Date.now() - dueAsked < 5 * 60000) return;
+  dueAsked = Date.now();
+  modal(`It is ${dueTime()} - time to close the ${shiftName().toLowerCase()}`, el('div', {}, el('p', {text: 'Count the cash in the drawer now and write the total. The report is e-mailed to the owner as soon as you close, and the next shift opens by itself.'}),
+    el('p', {class: 'mut', text: 'Bills still open stay open for the next shift.'})), [{label: 'In 5 minutes'}, {label: 'Count cash and close', cls: 'pri', run: () => { setTimeout(shiftMenu, 0); }}]);
 }
 async function refresh(quiet) {
   const [orders, problems, boot] = await Promise.all([api('GET', '/api/till/orders'), api('GET', '/api/print-jobs?problems=1'), quiet ? api('GET', '/api/till/bootstrap') : B]);
   if (boot.outlet.menu_version !== B.outlet.menu_version || quiet) { const keep = B; B = boot; if (keep.outlet.menu_version !== B.outlet.menu_version) cat = null; }
   openBills = orders;
   shiftPill();
+  if (quiet) askShiftClose();
   const a = document.getElementById('alerts');
   a.replaceChildren(...(problems.length ? [el('div', {class: 'note bad', role: 'alert'}, el('b', {text: `${problems.length} ticket(s) did NOT print: `}),
     problems.slice(0, 3).map(p => p.title).join('; ') + (problems.length > 3 ? ' ...' : '') + '. Tell the kitchen by voice now. ',
@@ -424,7 +438,7 @@ async function shiftMenu() {
   const r = await act(() => api('GET', '/api/till/shift'));
   if (!r || !r.shift) return;
   const s = r.shift, row = (l, v) => el('tr', {}, el('td', {text: l}), el('td', {class: 'num', text: v}));
-  const close = modal('Shift ' + s.shift_number, el('div', {}, el('p', {class: 'mut', text: `Opened ${s.opened_at} by ${s.opened_by}`}),
+  const close = modal(shiftName() + ' ' + s.shift_number, el('div', {}, el('p', {class: 'mut', text: `Opened ${s.opened_at} by ${s.opened_by}`}),
     el('table', {}, row('Sales so far', money(s.total)), row('Bills paid', s.bills), (s.methods || []).map(m => row('  ' + m.name, money(m.amount))), row('Cash that should be in the drawer', money(s.expected_cash)), row('Bills still open', s.pending_bills)),
     el('div', {class: 'acts'}, el('button', {class: 'btn', text: 'Cash out', onclick: () => { close(); cashMove('out'); }}), el('button', {class: 'btn', text: 'Cash in', onclick: () => { close(); cashMove('in'); }}),
       el('button', {class: 'btn pri big', style: 'grid-column:1/3', text: 'Close shift', onclick: () => { close(); closeShift(s); }}))));
@@ -446,16 +460,18 @@ function closeShift(s) {
   coins.oninput = draw;
   const body = el('div', {}, s.pending_bills ? el('div', {class: 'note warn', text: `${s.pending_bills} bill(s) are still open (${C()}${money(s.pending_amount)}). They stay open for the next shift.`}) : null,
     el('p', {text: 'Count the cash in the drawer:'}), el('table', {}, rows, el('tr', {}, el('td', {text: 'Coins'}), el('td', {}), el('td', {}, coins))),
+    el('p', {class: 'mut small', text: 'Quick way: leave the notes empty and type the TOTAL cash in the Coins box.'}),
     el('div', {class: 'row', style: 'margin-top:10px'}, el('span', {class: 'grow', text: 'Counted'}), total), el('div', {class: 'row'}, el('span', {class: 'grow mut', text: 'Should be'}), el('span', {class: 'mut', text: C() + money(s.expected_cash)})), diff,
     el('label', {text: 'Cash left in the drawer for the next shift'}), float);
   draw();
-  modal('Close shift ' + s.shift_number, body, [{label: 'Back'}, {label: 'Close shift', cls: 'pri', run: async () => {
+  modal(`Close ${shiftName().toLowerCase()} ${s.shift_number}`, body, [{label: 'Back'}, {label: 'Close shift', cls: 'pri', run: async () => {
     const den = {coins: toSen(coins.value || 0) || 0}; for (const n of B.notes) den[n] = parseInt(inputs[n].value, 10) || 0;
     const cf = float.value.trim() ? toSen(float.value) : 0; if (isNaN(cf) || cf < 0) throw new Error('Check the cash left for the next shift');
     const r = await api('POST', '/api/till/shift/close', {denominations: den, closing_float: cf});
     B = await api('GET', '/api/till/bootstrap'); shiftPill();
     const e = r.email, msg = !e ? 'E-mail report is switched off.' : e.status === 'pending' || e.status === 'sent' ? 'Report is being e-mailed to: ' + e.to : e.status === 'no_recipient' ? 'Report NOT e-mailed: no address is set (Settings > Report e-mails).' : 'Report NOT e-mailed: ' + (e.error || e.status);
-    modal('Shift closed', el('div', {}, el('div', {class: 'note ' + (e && (e.status === 'pending' || e.status === 'sent') ? '' : 'warn'), text: msg}), el('pre', {class: 'slip', style: 'max-height:55vh', text: r.text})));
+    dueAsked = 0;
+    modal('Shift closed', el('div', {}, r.next_shift ? el('div', {class: 'note', text: `${r.next_shift.period ? r.next_shift.period + ' shift' : 'Shift'} ${r.next_shift.number} is now open. Keep selling.`}) : null, el('div', {class: 'note ' + (e && (e.status === 'pending' || e.status === 'sent') ? '' : 'warn'), text: msg}), el('pre', {class: 'slip', style: 'max-height:55vh', text: r.text})));
   }}]);
 }
 

@@ -29,7 +29,8 @@ def configured() -> str:
 
 
 def mail_from(display: str = "") -> str:
-    addr = os.environ.get("CLOUDPOS_MAIL_FROM") or os.environ.get("CLOUDPOS_SMTP_USER") or "reports@localhost"
+    addr = (os.environ.get("CLOUDPOS_MAIL_FROM") or os.environ.get("CLOUDPOS_SMTP_USER")
+            or ("onboarding@resend.dev" if configured() == "resend" else "reports@localhost"))
     display = "".join(ch for ch in display if ch.isalnum() or ch in " -_.&")[:60].strip()
     return f"{display} <{addr}>" if display and "<" not in addr else addr
 

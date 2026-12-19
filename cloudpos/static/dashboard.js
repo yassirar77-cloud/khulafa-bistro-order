@@ -9,7 +9,7 @@ const NAV = [
   ['Menu', [['taxes', 'Taxes'], ['categories', 'Categories'], ['items', 'Items'], ['addon-groups', 'Add-on groups'], ['addons', 'Add-ons']]],
   ['Floor', [['tables', 'Tables & QR'], ['sections', 'Sections']]],
   ['Kitchen', [['stations', 'Kitchen stations']]],
-  ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['shiftclose', 'Shift closing report'],
+  ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['monthreport', 'Monthly report'], ['shiftclose', 'Shift closing report'],
     ['dayclose', 'Day close report'], ['platformrep', 'Delivery platforms'], ['activity', 'Activity log']]],
   ['Settings', [['till', 'Till settings'], ['printers', 'Printer settings'], ['payment-methods', 'Payment methods'],
     ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders']]],
@@ -49,8 +49,8 @@ const LISTS = {
     fields: [{k: 'name', label: 'Name'}, {k: 'kind', label: 'Kind', type: 'select', options: [['cash', 'Cash'], ['qr', 'QR / DuitNow'], ['card', 'Card'], ['ewallet', 'E-wallet'], ['platform', 'Delivery platform'], ['other', 'Other']]},
       {k: 'sort', label: 'Order on screen', type: 'int', def: 0}]},
   platforms: {title: 'Delivery platforms', one: 'platform', fields: [{k: 'name', label: 'Name'}, {k: 'commission_bp', label: 'Commission %', type: 'pct', def: 0}]},
-  'report-emails': {title: 'Report e-mails', one: 'e-mail address', hint: 'These addresses receive the report automatically every time a shift is closed and at day close.',
-    fields: [{k: 'email', label: 'E-mail address', type: 'email'}, {k: 'shift_close', label: 'Shift close report', type: 'bool', def: true}, {k: 'day_close', label: 'Day close report', type: 'bool', def: true}]},
+  'report-emails': {title: 'Report e-mails', one: 'e-mail address', hint: 'These addresses receive the report automatically every time a shift is closed (for example 7 am and 7 pm), and the day and monthly reports. If the list is empty, reports go to the owner\'s sign-in e-mail.',
+    fields: [{k: 'email', label: 'E-mail address', type: 'email'}, {k: 'shift_close', label: 'Shift close report', type: 'bool', def: true}, {k: 'day_close', label: 'Day close and monthly report', type: 'bool', def: true}]},
 };
 
 async function load(name, fresh) {
@@ -494,6 +494,7 @@ PAGES.till = async main => {
     try {
       const st = {};
       for (const k of ['receipt_title', 'receipt_header', 'receipt_footer', 'tax_reg_no']) st[k] = f[k].value;
+      st.shift_times = f.shift_times.value.trim() || 'off';
       for (const k of ['tax_inclusive', 'rounding_5sen', 'service_on_takeaway', 'print_receipt_on_pay', 'qr_ordering', 'qr_auto_accept', 'email_on_shift_close', 'require_cash_count']) st[k] = f[k].checked;
       st.default_tax_id = f.default_tax_id.value || null;
       st.service_charge_bp = Math.round(Number(f.sc.value || 0) * 100);
@@ -511,6 +512,8 @@ PAGES.till = async main => {
         chk('rounding_5sen', 'Round the bill to the nearest 5 sen')),
       el('div', {class: 'card'}, el('h2', {text: 'Ordering and closing'}), chk('qr_ordering', 'Customers can order from the table QR code'),
         chk('qr_auto_accept', 'QR orders go straight to the kitchen', 'Off: the order waits on the till until staff press Accept.'),
+        text('shift_times', 'Shift change times (24-hour clock)', s.shift_times === 'off' ? '' : s.shift_times),
+        el('div', {class: 'mut small', text: '07:00,19:00 = morning shift 7 am to 7 pm, night shift 7 pm to 7 am. At each time the till asks the cashier to count the cash and close; the report is e-mailed and the next shift opens by itself. Leave empty to open and close shifts by hand.'}),
         chk('require_cash_count', 'Cash must be counted to close a shift'), chk('email_on_shift_close', 'E-mail the report when a shift is closed', 'Addresses are under Settings > Report e-mails.'))));
 };
 
@@ -548,6 +551,23 @@ function periodPage(main, title, kind) {
 }
 PAGES.sales = main => periodPage(main, 'Sales report', 'range');
 PAGES.monthly = main => periodPage(main, 'Monthly summary', 'month');
+PAGES.monthreport = main => {
+  const today = new Date(Date.now() + ME.outlet.tz_offset_min * 60000).toISOString().slice(0, 7);
+  const a = el('input', {type: 'month', value: today, 'aria-label': 'Month'}), out = el('div', {});
+  const run = async () => {
+    try {
+      const d = await api('GET', '/api/reports/month-report?month=' + a.value), r = d.report, cur = ME.outlet.currency;
+      out.replaceChildren(el('div', {class: 'grid g4 tiles noprint', style: 'margin-bottom:12px'}, tile('Total sales', cur + ' ' + money(r.total)), tile('Paid out of drawer', money(r.cash_out)),
+        tile('Net amount', money(r.total - r.cash_out)), tile('Cash over / short', money(r.difference))),
+        r.shifts.length ? slip(d.text) : el('p', {class: 'mut', text: 'No shift was closed in this month yet.'}));
+    } catch (e) { out.replaceChildren(el('p', {class: 'note bad', text: e.message})); }
+  };
+  const send = async () => { try { const x = await api('POST', '/api/reports/month-report/email?month=' + a.value); toast(x.status === 'sent' ? 'Sent to ' + x.to : 'Not sent: ' + (x.error || x.status), x.status !== 'sent'); } catch (e) { toast(e.message, true); } };
+  main.replaceChildren(head('Monthly report', 'Every closed shift of the month added together: day by day, payments, paid-out, items and staff. It is e-mailed by itself when the last shift of the month is closed.',
+    el('button', {class: 'btn noprint', text: 'E-mail it now', onclick: send}), el('button', {class: 'btn noprint', text: 'Print', onclick: () => window.print()})),
+    el('div', {class: 'row noprint', style: 'margin-bottom:12px'}, el('div', {}, a), el('button', {class: 'btn pri', text: 'Show', onclick: run})), out);
+  return run();
+};
 
 PAGES.running = async main => {
   const rows = await api('GET', '/api/reports/shifts?running=1');
@@ -566,7 +586,7 @@ PAGES.shiftclose = async main => {
   const mail = e => !e ? el('span', {class: 'mut', text: '-'}) : el('span', {class: 'pill ' + ({sent: 'ok', pending: 'warn'}[e.status] || 'bad'), title: e.error || e.to, text: {sent: 'E-mailed', pending: 'Sending', not_set_up: 'E-mail not set up', no_recipient: 'No address', failed: 'E-mail failed'}[e.status] || e.status});
   main.replaceChildren(head('Shift closing report', 'Every closed shift. The report is e-mailed automatically when the shift is closed.'),
     el('div', {class: 'card tablewrap', style: 'padding:4px 8px'}, rows.length ? el('table', {}, el('thead', {}, el('tr', {}, ['Shift', 'Closed', 'By', 'Sales', 'Cash +/-', 'E-mail', ''].map(t => el('th', {text: t})))),
-      el('tbody', {}, rows.map(r => el('tr', {}, el('td', {}, el('b', {text: r.number})), el('td', {text: r.closed_at}), el('td', {text: r.closed_by}), el('td', {class: 'num', text: money(r.total)}),
+      el('tbody', {}, rows.map(r => el('tr', {}, el('td', {}, el('b', {text: r.number}), r.period ? el('div', {class: 'mut small', text: r.period + ' ' + r.business_day.split('-').reverse().join('/')}) : null), el('td', {text: r.closed_at}), el('td', {text: r.closed_by}), el('td', {class: 'num', text: money(r.total)}),
         el('td', {class: 'num', style: r.difference ? 'color:var(--bad);font-weight:700' : '', text: money(r.difference || 0)}), el('td', {}, mail(r.email)),
         el('td', {class: 'num'}, el('div', {class: 'row', style: 'justify-content:flex-end;flex-wrap:nowrap'},
           el('button', {class: 'btn sm', text: 'Open', onclick: async () => { const d = await api('GET', '/api/reports/shifts/' + r.id); modal('Shift ' + r.number, slip(d.text)); }}),
