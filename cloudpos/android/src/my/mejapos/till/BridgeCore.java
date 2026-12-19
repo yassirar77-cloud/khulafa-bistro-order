@@ -36,7 +36,7 @@ public final class BridgeCore {
         void onPrintFailed(String printer, String title, String error);
     }
 
-    public static final String APP_VERSION = "1.1";
+    public static final String APP_VERSION = "1.2";
     public static final long UNAUTHORIZED = -1;
     static final int MAX_PRINTED = 200, MAX_LOG = 20;
     static final long MIN_GAP_MS = 250;                         // never poll faster than this

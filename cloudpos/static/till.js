@@ -29,10 +29,25 @@ function renderLogin() {
   const card = el('div', {class: 'card', style: 'max-width:380px;margin:5vh auto'}, el('h1', {style: 'text-align:center', text: 'MejaPOS Till'}), err,
     el('label', {text: 'Outlet code'}), code, el('label', {text: 'Your PIN'}), dots,
     el('div', {class: 'pad'}, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '\u232B', '0', 'OK'].map(key)),
-    el('p', {class: 'mut small', style: 'text-align:center'}, 'Owner? ', el('a', {href: '/', text: 'Cloud dashboard'})));
+    el('p', {class: 'mut small', style: 'text-align:center'}, 'Owner? ', el('a', {href: '/', text: 'Cloud dashboard'})),
+    tabletButton());
   card.addEventListener('keydown', e => { if (e.target === code) return; if (/^\d$/.test(e.key) && pin.length < 6) { pin += e.key; show(); } else if (e.key === 'Backspace') { pin = pin.slice(0, -1); show(); } else if (e.key === 'Enter') go(); });
   app.replaceChildren(el('div', {style: 'padding:12px'}, card));
 }
+
+// ------------------------------------------------------------ log out, Back key, tablet settings
+function logOut() { Auth.token = ''; cur = null; document.querySelectorAll('.modal').forEach(m => m.remove()); renderLogin(); }
+// "Tablet settings" (printers, unpair) only inside the MejaPOS app.
+function tabletButton() {
+  return window.MejaBridge && MejaBridge.openSettings ? el('button', {class: 'btn sm', text: 'Tablet settings', onclick: () => MejaBridge.openSettings()}) : null;
+}
+// The phone's Back key (the app calls this): close a window, then leave the bill. false = nothing left to close.
+window.tillBack = () => {
+  const open = document.querySelectorAll('.modal');
+  if (open.length) { open[open.length - 1].remove(); return true; }
+  if (cur) { cur = null; refresh(); return true; }
+  return false;
+};
 
 // ------------------------------------------------------------ shell
 async function start() {
@@ -42,7 +57,8 @@ async function start() {
     el('div', {id: 'bar'}, el('b', {text: B.outlet.name}), el('span', {id: 'shiftPill'}), el('span', {class: 'grow'}), el('span', {class: 'small', text: B.who}),
       can('shift.manage') ? el('button', {class: 'btn sm', text: 'Shift', onclick: shiftMenu}) : null,
       el('button', {class: 'btn sm', text: 'Paid bills', onclick: paidBills}),
-      el('button', {class: 'btn sm', text: 'Lock', onclick: () => { Auth.token = ''; renderLogin(); }})),
+      tabletButton(),
+      el('button', {class: 'btn sm', style: 'background:#7f1d1d;border-color:#991b1b', text: 'Log out', onclick: logOut})),
     el('div', {id: 'alerts', 'aria-live': 'assertive'}), el('div', {id: 'view'}));
   cur = null;
   await refresh();

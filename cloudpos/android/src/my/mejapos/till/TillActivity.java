@@ -136,8 +136,15 @@ public class TillActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);                     // never closes the till by accident
+        if (web == null) { moveTaskToBack(true); return; }
+        // First the till page itself: close an open window, or go from a bill back to the tables.
+        web.evaluateJavascript("(window.tillBack && window.tillBack()) ? 1 : 0", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String handled) {
+                if ("1".equals(handled) || gone) return;
+                if (web.canGoBack()) web.goBack();     // e.g. from the cloud dashboard back to the till
+                else moveTaskToBack(true);             // never closes the till by accident
+            }
+        });
     }
 
     @Override
