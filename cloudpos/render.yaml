@@ -1,0 +1,28 @@
+# MejaPOS on Render (separate from the voice app's render.yaml at the repo root).
+databases:
+  - name: mejapos-db
+    databaseName: mejapos_db
+    user: mejapos_db_user
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: mejapos
+    runtime: python
+    region: singapore
+    plan: free
+    branch: claude/busy-johnson-eiyock
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn cloudpos.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: CLOUDPOS_DATABASE_URL
+        fromDatabase:
+          name: mejapos-db
+          property: connectionString
+      - key: CLOUDPOS_SECRET
+        generateValue: true
