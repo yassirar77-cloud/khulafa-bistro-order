@@ -134,6 +134,7 @@ function addOutlet() {
 }
 function go(id) {
   page = id;
+  document.body.classList.remove('print-modal');
   clearInterval(timer);
   document.querySelectorAll('#side .nav').forEach(b => b.dataset.page === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const main = document.getElementById('main');
@@ -248,7 +249,7 @@ function showQr(t) {
     img.replaceChildren(el('img', {src: URL.createObjectURL(b), alt: 'QR code for ' + t.name, style: 'width:260px;max-width:100%'}),
       el('p', {class: 'stat', text: t.name}), el('p', {class: 'mut small', text: location.origin + '/q/' + t.qr_token}));
   });
-  modal('QR code - ' + t.name, img, [{label: 'Close'}, {label: 'Print', cls: 'pri', run: () => { const w = window.open(''); w.document.write('<div style="text-align:center;font-family:sans-serif">' + img.innerHTML + '<p>Scan to order</p></div>'); w.document.close(); w.print(); return false; }}]);
+  modal('QR code - ' + t.name, img, [{label: 'Close'}, {label: 'Print', cls: 'pri', run: () => { if (window.MejaAdmin) { document.body.classList.add('print-modal'); MejaAdmin.print(); return false; } const w = window.open(''); w.document.write('<div style="text-align:center;font-family:sans-serif">' + img.innerHTML + '<p>Scan to order</p></div>'); w.document.close(); w.print(); return false; }}]);
 }
 
 // ------------------------------------------------------------ pages
@@ -695,14 +696,27 @@ PAGES.manual = async main => {
 };
 
 PAGES.download = async main => {
-  main.replaceChildren(head('Download the app', 'The MejaPOS Android app is the till and the link to your printers.'),
+  main.replaceChildren(head('Download the apps', 'MejaPOS (green) is the till and the link to your printers. MejaPOS Admin (blue) is this dashboard.'),
     el('div', {class: 'card', style: 'max-width:560px'}, el('ol', {style: 'padding-left:20px;margin-top:0'},
       el('li', {text: 'On the Android tablet or phone, open this page and press Download.'}),
       el('li', {text: 'Open the downloaded file. If Android asks, allow "install unknown apps" for your browser.'}),
       el('li', {}, 'Open MejaPOS, type the server address ', el('b', {text: location.host}), ' and a pairing code from Settings > Printer settings > Pair a tablet.'),
       el('li', {text: 'Allow notifications, and set the app\'s battery use to "Unrestricted" so printing keeps working with the screen off.'})),
       el('a', {class: 'btn pri big', href: '/download/mejapos.apk', text: 'Download MejaPOS for Android (.apk)'}),
-      el('p', {class: 'mut small', style: 'margin-top:12px', text: 'iPad, iPhone or a computer can use the till in the browser at ' + location.origin + '/till, but printing needs one Android device with the app on the same Wi-Fi as the printers.'})));
+      el('p', {class: 'mut small', style: 'margin-top:12px', text: 'iPad, iPhone or a computer can use the till in the browser at ' + location.origin + '/till, but printing needs one Android device with the app on the same Wi-Fi as the printers.'})),
+    el('div', {class: 'card', style: 'max-width:560px;margin-top:14px'}, el('h2', {text: 'MejaPOS Admin - this dashboard as an app'}),
+      el('p', {text: 'For the owner\'s own phone: sales, menu, staff, printers and tables, with its own blue icon. It keeps you signed in. No pairing code is needed.'}),
+      el('a', {class: 'btn pri big', href: '/download/mejapos-admin.apk', text: 'Download MejaPOS Admin for Android (.apk)'})));
 };
+
+// Inside the MejaPOS Admin app: the phone's Back key closes a window, then returns to the first page;
+// printing goes through the phone's own print service.
+window.dashBack = () => {
+  const open = document.querySelectorAll('.modal');
+  if (open.length) { open[open.length - 1].remove(); document.body.classList.remove('print-modal'); return true; }
+  if (ME && page !== 'dashboard') { go('dashboard'); return true; }
+  return false;
+};
+if (window.MejaAdmin) window.print = () => MejaAdmin.print();
 
 start();

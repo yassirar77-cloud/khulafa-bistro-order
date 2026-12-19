@@ -81,6 +81,14 @@ def apk():
     return FileResponse(f, media_type="application/vnd.android.package-archive", filename="mejapos.apk")
 
 
+@app.get("/download/mejapos-admin.apk")
+def admin_apk():
+    f = STATIC / "download" / "mejapos-admin.apk"
+    if not f.exists():
+        raise HTTPException(404, "The app file is not on this server yet")
+    return FileResponse(f, media_type="application/vnd.android.package-archive", filename="mejapos-admin.apk")
+
+
 @app.get("/healthz")
 def health():
     return {"ok": True, "brand": BRAND}
