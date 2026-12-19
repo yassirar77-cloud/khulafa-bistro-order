@@ -33,10 +33,11 @@ public class SetupActivity extends Activity {
         col.addView(Ui.text(this, "MejaPOS", 30, Ui.TEXT, true));
         col.addView(Ui.text(this, "Connect this device to your restaurant. Get the 6-digit pairing code from your MejaPOS back office.", 16, Ui.DIM, false));
         col.addView(Ui.text(this, "Server address", 15, Ui.TEXT, true));
-        server = Ui.field(this, "yourshop.example.com", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        server = Ui.field(this, App.DEFAULT_SERVER, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         String known = App.server(this);
         server.setText(known.isEmpty() ? App.DEFAULT_SERVER : known);
         col.addView(server);
+        col.addView(Ui.text(this, "Leave it as " + App.DEFAULT_SERVER + " - this is not the shop name. The pairing code tells it which shop.", 13, Ui.DIM, false));
         col.addView(Ui.text(this, "Pairing code", 15, Ui.TEXT, true));
         code = Ui.field(this, "6 digits", InputType.TYPE_CLASS_NUMBER);
         code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
@@ -53,7 +54,7 @@ public class SetupActivity extends Activity {
     void tryPair() {
         final String url = App.cleanServer(server.getText().toString());
         final String pin = code.getText().toString().trim();
-        if (url.isEmpty()) { error.setText("Type the server address, for example yourshop.example.com"); return; }
+        if (url.isEmpty()) { error.setText("Type the server address: " + App.DEFAULT_SERVER); return; }
         if (!pin.matches("[0-9]{6}")) { error.setText("The pairing code is 6 digits."); return; }
         error.setText("");
         connect.setEnabled(false);

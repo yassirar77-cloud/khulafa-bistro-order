@@ -221,7 +221,23 @@ async function listPage(name) {
     }});
     modal((row ? 'Edit ' : 'Add ') + spec.one, body, buttons);
   };
-  main.replaceChildren(head(spec.title, spec.hint, el('button', {class: 'btn pri', text: 'Add ' + spec.one, onclick: () => edit(null)})),
+  let filler = null;
+  if (name === 'items' && ME.rights.includes('menu.edit') && ME.rights.includes('settings.edit')) {
+    const A = await api('GET', '/api/admin/aisha').catch(() => null);
+    if (A && (!A.shop || A.missing || A.price_differs)) {
+      const fill = x => confirmBox(`Copy the menu of ${x.name}?`, `Every food and drink of ${x.name} is added to ${ME.outlet.name} at that shop's exact prices, and Aisha is switched on here. Items you added yourself are kept.`, 'Copy menu', async () => {
+        await api('PUT', '/api/admin/aisha', {shop: x.id});
+        const r = await api('POST', '/api/admin/aisha/import');
+        for (const k in cache) delete cache[k];
+        toast(`${r.added} item(s) added, ${r.repriced} price(s) changed`); go('items');
+      });
+      const cur = A.shops.find(x => x.id === A.shop);
+      filler = el('div', {class: 'note warn', style: 'margin-bottom:12px'},
+        el('b', {text: cur ? `This outlet follows ${cur.name}: ${A.missing} item(s) still to add and ${A.price_differs} price(s) to update.` : (rows.length ? 'Fill this outlet\'s menu from one of your shops' : 'This outlet has no menu yet. Copy it from one of your shops:')}),
+        el('div', {class: 'row', style: 'margin-top:8px'}, (cur ? [cur] : A.shops).map(x => el('button', {class: 'btn pri sm', text: (cur ? 'Update from ' : 'Copy ') + x.name, onclick: () => fill(x)}))));
+    }
+  }
+  main.replaceChildren(head(spec.title, spec.hint, el('button', {class: 'btn pri', text: 'Add ' + spec.one, onclick: () => edit(null)})), filler,
     spec.search ? el('input', {type: 'text', placeholder: 'Search...', 'aria-label': 'Search', style: 'margin-bottom:10px;max-width:320px', oninput: e => { filter = e.target.value.toLowerCase().trim(); draw(); }}) : null,
     el('div', {class: 'card tablewrap', style: 'padding:4px 8px'}, el('table', {}, el('thead', {}, el('tr', {}, spec.fields.filter(shown).map(f => el('th', {class: ['money', 'pct'].includes(f.type) ? 'num' : '', text: f.label})), el('th', {}))), tbody)));
   draw();

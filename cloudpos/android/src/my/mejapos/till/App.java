@@ -11,7 +11,7 @@ import org.json.JSONObject;
 final class App {
     static final String PREFS = "mejapos";
     /** Prefilled in the "Server address" field on the setup screen. */
-    static final String DEFAULT_SERVER = "";
+    static final String DEFAULT_SERVER = "mejapos.onrender.com";
     /** Set when a Bluetooth job could not print because the permission is missing; the till screen then asks for it. */
     static volatile boolean needBt = false;
 
@@ -84,7 +84,11 @@ final class App {
     static String cleanServer(String in) {
         String s = in == null ? "" : in.trim();
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-        if (s.isEmpty() || s.contains(" ")) return "";
+        if (s.isEmpty()) return "";
+        String bare = s.toLowerCase(java.util.Locale.US).replaceFirst("^https?://", "");
+        // a shop name ("khulafa bistro") or anything without a dot is not an address: use the MejaPOS server
+        if (!bare.contains(".") && !bare.startsWith("localhost")) s = DEFAULT_SERVER;
+        if (s.contains(" ")) return "";
         String low = s.toLowerCase(java.util.Locale.US);
         if (low.startsWith("http://")) s = "http://" + s.substring(7);
         else if (low.startsWith("https://")) s = "https://" + s.substring(8);
