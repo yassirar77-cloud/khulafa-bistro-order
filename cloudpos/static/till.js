@@ -43,6 +43,7 @@ function tabletButton() {
 }
 // The phone's Back key (the app calls this): close a window, then leave the bill. false = nothing left to close.
 window.tillBack = () => {
+  if (hearBox) { const app = window.MejaBridge; if (app && app.cancelListening) app.cancelListening(); closeHearing(); return true; }
   const open = document.querySelectorAll('.modal');
   if (open.length) { open[open.length - 1].remove(); return true; }
   if (cur) { cur = null; refresh(); return true; }
@@ -213,15 +214,48 @@ function menuPanel(open, takeaway) {
     !B.items.length ? el('p', {class: 'mut', text: 'The menu is empty. Add items in the cloud dashboard under Menu > Items.'}) : null);
 }
 function canListen() { return !!((window.MejaBridge && MejaBridge.listen) || window.SpeechRecognition || window.webkitSpeechRecognition); }
+// The listening box: the words show while the person talks; it closes by itself when they stop.
+let hearBox = null;
+function hearingBox(stop, cancel) {
+  closeHearing();
+  const live = el('p', {style: 'min-height:54px;font-size:20px;font-weight:600;text-align:center', 'aria-live': 'polite', text: ''});
+  const state = el('p', {class: 'mut', style: 'text-align:center', text: 'Starting...'});
+  const close = modal('\u{1F3A4} Say the order', el('div', {}, state, live,
+    el('p', {class: 'mut small', style: 'text-align:center', text: 'Example: roti canai satu, mee goreng dua bungkus'})),
+    [{label: 'Cancel', run: () => { hearBox = null; cancel(); }}, {label: 'Done', cls: 'pri', run: () => { state.textContent = 'One moment...'; stop(); return false; }}]);
+  hearBox = {close, live, state};
+}
+function closeHearing() { if (hearBox) { hearBox.close(); hearBox = null; } }
+// The app reports here: 'listening', 'partial' (words so far), 'thinking', 'done', 'error'.
+window.onHearing = (state, text) => {
+  if (state === 'error') { closeHearing(); if (text) toast(text, true); return; }
+  if (!hearBox) return;
+  if (state === 'listening') hearBox.state.textContent = 'Listening... speak now';
+  else if (state === 'partial') hearBox.live.textContent = text;
+  else if (state === 'thinking') hearBox.state.textContent = 'One moment...';
+  else if (state === 'done') { hearBox.live.textContent = text; closeHearing(); }
+};
 function listen() {
-  if (window.MejaBridge && MejaBridge.listen) return MejaBridge.listen();       // the app opens the phone's own voice typing
+  const app = window.MejaBridge;
+  if (app && app.listenLive) {                            // app 1.5+: listens inside the till, no pop-up
+    hearingBox(() => app.stopListening(), () => app.cancelListening());
+    return app.listenLive();
+  }
+  if (app && app.listen) return app.listen();             // older app: the phone's voice typing pop-up
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   const r = new R();
-  r.lang = 'ms-MY'; r.interimResults = false; r.maxAlternatives = 5;
-  const close = modal('Listening...', el('p', {class: 'stat', style: 'text-align:center', text: '\u{1F3A4}'}), [{label: 'Stop', run: () => { r.stop(); }}]);
-  r.onresult = e => { close(); window.onHeard(Array.from(e.results[0]).map(a => a.transcript)); };
-  r.onerror = e => { close(); toast(e.error === 'not-allowed' ? 'Allow the microphone for this page first.' : 'Did not hear anything. Try again.', true); };
-  r.onend = () => close();
+  let said = null, stopped = false;
+  r.lang = 'ms-MY'; r.interimResults = true; r.maxAlternatives = 5;
+  hearingBox(() => r.stop(), () => { stopped = true; r.abort(); });
+  r.onstart = () => window.onHearing('listening', '');
+  r.onresult = e => {
+    const res = e.results[e.results.length - 1];
+    window.onHearing('partial', res[0].transcript);
+    if (res.isFinal) said = Array.from(res).map(a => a.transcript);
+  };
+  r.onerror = e => { if (stopped || e.error === 'aborted') return; stopped = true;
+    window.onHearing('error', e.error === 'not-allowed' ? 'Allow the microphone for this page first.' : 'Did not hear anything. Try again.'); };
+  r.onend = () => { closeHearing(); if (said && !stopped) window.onHeard(said); };
   r.start();
 }
 // What was said comes here (from the app or the browser); nothing is added until the person taps Add.

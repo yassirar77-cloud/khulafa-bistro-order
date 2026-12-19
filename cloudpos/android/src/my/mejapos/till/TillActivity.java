@@ -8,7 +8,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -145,6 +147,23 @@ public class TillActivity extends Activity {
             });
         }
 
+        /** Listens inside the till, with no pop-up: words go to window.onHearing as they are said,
+         *  and the finished sentence (with the phone's other guesses) to window.onHeard. */
+        @JavascriptInterface
+        public void listenLive() {
+            main.post(new Runnable() { @Override public void run() { startLive(); } });
+        }
+
+        @JavascriptInterface
+        public void stopListening() {
+            main.post(new Runnable() { @Override public void run() { if (ear != null) ear.stopListening(); } });
+        }
+
+        @JavascriptInterface
+        public void cancelListening() {
+            main.post(new Runnable() { @Override public void run() { endLive(); } });
+        }
+
         @JavascriptInterface
         public void openSettings() {
             main.post(new Runnable() {
@@ -153,7 +172,73 @@ public class TillActivity extends Activity {
         }
     }
 
-    static final int HEAR = 7;
+    static final int HEAR = 7, MIC = 3;
+    SpeechRecognizer ear;
+
+    void tell(String state, String text) {
+        if (web == null || gone) return;
+        web.evaluateJavascript("window.onHearing && window.onHearing(" + JSONObject.quote(state) + "," + JSONObject.quote(text == null ? "" : text) + ")", null);
+    }
+
+    void endLive() {
+        if (ear != null) { try { ear.destroy(); } catch (Exception e) { } ear = null; }
+    }
+
+    void startLive() {
+        if (gone) return;
+        if (checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, MIC);   // starts again once allowed
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { tell("error", "Voice typing is not on this tablet. Install or turn on the Google app."); return; }
+        endLive();
+        ear = SpeechRecognizer.createSpeechRecognizer(this);
+        ear.setRecognitionListener(new RecognitionListener() {
+            String first(Bundle b) {
+                java.util.ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                return l == null || l.isEmpty() ? "" : l.get(0);
+            }
+            @Override public void onReadyForSpeech(Bundle b) { tell("listening", ""); }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { tell("thinking", ""); }
+            @Override public void onPartialResults(Bundle b) { String t = first(b); if (t.length() > 0) tell("partial", t); }
+            @Override public void onEvent(int i, Bundle b) { }
+            @Override public void onError(int code) {
+                endLive();
+                tell("error", code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Did not hear anything. Try again."
+                    : code == SpeechRecognizer.ERROR_NETWORK || code == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "No internet for voice. Try again."
+                    : code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "Allow the microphone for MejaPOS in the tablet's settings."
+                    : "Voice did not work (" + code + "). Try again.");
+            }
+            @Override public void onResults(Bundle b) {
+                java.util.ArrayList<String> said = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                endLive();
+                if (said == null || said.isEmpty()) { tell("error", "Did not hear anything. Try again."); return; }
+                tell("done", said.get(0));
+                if (web != null) web.evaluateJavascript("window.onHeard && window.onHeard(" + new org.json.JSONArray(said).toString() + ")", null);
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ms-MY");
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        // stop soon after the person stops talking
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L);
+        try { ear.startListening(i); } catch (Exception e) { endLive(); tell("error", "Voice did not start. Try again."); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request != MIC) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startLive();
+        else tell("error", "Allow the microphone for MejaPOS to say the order.");
+    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
@@ -198,6 +283,7 @@ public class TillActivity extends Activity {
     @Override
     protected void onPause() {
         main.removeCallbacks(tick);
+        if (ear != null) { endLive(); tell("error", ""); }     // never keeps the microphone in the background
         if (web != null) web.onPause();                // timers are left running: the WebView is shared with nothing else, and the page may show a clock
         super.onPause();
     }
@@ -206,6 +292,7 @@ public class TillActivity extends Activity {
     protected void onDestroy() {
         gone = true;
         main.removeCallbacksAndMessages(null);
+        endLive();
         if (web != null) web.destroy();
         super.onDestroy();
     }
