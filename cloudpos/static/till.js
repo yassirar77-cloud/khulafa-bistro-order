@@ -1,0 +1,314 @@
+'use strict';
+Auth.key = 'mejapos.till.token';
+const app = document.getElementById('app');
+let B = null, tab = 'tables', openBills = [], cur = null, cat = null, poller = null, busy = false;
+Auth.onExpired = () => renderLogin();
+const can = r => B.rights.includes(r);
+const C = () => B.outlet.currency + ' ';
+
+// ------------------------------------------------------------ sign in
+function renderLogin() {
+  clearInterval(poller);
+  Auth.outlet = '';
+  let pin = '';
+  const code = el('input', {type: 'text', value: localStorage.getItem('mejapos.code') || '', maxlength: 8, autocapitalize: 'characters', style: 'text-transform:uppercase;text-align:center;font-size:20px;letter-spacing:.1em', 'aria-label': 'Outlet code'});
+  const dots = el('div', {class: 'stat', style: 'text-align:center;min-height:38px;letter-spacing:.3em', 'aria-live': 'polite'});
+  const err = el('p', {class: 'note bad', style: 'display:none', role: 'alert'});
+  const show = () => { dots.textContent = '\u25CF'.repeat(pin.length); };
+  const go = async () => {
+    err.style.display = 'none';
+    try {
+      const r = await api('POST', '/api/till/login', {outlet_code: code.value, pin});
+      Auth.token = r.token; localStorage.setItem('mejapos.code', code.value.toUpperCase().trim());
+      await start();
+    } catch (e) { pin = ''; show(); err.textContent = e.message; err.style.display = 'block'; }
+  };
+  const key = k => el('button', {class: 'btn', text: k, 'aria-label': k === '\u232B' ? 'Delete' : k, onclick: () => {
+    if (k === '\u232B') pin = pin.slice(0, -1); else if (k === 'OK') return go(); else if (pin.length < 6) pin += k;
+    show();
+  }});
+  const card = el('div', {class: 'card', style: 'max-width:380px;margin:5vh auto'}, el('h1', {style: 'text-align:center', text: 'MejaPOS Till'}), err,
+    el('label', {text: 'Outlet code'}), code, el('label', {text: 'Your PIN'}), dots,
+    el('div', {class: 'pad'}, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '\u232B', '0', 'OK'].map(key)),
+    el('p', {class: 'mut small', style: 'text-align:center'}, 'Owner? ', el('a', {href: '/', text: 'Cloud dashboard'})));
+  card.addEventListener('keydown', e => { if (e.target === code) return; if (/^\d$/.test(e.key) && pin.length < 6) { pin += e.key; show(); } else if (e.key === 'Backspace') { pin = pin.slice(0, -1); show(); } else if (e.key === 'Enter') go(); });
+  app.replaceChildren(el('div', {style: 'padding:12px'}, card));
+}
+
+// ------------------------------------------------------------ shell
+async function start() {
+  if (!Auth.token) return renderLogin();
+  try { B = await api('GET', '/api/till/bootstrap'); } catch (e) { if (!Auth.token) return; return app.replaceChildren(el('p', {class: 'note bad', style: 'margin:20px', text: e.message}), el('button', {class: 'btn', style: 'margin:0 20px', text: 'Try again', onclick: start})); }
+  app.replaceChildren(
+    el('div', {id: 'bar'}, el('b', {text: B.outlet.name}), el('span', {id: 'shiftPill'}), el('span', {class: 'grow'}), el('span', {class: 'small', text: B.who}),
+      can('shift.manage') ? el('button', {class: 'btn sm', text: 'Shift', onclick: shiftMenu}) : null,
+      el('button', {class: 'btn sm', text: 'Paid bills', onclick: paidBills}),
+      el('button', {class: 'btn sm', text: 'Lock', onclick: () => { Auth.token = ''; renderLogin(); }})),
+    el('div', {id: 'alerts', 'aria-live': 'assertive'}), el('div', {id: 'view'}));
+  cur = null;
+  await refresh();
+  clearInterval(poller);
+  poller = setInterval(() => { if (!busy && !document.querySelector('.modal')) refresh(true).catch(() => {}); }, 6000);
+}
+function shiftPill() {
+  const p = document.getElementById('shiftPill');
+  if (!p) return;
+  p.replaceChildren(B.shift ? el('span', {class: 'pill ok', text: 'Shift ' + B.shift.number + ' open'}) :
+    el('button', {class: 'btn sm', style: 'background:#b45309;border-color:#b45309', text: 'No shift open - Open shift', onclick: openShift}));
+}
+async function refresh(quiet) {
+  const [orders, problems, boot] = await Promise.all([api('GET', '/api/till/orders'), api('GET', '/api/print-jobs?problems=1'), quiet ? api('GET', '/api/till/bootstrap') : B]);
+  if (boot.outlet.menu_version !== B.outlet.menu_version || quiet) { const keep = B; B = boot; if (keep.outlet.menu_version !== B.outlet.menu_version) cat = null; }
+  openBills = orders;
+  shiftPill();
+  const a = document.getElementById('alerts');
+  a.replaceChildren(...(problems.length ? [el('div', {class: 'note bad', role: 'alert'}, el('b', {text: `${problems.length} ticket(s) did NOT print: `}),
+    problems.slice(0, 3).map(p => p.title).join('; ') + (problems.length > 3 ? ' ...' : '') + '. Tell the kitchen by voice now. ',
+    el('button', {class: 'btn sm', text: 'Show', onclick: () => printProblems(problems)}))] : []));
+  if (cur) {
+    if (!quiet) return drawOrder();
+    const fresh = await api('GET', '/api/till/orders/' + cur.id);
+    if (JSON.stringify(fresh) !== JSON.stringify(cur)) { cur = fresh; drawOrder(); }
+  } else drawHome();
+}
+async function act(fn, okMsg) {
+  if (busy) return;
+  busy = true;
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(e.message, true); } finally { busy = false; }
+}
+function printProblems(list) {
+  modal('Tickets that did not print', el('div', {}, list.map(j => el('div', {style: 'padding:8px 0;border-bottom:1px solid var(--line)'}, el('b', {text: j.title}),
+    el('div', {class: 'mut small', text: `${j.printer || 'No printer set'} - ${j.error || 'waiting for the tablet'} - ${waitText(j.age_s)} ago`}),
+    el('div', {class: 'row', style: 'margin-top:6px'}, j.status !== 'no_printer' ? el('button', {class: 'btn sm pri', text: 'Print again', onclick: e => act(async () => { await api('POST', `/api/print-jobs/${j.id}/retry`); e.target.disabled = true; }, 'Sent again')}) : null,
+      el('button', {class: 'btn sm', text: 'Kitchen has it - dismiss', onclick: e => act(async () => { await api('POST', `/api/print-jobs/${j.id}/dismiss`); e.target.closest('div').parentNode.remove(); })})))),
+  el('p', {class: 'mut small', style: 'margin-top:10px', text: 'Check: printer on, paper in, tablet with the MejaPOS app on the same Wi-Fi.'})), [{label: 'Close', run: () => { refresh(); }}]);
+}
+
+// ------------------------------------------------------------ home: tables / takeaway / delivery
+function drawHome() {
+  const view = document.getElementById('view');
+  const byTable = Object.fromEntries(openBills.filter(o => o.table_id).map(o => [o.table_id, o]));
+  const tabBtn = (id, label, n) => el('button', {class: 'btn', 'aria-pressed': tab === id, text: label + (n ? ` (${n})` : ''), onclick: () => { tab = id; drawHome(); }});
+  const loose = t => openBills.filter(o => o.order_type === t);
+  const kids = [el('div', {class: 'tabs', role: 'group', 'aria-label': 'Order type'}, tabBtn('tables', 'Tables', openBills.filter(o => o.table_id).length), tabBtn('takeaway', 'Takeaway', loose('takeaway').length), tabBtn('delivery', 'Delivery', loose('delivery').length))];
+  const billTile = o => el('button', {class: 'tbl ' + (o.held ? 'alert' : o.status === 'billed' ? 'billed' : 'busy'), onclick: () => openOrder(o.id)}, el('b', {text: o.label}),
+    el('span', {class: 'small', text: `${C()}${money(o.total)} - ${waitText(o.wait_s)}`}), el('br'),
+    el('span', {class: 'small', text: o.held ? 'QR order waiting' : o.status === 'billed' ? 'Bill printed' : o.unsent ? 'Not sent yet' : o.source !== 'till' ? o.source.toUpperCase() + ' order' : ''}));
+  if (tab === 'tables') {
+    const secs = [...B.sections, {id: null, name: B.sections.length ? 'Other' : ''}];
+    for (const s of secs) {
+      const ts = B.tables.filter(t => (t.section_id || null) === s.id);
+      if (!ts.length) continue;
+      if (s.name) kids.push(el('h3', {text: s.name}));
+      kids.push(el('div', {class: 'tiles'}, ts.map(t => byTable[t.id] ? billTile(byTable[t.id]) :
+        el('button', {class: 'tbl', onclick: () => newOrder({order_type: 'dine_in', table_id: t.id})}, el('b', {text: t.name}), el('span', {class: 'small mut', text: t.seats + ' seats - free'})))));
+    }
+    if (!B.tables.length) kids.push(el('p', {class: 'mut', text: 'No tables yet. Add them in the cloud dashboard under Floor > Tables.'}));
+  } else if (tab === 'takeaway') {
+    kids.push(el('div', {class: 'tiles'}, el('button', {class: 'tbl', style: 'border-style:dashed', onclick: () => newOrder({order_type: 'takeaway'})}, el('b', {text: '+ New'}), el('span', {class: 'small mut', text: 'Takeaway / bungkus'})), loose('takeaway').map(billTile)));
+  } else {
+    kids.push(el('div', {class: 'tiles'}, B.platforms.map(p => el('button', {class: 'tbl', style: 'border-style:dashed', onclick: () => {
+      const ref = el('input', {type: 'text', placeholder: 'e.g. 4471'});
+      modal('New ' + p.name + ' order', el('div', {}, el('label', {text: 'Order number from the ' + p.name + ' app'}), ref), [{label: 'Back'}, {label: 'Start', cls: 'pri', run: () => newOrder({order_type: 'delivery', platform_id: p.id, label: ref.value.trim() ? `${p.name} ${ref.value.trim()}` : ''})}]);
+    }}, el('b', {text: '+ ' + p.name}), el('span', {class: 'small mut', text: 'New delivery order'}))), loose('delivery').map(billTile)));
+  }
+  view.replaceChildren(...kids);
+}
+async function newOrder(body) { const o = await act(() => api('POST', '/api/till/orders', body)); if (o) { cur = o; cat = null; drawOrder(); } }
+async function openOrder(id) { const o = await act(() => api('GET', '/api/till/orders/' + id)); if (o) { cur = o; cat = null; drawOrder(); } }
+
+// ------------------------------------------------------------ one bill
+function drawOrder() {
+  const view = document.getElementById('view'), o = cur, open = o.status === 'open' || o.status === 'billed';
+  const cats = B.categories.filter(c => B.items.some(i => i.category_id === c.id));
+  const hasLoose = B.items.some(i => !i.category_id);
+  if (cat === null) cat = cats.length ? cats[0].id : 0;
+  const list = B.items.filter(i => cat === 0 ? !i.category_id : i.category_id === cat);
+  const takeaway = o.order_type !== 'dine_in';
+  const menu = el('div', {}, el('div', {class: 'cats', role: 'group', 'aria-label': 'Categories'},
+    cats.map(c => el('button', {class: 'btn', 'aria-pressed': cat === c.id, text: c.name, onclick: () => { cat = c.id; drawOrder(); }})),
+    hasLoose ? el('button', {class: 'btn', 'aria-pressed': cat === 0, text: 'Other', onclick: () => { cat = 0; drawOrder(); }}) : null),
+  el('div', {class: 'items'}, list.map(i => el('button', {class: 'it', disabled: i.sold_out || !open, onclick: () => pick(i)}, el('span', {style: 'font-weight:600', text: i.name}),
+    el('span', {class: 'p', text: i.sold_out ? 'SOLD OUT' : money(takeaway && i.takeaway_price !== null ? i.takeaway_price : i.price)})))),
+  !B.items.length ? el('p', {class: 'mut', text: 'The menu is empty. Add items in the cloud dashboard under Menu > Items.'}) : null);
+  const lines = o.items.map(i => el('button', {class: 'line ' + i.status, disabled: !open || i.status === 'void', onclick: () => lineMenu(i)}, el('span', {class: 'q', text: i.qty}),
+    el('span', {class: 'grow'}, i.name, i.takeaway && !takeaway ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'bungkus'}) : null,
+      i.addons.map(a => el('div', {class: 'small mut', text: '+ ' + a.name})), i.note ? el('div', {class: 'small', style: 'color:var(--warn)', text: '** ' + i.note}) : null,
+      i.status === 'new' ? el('div', {class: 'small', style: 'color:var(--warn);font-weight:700', text: 'not sent yet'}) : i.status === 'held' ? el('div', {class: 'small', style: 'color:var(--bad);font-weight:700', text: 'QR order - waiting for you'}) : null),
+    el('span', {class: 'num', text: money(i.line_total)})));
+  const row = (l, v, cls) => el('tr', {class: cls || ''}, el('td', {text: l}), el('td', {class: 'num', text: v}));
+  const b = (label, cls, fn, off) => el('button', {class: 'btn ' + cls, text: label, disabled: off, onclick: fn});
+  const bill = el('div', {class: 'card', id: 'bill'},
+    el('div', {class: 'row'}, el('button', {class: 'btn sm', text: '\u2190 Back', onclick: () => { cur = null; refresh(); }}), el('h2', {class: 'grow', style: 'margin:0', text: o.label}), el('span', {class: 'pill', text: '#' + o.number})),
+    el('p', {class: 'mut small', style: 'margin:6px 0', text: `${{dine_in: 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery'}[o.order_type]} - ${o.status === 'billed' ? 'bill printed' : o.status}` + (o.source !== 'till' ? ` - came in by ${o.source}` : '')}),
+    el('div', {}, lines.length ? lines : el('p', {class: 'mut', style: 'padding:14px 0', text: 'Tap items to add them.'})),
+    el('table', {class: 'tot', style: 'margin-top:8px'}, row('Subtotal', money(o.subtotal)), o.discount ? row('Discount', '-' + money(o.discount)) : null, o.service ? row('Service charge', money(o.service)) : null,
+      o.tax ? row('Tax', money(o.tax)) : null, o.rounding ? row('Rounding', money(o.rounding)) : null, row('TOTAL', C() + money(o.total), 'big')),
+    open ? el('div', {class: 'acts'},
+      o.held ? b(`Accept QR order (${o.held})`, 'pri big', () => doAct('accept', 'Sent to kitchen')) : b(o.unsent ? `Send to kitchen (${o.unsent})` : 'All sent', 'pri big', () => doAct('send', 'Sent to kitchen'), !o.unsent),
+      b('Pay', 'big', payBox, !o.item_count), b('Print bill', '', () => doAct('bill', 'Bill sent to printer'), !o.item_count), b('More...', '', moreMenu)) :
+      el('div', {class: 'acts'}, can('till.reprint') && o.status === 'paid' ? b('Print receipt again', '', () => act(() => api('POST', `/api/till/orders/${o.id}/reprint`, {what: 'receipt'}), 'Sent to printer')) : null));
+  view.replaceChildren(el('div', {id: 'order'}, menu, bill));
+}
+async function doAct(path, msg, body) {
+  const r = await act(() => api('POST', `/api/till/orders/${cur.id}/${path}`, body || {}), msg);
+  if (r) { cur = r; drawOrder(); refresh(true).catch(() => {}); }
+  return r;
+}
+function pick(item) {
+  const groups = B.addon_groups.filter(g => item.addon_group_ids.includes(g.id));
+  if (!groups.length) return doAct('items', null, {lines: [{item_id: item.id, qty: 1}]});
+  lineBox(item, groups);
+}
+function lineBox(item, groups) {
+  let qty = 1;
+  const q = el('b', {class: 'stat', text: '1', style: 'min-width:44px;text-align:center', 'aria-live': 'polite'});
+  const note = el('input', {type: 'text', placeholder: 'e.g. kurang manis', maxlength: 200});
+  const bung = el('input', {type: 'checkbox'});
+  const boxes = groups.map(g => el('div', {}, el('label', {text: g.name + (g.min_select ? ` (choose at least ${g.min_select})` : '') + (g.max_select ? ` (at most ${g.max_select})` : '')}),
+    B.addons.filter(a => a.group_id === g.id).map(a => el('label', {class: 'chk'}, el('input', {type: 'checkbox', value: a.id}), a.name + (a.price ? ` (+${money(a.price)})` : '')))));
+  const body = el('div', {}, el('div', {class: 'row', style: 'justify-content:center'}, el('button', {class: 'btn big', text: '-', 'aria-label': 'Less', onclick: () => { qty = Math.max(1, qty - 1); q.textContent = qty; }}), q,
+    el('button', {class: 'btn big', text: '+', 'aria-label': 'More', onclick: () => { qty = Math.min(99, qty + 1); q.textContent = qty; }})), boxes,
+  el('label', {text: 'Note for the kitchen'}), note, cur.order_type === 'dine_in' ? el('label', {class: 'chk', style: 'margin-top:10px'}, bung, 'Bungkus (takeaway) for this item') : null);
+  modal(item.name, body, [{label: 'Back'}, {label: 'Add', cls: 'pri', run: async () => {
+    const r = await api('POST', `/api/till/orders/${cur.id}/items`, {lines: [{item_id: item.id, qty, note: note.value, takeaway: bung.checked, addon_ids: [...body.querySelectorAll('input[type=checkbox][value]:checked')].map(i => Number(i.value))}]});
+    cur = r; drawOrder();
+  }}]);
+}
+function lineMenu(i) {
+  if (i.status === 'new' || i.status === 'held') {
+    let qty = i.qty;
+    const q = el('b', {class: 'stat', text: qty, style: 'min-width:44px;text-align:center'}), note = el('input', {type: 'text', value: i.note, maxlength: 200});
+    return modal(i.name, el('div', {}, i.status === 'new' ? [el('div', {class: 'row', style: 'justify-content:center'}, el('button', {class: 'btn big', text: '-', 'aria-label': 'Less', onclick: () => { qty = Math.max(1, qty - 1); q.textContent = qty; }}), q,
+      el('button', {class: 'btn big', text: '+', 'aria-label': 'More', onclick: () => { qty = Math.min(99, qty + 1); q.textContent = qty; }})), el('label', {text: 'Note for the kitchen'}), note] : el('p', {text: 'A customer ordered this by QR. Accept the order to send it to the kitchen, or remove it.'})),
+    [{label: 'Back'}, {label: 'Remove', cls: 'bad', run: async () => { cur = await api('POST', `/api/till/orders/${cur.id}/items/${i.id}/void`, {}); drawOrder(); }},
+      i.status === 'new' ? {label: 'Save', cls: 'pri', run: async () => { cur = await api('PUT', `/api/till/orders/${cur.id}/items/${i.id}`, {qty, note: note.value}); drawOrder(); }} : null].filter(Boolean));
+  }
+  if (!can('till.void')) return toast('This item is already with the kitchen. Ask a manager to cancel it.', true);
+  const reason = el('input', {type: 'text', placeholder: 'e.g. customer changed mind', maxlength: 200});
+  modal(`Cancel ${i.qty} x ${i.name}?`, el('div', {}, el('p', {text: 'The kitchen already has this. A CANCEL ticket will print at the station, and it is recorded in the shift report.'}), el('label', {text: 'Reason'}), reason),
+    [{label: 'Back'}, {label: 'Cancel item', cls: 'bad', run: async () => { cur = await api('POST', `/api/till/orders/${cur.id}/items/${i.id}/void`, {reason: reason.value}); drawOrder(); toast('Cancelled. Kitchen ticket sent.'); }}]);
+}
+function moreMenu() {
+  const o = cur, opts = [];
+  const add = (label, fn, cls) => opts.push(el('button', {class: 'btn big ' + (cls || ''), style: 'width:100%;margin-bottom:8px', text: label, onclick: () => { close(); fn(); }}));
+  if (can('till.discount')) add(o.discount ? 'Change discount' : 'Discount', discountBox);
+  if (o.order_type === 'dine_in') add('Move to another table', moveBox);
+  if (can('till.reprint') && o.kots) add('Print kitchen tickets again', () => act(() => api('POST', `/api/till/orders/${o.id}/reprint`, {what: 'kot'}), 'Sent to the kitchen printers'));
+  add('Cancel this bill', cancelBill, 'bad');
+  const close = modal('More', el('div', {}, opts));
+}
+function discountBox() {
+  const kind = el('select', {}, el('option', {value: 'percent', text: 'Percent %'}), el('option', {value: 'amount', text: 'Amount ' + B.outlet.currency})), val = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0'});
+  modal('Discount', el('div', {}, el('label', {text: 'Kind'}), kind, el('label', {text: 'Value (0 removes the discount)'}), val), [{label: 'Back'}, {label: 'Apply', cls: 'pri', run: async () => {
+    const n = Number(val.value || 0); if (isNaN(n) || n < 0) throw new Error('Enter a number');
+    cur = await api('POST', `/api/till/orders/${cur.id}/discount`, {kind: kind.value, value: Math.round(n * 100)}); drawOrder();
+  }}]);
+}
+function moveBox() {
+  const busyIds = new Set(openBills.filter(x => x.table_id).map(x => x.table_id));
+  const sel = el('select', {}, B.tables.filter(t => !busyIds.has(t.id)).map(t => el('option', {value: t.id, text: t.name})));
+  modal('Move ' + cur.label + ' to', sel, [{label: 'Back'}, {label: 'Move', cls: 'pri', run: async () => { cur = await api('POST', `/api/till/orders/${cur.id}/move`, {table_id: Number(sel.value)}); drawOrder(); toast('Moved'); }}]);
+}
+function cancelBill() {
+  const sent = cur.items.some(i => i.status === 'sent');
+  if (sent && !can('till.void')) return toast('Food was already sent to the kitchen. Ask a manager to cancel this bill.', true);
+  const reason = el('input', {type: 'text', maxlength: 200});
+  modal('Cancel bill ' + cur.label + '?', el('div', {}, el('p', {text: sent ? 'CANCEL tickets will print at the kitchen and this is recorded in the shift report.' : 'Nothing was sent to the kitchen yet.'}), sent ? [el('label', {text: 'Reason'}), reason] : null),
+    [{label: 'Back'}, {label: 'Cancel the bill', cls: 'bad', run: async () => { await api('POST', `/api/till/orders/${cur.id}/void`, {reason: reason.value}); cur = null; toast('Bill cancelled'); refresh(); }}]);
+}
+
+// ------------------------------------------------------------ pay
+function payBox() {
+  const o = cur;
+  if (!B.shift) return toast('Open the shift first (top of the screen), then take payment.', true);
+  if (o.held) return toast('Accept or remove the QR items first.', true);
+  const pays = [];   // {method, amount}
+  const listBox = el('div', {}), info = el('p', {class: 'stat', style: 'text-align:center', 'aria-live': 'polite'}), amt = el('input', {type: 'text', inputmode: 'decimal', style: 'font-size:22px;text-align:right', 'aria-label': 'Amount'});
+  const paid = () => pays.reduce((s, p) => s + p.amount, 0);
+  const draw = () => {
+    const left = o.total - paid();
+    listBox.replaceChildren(...pays.map((p, n) => el('div', {class: 'row', style: 'padding:6px 0;border-bottom:1px solid var(--line)'}, el('span', {class: 'grow', text: p.method.name}), el('b', {text: money(p.amount)}),
+      el('button', {class: 'btn sm', text: 'Remove', onclick: () => { pays.splice(n, 1); draw(); }}))));
+    info.textContent = left > 0 ? `To pay: ${C()}${money(left)}` : left < 0 ? `Change / Baki: ${C()}${money(-left)}` : 'Paid in full';
+    info.style.color = left > 0 ? 'var(--ink)' : 'var(--ok)';
+    amt.value = left > 0 ? money(left).replace(/,/g, '') : '';
+  };
+  const addPay = method => {
+    const sen = toSen(amt.value);
+    if (isNaN(sen) || sen <= 0) return toast('Enter the amount first', true);
+    const left = o.total - paid();
+    if (method.kind !== 'cash' && sen > left) return toast(`${method.name} cannot be more than what is left to pay`, true);
+    pays.push({method, amount: sen}); draw();
+  };
+  const quick = [1000, 2000, 5000, 10000].map(v => el('button', {class: 'btn sm', text: money(v).slice(0, -3), onclick: () => { amt.value = money(v).replace(/,/g, ''); }}));
+  const body = el('div', {}, el('p', {class: 'mut', style: 'text-align:center;margin:0', text: `${o.label} - bill ${C()}${money(o.total)}`}), info, listBox,
+    el('label', {text: 'Amount received'}), amt, el('div', {class: 'row', style: 'margin-top:6px'}, el('span', {class: 'mut small', text: 'Cash note:'}), quick),
+    el('label', {text: 'Paid by'}), el('div', {class: 'row'}, B.payment_methods.map(m => el('button', {class: 'btn big grow', text: m.name, onclick: () => addPay(m)}))));
+  draw();
+  modal('Payment', body, [{label: 'Back'}, {label: 'Finish payment', cls: 'pri', run: async () => {
+    if (paid() < o.total) throw new Error(`Still ${C()}${money(o.total - paid())} to pay. Tap a payment method.`);
+    const r = await api('POST', `/api/till/orders/${o.id}/pay`, {payments: pays.map(p => ({method_id: p.method.id, amount: p.amount}))});
+    cur = null;
+    modal('Paid', el('div', {}, r.change ? el('p', {class: 'stat', style: 'text-align:center;color:var(--ok)', text: `Give change: ${C()}${money(r.change)}`}) : el('p', {class: 'stat', style: 'text-align:center;color:var(--ok)', text: 'Paid in full'}),
+      el('pre', {class: 'slip', text: r.preview})), [{label: 'Done', cls: 'pri', run: () => { refresh(); }}]);
+    refresh();
+  }}]);
+}
+async function paidBills() {
+  const rows = await act(() => api('GET', '/api/till/orders?status=closed'));
+  if (!rows) return;
+  const close = modal('Last paid and cancelled bills', el('div', {style: 'max-height:60vh;overflow:auto'}, rows.length ? rows.map(o => el('button', {class: 'line', onclick: () => { close(); openOrder(o.id); }}, el('span', {class: 'q', text: '#' + o.number}),
+    el('span', {class: 'grow', text: o.label}), el('span', {class: 'pill ' + (o.status === 'paid' ? 'ok' : 'bad'), text: o.status}), el('span', {class: 'num', text: money(o.total)}))) : el('p', {class: 'mut', text: 'None yet.'})));
+}
+
+// ------------------------------------------------------------ shift
+function openShift() {
+  if (!can('shift.manage')) return toast('Ask the cashier or manager to open the shift.', true);
+  const f = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00'});
+  modal('Open shift', el('div', {}, el('label', {text: 'Cash in the drawer now (opening float)'}), f), [{label: 'Back'}, {label: 'Open shift', cls: 'pri', run: async () => {
+    const sen = f.value.trim() ? toSen(f.value) : 0; if (isNaN(sen) || sen < 0) throw new Error('Enter an amount');
+    await api('POST', '/api/till/shift/open', {opening_float: sen}); B = await api('GET', '/api/till/bootstrap'); shiftPill(); toast('Shift opened');
+  }}]);
+}
+async function shiftMenu() {
+  if (!B.shift) return openShift();
+  const r = await act(() => api('GET', '/api/till/shift'));
+  if (!r || !r.shift) return;
+  const s = r.shift, row = (l, v) => el('tr', {}, el('td', {text: l}), el('td', {class: 'num', text: v}));
+  const close = modal('Shift ' + s.shift_number, el('div', {}, el('p', {class: 'mut', text: `Opened ${s.opened_at} by ${s.opened_by}`}),
+    el('table', {}, row('Sales so far', money(s.total)), row('Bills paid', s.bills), (s.methods || []).map(m => row('  ' + m.name, money(m.amount))), row('Cash that should be in the drawer', money(s.expected_cash)), row('Bills still open', s.pending_bills)),
+    el('div', {class: 'acts'}, el('button', {class: 'btn', text: 'Cash out', onclick: () => { close(); cashMove('out'); }}), el('button', {class: 'btn', text: 'Cash in', onclick: () => { close(); cashMove('in'); }}),
+      el('button', {class: 'btn pri big', style: 'grid-column:1/3', text: 'Close shift', onclick: () => { close(); closeShift(s); }}))));
+}
+function cashMove(kind) {
+  const a = el('input', {type: 'text', inputmode: 'decimal'}), why = el('input', {type: 'text', maxlength: 200, placeholder: kind === 'out' ? 'e.g. beli ais' : 'e.g. tambah duit kecil'});
+  modal(kind === 'out' ? 'Cash out of the drawer' : 'Cash into the drawer', el('div', {}, el('label', {text: 'Amount'}), a, el('label', {text: 'What for'}), why), [{label: 'Back'}, {label: 'Save', cls: 'pri', run: async () => {
+    const sen = toSen(a.value); if (isNaN(sen) || sen <= 0) throw new Error('Enter an amount');
+    await api('POST', '/api/till/shift/cash', {kind, amount: sen, reason: why.value}); toast('Recorded');
+  }}]);
+}
+function closeShift(s) {
+  const inputs = {}, total = el('b', {class: 'stat'}), diff = el('p', {'aria-live': 'polite'});
+  const coins = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00', style: 'max-width:120px;text-align:right'}), float = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00'});
+  const sum = () => B.notes.reduce((t, n) => t + n * (parseInt(inputs[n].value, 10) || 0), 0) + (toSen(coins.value || 0) || 0);
+  const draw = () => { const c = sum(), d = c - s.expected_cash; total.textContent = C() + money(c);
+    diff.textContent = d === 0 ? 'Cash matches the sales.' : `Cash is ${d > 0 ? 'OVER' : 'SHORT'} by ${C()}${money(Math.abs(d))}`; diff.style.color = d === 0 ? 'var(--ok)' : 'var(--bad)'; diff.style.fontWeight = 700; };
+  const rows = B.notes.map(n => el('tr', {}, el('td', {text: `${B.outlet.currency === 'MYR' ? 'RM' : ''} ${n / 100}`}), el('td', {text: 'x'}), el('td', {}, inputs[n] = el('input', {type: 'text', inputmode: 'numeric', placeholder: '0', style: 'max-width:120px;text-align:right', 'aria-label': `Number of ${n / 100} notes`, oninput: draw}))));
+  coins.oninput = draw;
+  const body = el('div', {}, s.pending_bills ? el('div', {class: 'note warn', text: `${s.pending_bills} bill(s) are still open (${C()}${money(s.pending_amount)}). They stay open for the next shift.`}) : null,
+    el('p', {text: 'Count the cash in the drawer:'}), el('table', {}, rows, el('tr', {}, el('td', {text: 'Coins'}), el('td', {}), el('td', {}, coins))),
+    el('div', {class: 'row', style: 'margin-top:10px'}, el('span', {class: 'grow', text: 'Counted'}), total), el('div', {class: 'row'}, el('span', {class: 'grow mut', text: 'Should be'}), el('span', {class: 'mut', text: C() + money(s.expected_cash)})), diff,
+    el('label', {text: 'Cash left in the drawer for the next shift'}), float);
+  draw();
+  modal('Close shift ' + s.shift_number, body, [{label: 'Back'}, {label: 'Close shift', cls: 'pri', run: async () => {
+    const den = {coins: toSen(coins.value || 0) || 0}; for (const n of B.notes) den[n] = parseInt(inputs[n].value, 10) || 0;
+    const cf = float.value.trim() ? toSen(float.value) : 0; if (isNaN(cf) || cf < 0) throw new Error('Check the cash left for the next shift');
+    const r = await api('POST', '/api/till/shift/close', {denominations: den, closing_float: cf});
+    B = await api('GET', '/api/till/bootstrap'); shiftPill();
+    const e = r.email, msg = !e ? 'E-mail report is switched off.' : e.status === 'pending' || e.status === 'sent' ? 'Report is being e-mailed to: ' + e.to : e.status === 'no_recipient' ? 'Report NOT e-mailed: no address is set (Settings > Report e-mails).' : 'Report NOT e-mailed: ' + (e.error || e.status);
+    modal('Shift closed', el('div', {}, el('div', {class: 'note ' + (e && (e.status === 'pending' || e.status === 'sent') ? '' : 'warn'), text: msg}), el('pre', {class: 'slip', style: 'max-height:55vh', text: r.text})));
+  }}]);
+}
+
+start();

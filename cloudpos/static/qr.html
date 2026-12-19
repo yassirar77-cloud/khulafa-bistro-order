@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order / Pesan</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+header{background:#0c2b28;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}header b{font-size:18px}
+main{padding:12px 12px 110px;max-width:640px;margin:auto}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;position:sticky;top:56px;background:var(--bg);z-index:4}
+.cats .btn{white-space:nowrap}.cats .btn[aria-pressed=true]{background:var(--ink);color:#fff}
+.it{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.qty{display:flex;align-items:center;gap:8px}.qty .btn{min-width:44px;font-size:20px}
+#cartbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px;display:none}
+#cartbar .btn{width:100%;max-width:616px;margin:auto;display:block}
+</style>
+</head>
+<body>
+<header><b id="shop">...</b><div id="tbl" class="small"></div></header>
+<main id="main"><p class="mut">Loading...</p></main>
+<div id="cartbar"><button class="btn pri big" id="cartbtn"></button></div>
+<script src="/static/common.js"></script>
+<script>
+'use strict';
+const token = location.pathname.split('/').pop(), main = document.getElementById('main');
+let M = null, cat = null, cart = [], ref = Math.random().toString(36).slice(2) + Date.now().toString(36), sending = false;
+const count = () => cart.reduce((s, l) => s + l.qty, 0);
+const total = () => cart.reduce((s, l) => s + l.qty * (l.item.price + l.addons.reduce((a, x) => a + x.price, 0)), 0);
+function bar() {
+  const b = document.getElementById('cartbar');
+  b.style.display = cart.length ? 'block' : 'none';
+  document.getElementById('cartbtn').textContent = `See order / Lihat pesanan (${count()}) - ${M.currency} ${money(total())}`;
+}
+function add(item) {
+  const groups = M.addon_groups.filter(g => item.addon_group_ids.includes(g.id));
+  if (!groups.length) { const hit = cart.find(l => l.item.id === item.id && !l.addons.length && !l.note); hit ? hit.qty++ : cart.push({item, qty: 1, addons: [], note: ''}); draw(); return; }
+  const note = el('input', {type: 'text', maxlength: 120, placeholder: 'cth. kurang manis'});
+  const body = el('div', {}, groups.map(g => el('div', {}, el('label', {text: g.name + (g.max_select ? ` (max ${g.max_select})` : '')}),
+    M.addons.filter(a => a.group_id === g.id).map(a => el('label', {class: 'chk'}, el('input', {type: 'checkbox', value: a.id, 'data-g': g.id}), a.name + (a.price ? ` (+${money(a.price)})` : ''))))), el('label', {text: 'Note / Nota'}), note);
+  modal(item.name, body, [{label: 'Back'}, {label: 'Add / Tambah', cls: 'pri', run: () => {
+    const ids = [...body.querySelectorAll('input:checked')].map(i => Number(i.value));
+    for (const g of groups) { const n = M.addons.filter(a => a.group_id === g.id && ids.includes(a.id)).length;
+      if (n < g.min_select) throw new Error(`${g.name}: choose at least ${g.min_select}`); if (g.max_select && n > g.max_select) throw new Error(`${g.name}: choose at most ${g.max_select}`); }
+    cart.push({item, qty: 1, addons: M.addons.filter(a => ids.includes(a.id)), note: note.value.trim()}); draw();
+  }}]);
+}
+function draw() {
+  const cats = M.categories.filter(c => M.items.some(i => i.category_id === c.id));
+  if (cat === null) cat = cats.length ? cats[0].id : 0;
+  const list = M.items.filter(i => cats.length ? i.category_id === cat : true);
+  main.replaceChildren(
+    M.aisha && M.ordering ? el('a', {class: 'btn pri big', href: M.aisha, style: 'display:block;text-align:center;text-decoration:none;margin-bottom:12px', text: 'Talk to Aisha / Cakap dengan Aisha'}) : null,
+    M.ordering ? null : el('div', {class: 'note warn', text: 'Ordering by phone is closed right now. Please order with our staff. / Sila pesan dengan staf kami.'}),
+    el('div', {class: 'cats'}, cats.map(c => el('button', {class: 'btn', 'aria-pressed': cat === c.id, text: c.name, onclick: () => { cat = c.id; draw(); window.scrollTo(0, 0); }}))),
+    list.map(i => { const n = cart.filter(l => l.item.id === i.id).reduce((s, l) => s + l.qty, 0);
+      return el('div', {class: 'it'}, el('div', {class: 'grow'}, el('b', {text: i.name}), el('div', {class: 'mut', text: i.sold_out ? 'Sold out / Habis' : `${M.currency} ${money(i.price)}`})),
+        n ? el('span', {class: 'pill ok', text: n}) : null, M.ordering && !i.sold_out ? el('button', {class: 'btn pri', text: '+', 'aria-label': 'Add ' + i.name, onclick: () => add(i)}) : null); }),
+    list.length ? null : el('p', {class: 'mut', text: 'No items.'}));
+  bar();
+}
+function review() {
+  const body = el('div', {});
+  const paint = () => body.replaceChildren(...cart.map((l, n) => el('div', {style: 'padding:10px 0;border-bottom:1px solid var(--line)'}, el('div', {class: 'row'}, el('b', {class: 'grow', text: l.item.name}),
+    el('div', {class: 'qty'}, el('button', {class: 'btn', text: '-', 'aria-label': 'Less', onclick: () => { l.qty--; if (l.qty < 1) cart.splice(n, 1); paint(); bar(); }}), el('b', {text: l.qty}),
+      el('button', {class: 'btn', text: '+', 'aria-label': 'More', onclick: () => { if (l.qty < 20) l.qty++; paint(); bar(); }}))),
+    l.addons.map(a => el('div', {class: 'small mut', text: '+ ' + a.name})), l.note ? el('div', {class: 'small', text: '** ' + l.note}) : null)),
+    el('p', {class: 'stat', style: 'text-align:right;margin-top:10px', text: `${M.currency} ${money(total())}`}),
+    M.service_charge_bp ? el('p', {class: 'mut small', style: 'text-align:right', text: 'Service charge / tax may be added on the bill.'}) : null,
+    cart.length ? null : el('p', {class: 'mut', text: 'Empty / Kosong'}));
+  paint();
+  modal(`Table / Meja ${M.table}`, body, [{label: 'Add more / Tambah'}, {label: 'Send order / Hantar', cls: 'pri', run: async () => {
+    if (!cart.length || sending) return false;
+    sending = true;
+    try {
+      const r = await api('POST', `/api/q/${token}/order`, {client_ref: ref, lines: cart.map(l => ({item_id: l.item.id, qty: l.qty, note: l.note, addon_ids: l.addons.map(a => a.id)}))});
+      cart = []; ref = Math.random().toString(36).slice(2) + Date.now().toString(36); draw();
+      modal('Thank you / Terima kasih', el('div', {}, el('p', {class: 'stat', style: 'color:var(--ok)', text: r.waiting_for_staff ? 'Order received' : 'Order sent to the kitchen'}),
+        el('p', {text: r.waiting_for_staff ? 'Our staff will confirm it shortly. / Staf kami akan sahkan sebentar lagi.' : 'Pesanan anda telah dihantar ke dapur.'}),
+        el('ul', {}, r.items.map(i => el('li', {text: `${i.qty} x ${i.name}`}))), el('p', {class: 'mut', text: 'Pay at the counter. / Bayar di kaunter.'})));
+    } finally { sending = false; }
+  }}]);
+}
+document.getElementById('cartbtn').onclick = review;
+api('GET', '/api/q/' + token).then(m => { M = m; document.getElementById('shop').textContent = m.outlet; document.getElementById('tbl').textContent = 'Table / Meja ' + m.table; document.title = m.outlet; draw(); })
+  .catch(e => main.replaceChildren(el('p', {class: 'note bad', text: e.message})));
+</script>
+</body>
+</html>
