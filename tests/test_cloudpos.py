@@ -720,6 +720,13 @@ def test_said_order_becomes_separate_lines_with_counts_bungkus_and_requests_and_
     assert heard("roti canai mee goreng") == [(1, "Roti Canai", False, ""), (1, "Mee Goreng", False, "")]
     assert heard("kuetiau goreng 2 roti kosong satu") == [(2, "Kuey Teow Goreng", False, ""), (1, "Roti Canai", False, "")]
     assert heard("mee goreng basah tak pedas satu") == [(1, "Mee Goreng", False, "basah tak pedas")]
+    # "tak nak sayur" is a request for that dish, even though Sayur is on the menu - never a dish of its own
+    s.post("/api/admin/items", {"name": "Sayur", "category_id": food, "price": 300})
+    s.post("/api/admin/items", {"name": "Maggi Goreng", "category_id": food, "price": 600})
+    assert heard("mi goreng tak nak sayur satu maggi goreng tak nak sayur satu") == [
+        (1, "Mee Goreng", False, "tak nak sayur"), (1, "Maggi Goreng", False, "tak nak sayur")]
+    assert heard("mee goreng tanpa sayur tak pedas 2 bungkus, sayur satu") == [
+        (2, "Mee Goreng", True, "tanpa sayur tak pedas"), (1, "Sayur", False, "")]
     # the phone's second guess fits the menu, so it is the one used
     assert heard("kucar goreng satu minggu ring 1", ["kuetiau goreng satu mi goreng 1"]) == [(1, "Kuey Teow Goreng", False, ""), (1, "Mee Goreng", False, "")]
     # a plain name is the plain dish, shown as a guess to check

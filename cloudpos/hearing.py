@@ -31,6 +31,10 @@ NOTE = {"kurang", "lebih", "tak", "tidak", "tanpa", "no", "less", "more", "extra
 NOTE_START = {"kurang", "lebih", "tak", "tidak", "tanpa", "no", "less", "more", "extra", "tambah", "taknak", "asing",
               "banjir", "garing", "kering", "pekat", "cair", "kaw", "potong"}
 
+# "tak nak sayur", "tanpa bawang", "kurang manis": the word after these is what to leave out or reduce,
+# even when it is also the name of a dish (Sayur, Telur, Ais ...) - it is never a dish of its own
+WITHOUT = {"tak", "tidak", "tanpa", "no", "jangan", "taknak", "takmau", "xnak", "kurang", "less", "without", "buang"}
+WITHOUT_HELP = {"nak", "mau", "mahu", "nk", "taruh", "letak", "boh", "bubuh", "pakai", "ada", "payah", "usah", "perlu", "want"}
 GENERIC = {"nasi", "air", "roti", "mee", "lauk", "kuih", "minuman", "makanan", "set"}
 
 # one spelling for words people (and phones) write in many ways; used for the menu and for what was said
@@ -129,7 +133,20 @@ def _parse(text: str, names) -> dict:
     # 1. tag every word: a menu item (longest match), a number, "bungkus", a request word, or something else
     seq: list[list] = []
     i = 0
+    count = lambda w: w in NUMBERS or w.isdigit()
+    alone = {w[0] for w, _ in names if len(w) == 1}     # a dish with a one-word name (Sayur) said after a request is a dish
     while i < len(toks):
+        if toks[i] in WITHOUT and any(x[0] in ("item", "phrase") for x in seq):
+            j = i + 1
+            while j < len(toks) and toks[j] in WITHOUT_HELP:
+                j += 1
+            if j < len(toks) and not count(toks[j]) and toks[j] not in AWAY:
+                j += 1                                   # the thing itself: sayur, bawang, manis, pedas ...
+                while j < len(toks) and toks[j] in NOTE and toks[j] not in WITHOUT and not count(toks[j]) and toks[j] not in alone:
+                    j += 1
+                seq.append(["note", " ".join(toks[i:j])])
+                i = j
+                continue
         hit = None
         for w, it in names:
             n = len(w)
