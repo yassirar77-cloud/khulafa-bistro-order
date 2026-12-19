@@ -831,3 +831,37 @@ def test_last_shift_of_the_month_sends_the_monthly_report_once(monkeypatch):
     monkeypatch.setattr(reports, "slot", fake)
     s.post("/api/till/shift/close", {"counted_cash": 0})
     assert sum("MONTHLY REPORT Nov 2026" in x for x in sent) == 1 and sum("SHIFT CLOSE" in x for x in sent) == 1
+
+
+def test_accounts_book_turns_payouts_into_vouchers_for_the_auditor():
+    import io
+    from openpyxl import load_workbook
+    s = Shop()
+    s.post("/api/admin/payees", {"name": "AYAM BERLIAN", "kind": "purchase", "account_code": "5-10000", "account_name": "Purchases"})
+    s.post("/api/admin/payees", {"name": "Gas", "kind": "purchase"})
+    assert s.get("/api/till/bootstrap")["payees"] == [{"name": "AYAM BERLIAN", "kind": "purchase"}, {"name": "Gas", "kind": "purchase"}]
+    s.post("/api/till/shift/open", {"opening_float": 10000})
+    a = s.table_order("T1", [{"item_id": s.nasi, "qty": 1}])                                               # 9.50
+    s.post(f"/api/till/orders/{a['id']}/pay", {"payments": [{"method_id": s.methods["QR Pay"], "amount": 950}]})
+    s.post("/api/till/shift/cash", {"kind": "bank", "amount": 125462, "reason": "pay to ayam berlain sdn", "category": "purchase"})   # spelling slip
+    s.post("/api/till/shift/cash", {"kind": "out", "amount": 46800, "reason": "PAY TO GAS", "category": "purchase"})
+    s.post("/api/till/shift/cash", {"kind": "out", "amount": 2000, "reason": "Hardware", "category": "other"})
+    month = s.get("/api/till/bootstrap")["shift"]["business_day"][:7]
+    b = s.get("/api/reports/accounts?month=" + month)
+    p = b["payments"]
+    assert [(x["pay_to"], x["from_code"], x["account_code"], x["check"]) for x in p] == [
+        ("AYAM BERLIAN", "1-51000", "5-10000", ""), ("Gas", "1-52000", "", "Supplier has no account code"),
+        ("cash transaction", "1-52000", "", "Supplier not in the list")]
+    assert b["to_check"] == 2 and b["total_paid"] == 174262 and p[0]["voucher"].endswith("-001") and b["receipts"] == []    # shift still open
+    s.post("/api/admin/payees", {"name": "Hardware", "kind": "other", "account_code": "6-20000"})          # added later: old entry now matches
+    s.post("/api/till/shift/close", {"counted_cash": 0})
+    b = s.get("/api/reports/accounts?month=" + month)
+    assert b["payments"][2]["pay_to"] == "Hardware" and b["to_check"] == 1
+    assert [(r["description"], r["to_code"], r["amount"]) for r in b["receipts"]] == [("Daily sales - QR Pay", "1-51000", 950)]
+    assert b["cash_differences"][0]["amount"] == 0 - (10000 - 46800 - 2000)                              # counted 0 against the drawer sum
+    r = client.get("/api/reports/accounts.xlsx?month=" + month, headers=s.h)
+    assert r.status_code == 200 and "accounts-" in r.headers["content-disposition"]
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Bank Payment", "Daily Sales", "Cash Over-Short", "Summary"]
+    rows = list(wb["Bank Payment"].iter_rows(values_only=True))
+    assert rows[0][:5] == ("Voucher No", "Date", "Account", "Account Name", "Pay To") and rows[1][4] == "AYAM BERLIAN" and rows[1][7] == 1254.62

@@ -29,10 +29,11 @@ SETTING_KEYS = {
     "default_tax_id": int, "default_station_id": int, "receipt_printer_id": int,
     "print_receipt_on_pay": bool, "print_bill_copies": int, "qr_ordering": bool, "qr_auto_accept": bool,
     "email_on_shift_close": bool, "require_cash_count": bool, "shift_times": str,
+    "acc_cash_in_hand": str, "acc_cash_at_bank": str, "acc_sales": str, "acc_other_expense": str,
 }
 DEFAULT_SETTINGS = {"rounding_5sen": True, "print_receipt_on_pay": True, "qr_ordering": True, "qr_auto_accept": True,
                     "email_on_shift_close": True, "require_cash_count": True, "service_charge_bp": 0,
-                    "shift_times": "07:00,19:00"}
+                    "shift_times": "07:00,19:00", "acc_cash_in_hand": "1-52000", "acc_cash_at_bank": "1-51000"}
 
 
 # ------------------------------------------------------------ sign-up / sign-in
@@ -339,12 +340,15 @@ RESOURCES: dict[str, dict] = {
                                    "sort": _int(0, 99)}},
     "platforms": {"model": m.DeliveryPlatform, "right": "settings.edit",
                   "fields": {"name": _str(60), "commission_bp": _int(0, 9000)}},
+    "payees": {"model": m.Payee, "right": "settings.edit", "order": "name",
+               "fields": {"name": _str(120), "kind": _enum("purchase", "staff", "other"),
+                          "account_code": _str(40, required=False), "account_name": _str(120, required=False)}},
     "report-emails": {"model": m.ReportEmail, "right": "settings.edit",
                       "fields": {"email": _email, "shift_close": _bool, "day_close": _bool}},
     "roles": {"model": m.Role, "right": "staff.edit", "fields": {"name": _str(60), "rights": _rights}},
 }
 UNIQUE_NAME = {"taxes", "categories", "items", "addon-groups", "sections", "tables", "stations", "printers",
-               "payment-methods", "platforms", "roles"}
+               "payment-methods", "platforms", "roles", "payees"}
 DEFAULTS = {"port": 9100, "paper_mm": 80, "cut": True, "seats": 4, "copies": 1, "conn": "lan", "kind": "cash",
             "shift_close": True, "day_close": True}
 
@@ -887,6 +891,21 @@ def month_report_email(month: str | None = None, c: Ctx = Depends(ctx), db: Sess
     c.need("reports.view")
     log = reports.email_month(db, c.outlet, _month(c, month), background=False)
     return {"status": log.status, "error": log.error, "to": log.to}
+
+
+@router.get("/api/reports/accounts")
+def accounts(month: str | None = None, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    c.need("reports.view")
+    return reports.accounts_book(db, c.outlet, _month(c, month))
+
+
+@router.get("/api/reports/accounts.xlsx")
+def accounts_xlsx(month: str | None = None, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    c.need("reports.view")
+    month = _month(c, month)
+    data = reports.accounts_xlsx(reports.accounts_book(db, c.outlet, month))
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{c.outlet.code}-accounts-{month}.xlsx"'})
 
 
 @router.get("/api/reports/email-log")

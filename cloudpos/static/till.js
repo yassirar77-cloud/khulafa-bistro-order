@@ -448,10 +448,12 @@ async function shiftMenu() {
 function payOut() {
   const pick = (opts) => { const box = el('div', {class: 'row', style: 'flex-wrap:wrap;gap:8px'}); let val = opts[0][0];
     const draw = () => box.replaceChildren(...opts.map(([v, t]) => el('button', {class: 'btn' + (v === val ? ' pri' : ''), type: 'button', text: t, 'aria-pressed': String(v === val), onclick: () => { val = v; draw(); }})));
-    draw(); return {box, get value() { return val; }}; };
+    draw(); return {box, get value() { return val; }, set(v) { val = v; draw(); }}; };
   const how = pick([['out', 'Cash from drawer'], ['bank', 'Online transfer']]), type = pick([['purchase', 'Supplier'], ['staff', 'Staff'], ['other', 'Other']]);
-  const a = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00'}), why = el('input', {type: 'text', maxlength: 200, placeholder: 'e.g. Pay to gas / Advance to Taj'});
-  modal('Pay out', el('div', {}, el('label', {text: 'Paid by'}), how.box, el('label', {text: 'Kind of expense'}), type.box, el('label', {text: 'Paid to / what for'}), why, el('label', {text: 'Amount'}), a,
+  const a = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00'}), why = el('input', {type: 'text', maxlength: 200, placeholder: 'e.g. Pay to gas / Advance to Taj', list: 'payees', autocomplete: 'off'});
+  const names = el('datalist', {id: 'payees'}, (B.payees || []).map(p => el('option', {value: p.name})));
+  why.oninput = () => { const p = (B.payees || []).find(x => x.name.toLowerCase() === why.value.trim().toLowerCase()); if (p) type.set(p.kind); };
+  modal('Pay out', el('div', {}, el('label', {text: 'Paid by'}), how.box, el('label', {text: 'Kind of expense'}), type.box, el('label', {text: 'Paid to / what for'}), why, names, el('label', {text: 'Amount'}), a,
     el('p', {class: 'mut small', text: 'Online transfer is not taken from the drawer cash. Both kinds show on the shift and monthly report.'})), [{label: 'Back'}, {label: 'Save', cls: 'pri', run: async () => {
     const sen = toSen(a.value); if (isNaN(sen) || sen <= 0) throw new Error('Enter an amount');
     await api('POST', '/api/till/shift/cash', {kind: how.value, category: type.value, amount: sen, reason: why.value}); toast(how.value === 'bank' ? 'Online payment recorded' : 'Cash pay-out recorded');

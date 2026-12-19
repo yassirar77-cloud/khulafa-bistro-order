@@ -2,7 +2,10 @@
 so a report always adds up to the money in the drawer and in the bank."""
 from __future__ import annotations
 
+import difflib
 import html as html_mod
+import io
+import re
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
@@ -499,3 +502,118 @@ def email_month(db: Session, outlet: m.Outlet, month: str, background: bool = Tr
     r = month_report(db, outlet, month)
     return email_report(db, outlet, "month", int(month.replace("-", "")), r, f'MONTHLY REPORT {r["month_name"]}',
                         background=background, text=month_text(r), html=month_html(r))
+
+
+# ------------------------------------------------------------ accounting book (for the auditor's software)
+
+_DROP = {"PAY", "TO", "LP", "OT", "ADVANCE", "ADD", "SALARY", "BAL", "SDN", "BHD", "FOR", "THE", "AND", "ENTERPRISE", "ENTERPRISES"}
+
+
+def _tokens(text: str) -> list[str]:
+    return [w for w in re.sub(r"[^A-Z0-9]+", " ", (text or "").upper()).split() if w not in _DROP and len(w) > 1]
+
+
+def match_payee(reason: str, payees: list) -> object | None:
+    """Find the supplier a cashier meant, even when typed differently ('pay to ayam berlain sdn' -> AYAM BERLIAN).
+    Every word of the payee's name must be in what was typed (small spelling slips allowed); the longest name wins."""
+    said = _tokens(reason)
+    best = None
+    for p in payees:
+        want = _tokens(p.name)
+        if want and all(any(w == x or (len(w) >= 4 and difflib.SequenceMatcher(None, w, x).ratio() >= 0.8) for x in said) for w in want):
+            if best is None or len(want) > len(_tokens(best.name)):
+                best = p
+    return best
+
+
+def accounts_book(db: Session, outlet: m.Outlet, month: str) -> dict:
+    """Every pay-out of the month as a payment voucher, and every day's sales as receipts, with account codes."""
+    first = datetime.strptime(month + "-01", "%Y-%m-%d")
+    off = timedelta(minutes=outlet.tz_offset_min or 0)
+    st = outlet.settings or {}
+    hand, bank = st.get("acc_cash_in_hand", "1-52000"), st.get("acc_cash_at_bank", "1-51000")
+    shifts = [sh for sh in db.scalars(select(m.Shift).where(m.Shift.outlet_id == outlet.id, m.Shift.opened_at >= first - off - timedelta(days=2),
+                                                            m.Shift.opened_at < first + timedelta(days=33) - off).order_by(m.Shift.id))
+              if (sh.summary or {}).get("business_day", slot(outlet, sh.opened_at)["business_day"]).startswith(month)]
+    day_of = {sh.id: (sh.summary or {}).get("business_day") or slot(outlet, sh.opened_at)["business_day"] for sh in shifts}
+    payees = list(db.scalars(select(m.Payee).where(m.Payee.outlet_id == outlet.id, m.Payee.active.is_(True))))
+    payments, n = [], 0
+    moves = list(db.scalars(select(m.CashMove).where(m.CashMove.shift_id.in_(list(day_of) or [0]), m.CashMove.kind.in_(("out", "bank")))
+                            .order_by(m.CashMove.id)))
+    for mv in moves:
+        n += 1
+        p = match_payee(mv.reason, payees)
+        code = (p.account_code if p else "") or (st.get("acc_other_expense", "") if (mv.category or "other") == "other" else "")
+        payments.append({
+            "voucher": f"PV{month[2:4]}{month[5:7]}-{n:03d}", "date": day_of[mv.shift_id],
+            "from_code": hand if mv.kind == "out" else bank, "from_name": "Cash in hand" if mv.kind == "out" else "Cash at bank",
+            "pay_to": p.name if p else ("cash transaction" if mv.kind == "out" else "online transaction"),
+            "account_code": code, "account_name": (p.account_name if p else "") or EXPENSE_TYPES.get(mv.category or "", "Other expense"),
+            "amount": mv.amount, "memo": mv.reason, "by": mv.by,
+            "check": "" if p and code else ("Supplier not in the list" if not p else "Supplier has no account code")})
+    receipts = []
+    by_day: dict = {}
+    for sh in shifts:
+        if not sh.closed_at:
+            continue
+        for r in (sh.summary or {}).get("methods", []):
+            row = by_day.setdefault((day_of[sh.id], r["name"]), {"kind": r.get("kind", ""), "amount": 0})
+            row["amount"] += r["amount"]
+    for i, ((day, name), row) in enumerate(sorted(by_day.items()), 1):
+        cash = row["kind"] == "cash"
+        receipts.append({"voucher": f"OR{month[2:4]}{month[5:7]}-{i:03d}", "date": day, "to_code": hand if cash else bank,
+                         "to_name": "Cash in hand" if cash else "Cash at bank", "account_code": st.get("acc_sales", ""),
+                         "description": f"Daily sales - {name}", "amount": row["amount"]})
+    diffs = [{"date": day_of[sh.id], "shift": (sh.summary or {}).get("period") or str(sh.number), "by": sh.closed_by,
+              "amount": (sh.summary or {}).get("difference") or 0} for sh in shifts if sh.closed_at and (sh.summary or {}).get("difference")]
+    return {"outlet": outlet.name, "month": month, "month_name": first.strftime("%b %Y"), "payments": payments, "receipts": receipts,
+            "cash_differences": diffs, "to_check": sum(1 for x in payments if x["check"]),
+            "total_paid": sum(x["amount"] for x in payments), "total_received": sum(x["amount"] for x in receipts),
+            "open_shifts": sum(1 for sh in shifts if not sh.closed_at)}
+
+
+def accounts_xlsx(book: dict) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    bold, warn = Font(bold=True), PatternFill("solid", fgColor="FDE68A")
+
+    def sheet(ws, title, head, rows, widths):
+        ws.title = title
+        ws.append(head)
+        for c in ws[1]:
+            c.font = bold
+        for r in rows:
+            ws.append(r)
+        for i, w in enumerate(widths):
+            ws.column_dimensions[chr(65 + i)].width = w
+        ws.freeze_panes = "A2"
+    day = lambda d: datetime.strptime(d, "%Y-%m-%d")                                  # noqa: E731
+    ws = wb.active
+    sheet(ws, "Bank Payment", ["Voucher No", "Date", "Account", "Account Name", "Pay To", "Line Account", "Line Name", "Amount", "Memo",
+                               "Journal Memo", "Keyed By", "Check"],
+          [[p["voucher"], day(p["date"]), p["from_code"], p["from_name"], p["pay_to"], p["account_code"], p["account_name"], p["amount"] / 100,
+            p["memo"], f'Payment: {p["pay_to"]}', p["by"], p["check"]] for p in book["payments"]], [13, 12, 10, 14, 30, 13, 26, 12, 34, 34, 12, 28])
+    for row in ws.iter_rows(min_row=2):
+        row[1].number_format, row[7].number_format = "DD/MM/YYYY", "#,##0.00"
+        if row[11].value:
+            for c in row:
+                c.fill = warn
+    ws = wb.create_sheet()
+    sheet(ws, "Daily Sales", ["Receipt No", "Date", "Deposit To", "Deposit To Name", "Description", "Sales Account", "Amount"],
+          [[r["voucher"], day(r["date"]), r["to_code"], r["to_name"], r["description"], r["account_code"], r["amount"] / 100] for r in book["receipts"]],
+          [13, 12, 11, 16, 30, 14, 12])
+    for row in ws.iter_rows(min_row=2):
+        row[1].number_format, row[6].number_format = "DD/MM/YYYY", "#,##0.00"
+    ws = wb.create_sheet()
+    sheet(ws, "Cash Over-Short", ["Date", "Shift", "Closed By", "Amount (+ over / - short)"],
+          [[day(d["date"]), d["shift"], d["by"], d["amount"] / 100] for d in book["cash_differences"]], [12, 12, 16, 24])
+    for row in ws.iter_rows(min_row=2):
+        row[0].number_format, row[3].number_format = "DD/MM/YYYY", "#,##0.00"
+    ws = wb.create_sheet()
+    sheet(ws, "Summary", ["", ""], [["Outlet", book["outlet"]], ["Month", book["month_name"]], ["Total received (sales)", book["total_received"] / 100],
+                                    ["Total paid out", book["total_paid"] / 100], ["Net", (book["total_received"] - book["total_paid"]) / 100],
+                                    ["Payment lines to check", book["to_check"]]], [28, 26])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()

@@ -211,6 +211,18 @@ class DeliveryPlatform(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class Payee(Base):
+    """A supplier or other party the shop pays, with the account code the auditor's software uses for it."""
+    __tablename__ = "cp_payee"
+    id: Mapped[int] = PK()
+    outlet_id: Mapped[int] = OUTLET()
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(12), default="purchase")    # purchase | staff | other
+    account_code: Mapped[str] = mapped_column(String(40), default="")
+    account_name: Mapped[str] = mapped_column(String(120), default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class ReportEmail(Base):
     __tablename__ = "cp_report_email"
     id: Mapped[int] = PK()

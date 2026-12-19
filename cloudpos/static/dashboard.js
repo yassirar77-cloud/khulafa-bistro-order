@@ -9,10 +9,10 @@ const NAV = [
   ['Menu', [['taxes', 'Taxes'], ['categories', 'Categories'], ['items', 'Items'], ['addon-groups', 'Add-on groups'], ['addons', 'Add-ons']]],
   ['Floor', [['tables', 'Tables & QR'], ['sections', 'Sections']]],
   ['Kitchen', [['stations', 'Kitchen stations']]],
-  ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['monthreport', 'Monthly report'], ['shiftclose', 'Shift closing report'],
+  ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['monthreport', 'Monthly report'], ['accounts', 'Accounts for auditor'], ['shiftclose', 'Shift closing report'],
     ['dayclose', 'Day close report'], ['platformrep', 'Delivery platforms'], ['activity', 'Activity log']]],
   ['Settings', [['till', 'Till settings'], ['printers', 'Printer settings'], ['payment-methods', 'Payment methods'],
-    ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders']]],
+    ['payees', 'Suppliers & payees'], ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders']]],
   ['People', [['staff', 'Staff'], ['roles', 'Roles & rights']]],
   ['Help', [['manual', 'User manual'], ['download', 'Download the app']]],
 ];
@@ -49,6 +49,9 @@ const LISTS = {
     fields: [{k: 'name', label: 'Name'}, {k: 'kind', label: 'Kind', type: 'select', options: [['cash', 'Cash'], ['qr', 'QR / DuitNow'], ['card', 'Card'], ['ewallet', 'E-wallet'], ['platform', 'Delivery platform'], ['other', 'Other']]},
       {k: 'sort', label: 'Order on screen', type: 'int', def: 0}]},
   platforms: {title: 'Delivery platforms', one: 'platform', fields: [{k: 'name', label: 'Name'}, {k: 'commission_bp', label: 'Commission %', type: 'pct', def: 0}]},
+  payees: {title: 'Suppliers & payees', one: 'supplier', hint: 'Everyone the shop pays: suppliers, gas, staff advance. The cashier picks the name at the till (Shift > Pay out). Give each one the account code from your accounting software, and the Accounts for auditor file fills it in by itself.',
+    fields: [{k: 'name', label: 'Name (same as in your accounting software)'}, {k: 'kind', label: 'Kind', type: 'select', options: [['purchase', 'Supplier / purchase'], ['staff', 'Staff (advance, salary)'], ['other', 'Other expense']], def: 'purchase'},
+      {k: 'account_code', label: 'Account code', optional: true, hint: 'e.g. 5-10000. Ask your auditor.'}, {k: 'account_name', label: 'Account name', optional: true, list: false}]},
   'report-emails': {title: 'Report e-mails', one: 'e-mail address', hint: 'These addresses receive the report automatically every time a shift is closed (for example 7 am and 7 pm), and the day and monthly reports. If the list is empty, reports go to the owner\'s sign-in e-mail.',
     fields: [{k: 'email', label: 'E-mail address', type: 'email'}, {k: 'shift_close', label: 'Shift close report', type: 'bool', def: true}, {k: 'day_close', label: 'Day close and monthly report', type: 'bool', def: true}]},
 };
@@ -495,6 +498,7 @@ PAGES.till = async main => {
       const st = {};
       for (const k of ['receipt_title', 'receipt_header', 'receipt_footer', 'tax_reg_no']) st[k] = f[k].value;
       st.shift_times = f.shift_times.value.trim() || 'off';
+      for (const k of ['acc_cash_in_hand', 'acc_cash_at_bank', 'acc_sales', 'acc_other_expense']) st[k] = f[k].value.trim();
       for (const k of ['tax_inclusive', 'rounding_5sen', 'service_on_takeaway', 'print_receipt_on_pay', 'qr_ordering', 'qr_auto_accept', 'email_on_shift_close', 'require_cash_count']) st[k] = f[k].checked;
       st.default_tax_id = f.default_tax_id.value || null;
       st.service_charge_bp = Math.round(Number(f.sc.value || 0) * 100);
@@ -510,6 +514,7 @@ PAGES.till = async main => {
       el('div', {class: 'card'}, el('h2', {text: 'Tax and charges'}), el('label', {text: 'Tax on everything (an item can have its own)'}), f.default_tax_id,
         chk('tax_inclusive', 'Menu prices already include the tax'), el('label', {text: 'Service charge %'}), f.sc, chk('service_on_takeaway', 'Service charge also on takeaway and delivery'),
         chk('rounding_5sen', 'Round the bill to the nearest 5 sen')),
+      el('div', {class: 'card'}, el('h2', {text: 'Account codes (for the auditor file)'}), text('acc_cash_in_hand', 'Cash in hand', s.acc_cash_in_hand), text('acc_cash_at_bank', 'Cash at bank', s.acc_cash_at_bank), text('acc_sales', 'Sales (income)', s.acc_sales), text('acc_other_expense', 'Other expenses', s.acc_other_expense)),
       el('div', {class: 'card'}, el('h2', {text: 'Ordering and closing'}), chk('qr_ordering', 'Customers can order from the table QR code'),
         chk('qr_auto_accept', 'QR orders go straight to the kitchen', 'Off: the order waits on the till until staff press Accept.'),
         text('shift_times', 'Shift change times (24-hour clock)', s.shift_times === 'off' ? '' : s.shift_times),
@@ -549,6 +554,35 @@ function periodPage(main, title, kind) {
     el('div', {class: 'row noprint', style: 'margin-bottom:12px'}, el('div', {}, a), b ? el('span', {text: 'to'}) : null, b ? el('div', {}, b) : null, el('button', {class: 'btn pri', text: 'Show', onclick: run})), out);
   return run();
 }
+PAGES.accounts = main => {
+  const today = new Date(Date.now() + ME.outlet.tz_offset_min * 60000).toISOString().slice(0, 7);
+  const a = el('input', {type: 'month', value: today, 'aria-label': 'Month'}), out = el('div', {});
+  const tbl = (head, rows) => el('div', {class: 'card tablewrap', style: 'padding:4px 8px;margin-bottom:12px'}, el('table', {}, el('thead', {}, el('tr', {}, head.map(t => el('th', {text: t})))), el('tbody', {}, rows)));
+  const dmy = d => d.split('-').reverse().join('/');
+  const run = async () => {
+    try {
+      const r = await api('GET', '/api/reports/accounts?month=' + a.value);
+      out.replaceChildren(el('div', {class: 'grid g4 tiles', style: 'margin-bottom:12px'}, tile('Received (sales)', money(r.total_received)), tile('Paid out', money(r.total_paid)), tile('Payment vouchers', r.payments.length), tile('Lines to check', r.to_check)),
+        r.to_check ? el('div', {class: 'note warn', text: `${r.to_check} payment(s) could not be matched to a supplier with an account code. Add the supplier under Settings > Suppliers & payees (with its account code) and press Show again: old entries are matched too.`}) : null,
+        r.open_shifts ? el('div', {class: 'note', text: 'A shift is still open: its sales are added after it is closed. Its pay-outs are already listed.'}) : null,
+        el('h2', {text: 'Payments (cash and online)'}),
+        r.payments.length ? tbl(['Voucher', 'Date', 'Paid from', 'Pay to', 'Account', 'Memo', 'Amount', ''], r.payments.map(p => el('tr', {}, el('td', {text: p.voucher}), el('td', {text: dmy(p.date)}), el('td', {text: p.from_name}), el('td', {text: p.pay_to}),
+          el('td', {text: p.account_code || '-'}), el('td', {text: p.memo}), el('td', {class: 'num', text: money(p.amount)}), el('td', {}, p.check ? el('span', {class: 'pill bad', text: p.check}) : el('span', {class: 'pill ok', text: 'OK'}))))) : el('p', {class: 'mut', text: 'No pay-outs keyed in this month.'}),
+        el('h2', {text: 'Daily sales received'}),
+        r.receipts.length ? tbl(['Receipt', 'Date', 'Deposit to', 'Description', 'Amount'], r.receipts.map(p => el('tr', {}, el('td', {text: p.voucher}), el('td', {text: dmy(p.date)}), el('td', {text: p.to_name}), el('td', {text: p.description}), el('td', {class: 'num', text: money(p.amount)})))) : el('p', {class: 'mut', text: 'No closed shift this month yet.'}));
+    } catch (e) { out.replaceChildren(el('p', {class: 'note bad', text: e.message})); }
+  };
+  const dl = async () => { try {
+    const res = await fetch('/api/reports/accounts.xlsx?month=' + a.value, {headers: {Authorization: 'Bearer ' + Auth.token, 'X-Outlet': Auth.outlet}});
+    if (!res.ok) throw new Error('Could not make the file. Try again.');
+    const url = URL.createObjectURL(await res.blob()), link = el('a', {href: url, download: `accounts-${a.value}.xlsx`});
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast(e.message, true); } };
+  main.replaceChildren(head('Accounts for auditor', 'Every pay-out becomes a payment voucher with the supplier and account code, and every day of sales a receipt. Nobody has to key it in again: download the Excel file and give it to your auditor or import it into your accounting software.',
+    el('button', {class: 'btn pri', text: 'Download Excel', onclick: dl})),
+    el('div', {class: 'row', style: 'margin-bottom:12px'}, el('div', {}, a), el('button', {class: 'btn', text: 'Show', onclick: run})), out);
+  return run();
+};
 PAGES.sales = main => periodPage(main, 'Sales report', 'range');
 PAGES.monthly = main => periodPage(main, 'Monthly summary', 'month');
 PAGES.monthreport = main => {

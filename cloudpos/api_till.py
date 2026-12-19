@@ -61,6 +61,7 @@ def bootstrap(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
         "tables": [{"id": t.id, "name": t.name, "section_id": t.section_id, "seats": t.seats} for t in rows(m.DiningTable)],
         "payment_methods": [{"id": p.id, "name": p.name, "kind": p.kind} for p in rows(m.PaymentMethod, m.PaymentMethod.sort)],
         "platforms": [{"id": p.id, "name": p.name} for p in rows(m.DeliveryPlatform)],
+        "payees": [{"name": p.name, "kind": p.kind} for p in rows(m.Payee, m.Payee.name)],
         "shift": _shift_now(o, sh) if sh else None,
         "notes": reports.NOTES,
     }
