@@ -43,8 +43,11 @@ const Auth = {
   key: 'mejapos.token',
   get token() { return localStorage.getItem(this.key) || ''; },
   set token(v) { v ? localStorage.setItem(this.key, v) : localStorage.removeItem(this.key); },
-  get outlet() { return localStorage.getItem('mejapos.outlet') || ''; },
-  set outlet(v) { v ? localStorage.setItem('mejapos.outlet', v) : localStorage.removeItem('mejapos.outlet'); },
+  // Each browser tab keeps its own outlet, so switching outlet in one tab never changes another tab.
+  get outlet() { return sessionStorage.getItem('mejapos.outlet') || localStorage.getItem('mejapos.outlet') || ''; },
+  set outlet(v) {
+    for (const st of [sessionStorage, localStorage]) v ? st.setItem('mejapos.outlet', v) : st.removeItem('mejapos.outlet');
+  },
   onExpired: null,
 };
 async function api(method, url, body) {

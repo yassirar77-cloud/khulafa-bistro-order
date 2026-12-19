@@ -494,6 +494,19 @@ def _set_pin(db: Session, staff: m.Staff, pin: str) -> None:
     staff.pin_hash, staff.pin_lookup = hash_password(pin), look
 
 
+def _staff_role(db: Session, c: Ctx, role_id) -> int | None:
+    if not role_id:
+        return None
+    try:
+        rid = int(role_id)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Pick a role")
+    role = db.scalar(select(m.Role).where(m.Role.id == rid, m.Role.outlet_id == c.outlet.id))
+    if not role:   # the screen was showing another outlet: save nothing rather than put the person in the wrong shop
+        raise HTTPException(409, f"This screen is out of date (the outlet is now {c.outlet.name}). Reload the page and try again.")
+    return role.id
+
+
 @router.post("/api/people/staff")
 def staff_save(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     c.need("staff.edit")
@@ -511,7 +524,7 @@ def staff_save(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depe
         if not staff.name:
             raise HTTPException(422, "Enter the staff name")
     if "role_id" in body:
-        staff.role_id = _fk(m.Role, nullable=False)(body["role_id"], db=db, outlet_id=c.outlet.id) if body["role_id"] else None
+        staff.role_id = _staff_role(db, c, body["role_id"])
     if body.get("pin"):
         _set_pin(db, staff, body["pin"])
     db.add(staff)

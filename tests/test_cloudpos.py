@@ -689,3 +689,15 @@ def test_a_second_outlet_on_bistros_menu_does_not_hide_the_bistro_outlet_from_th
     bistro = {o["name"]: o for o in r if o["shop"] == "bistro"}
     assert set(bistro) == {"Nasi kandar khulafa du", "Khulafa bistro"} and not any(o["new"] for o in bistro.values())
     assert bistro["Khulafa bistro"]["added"] == bistro["Khulafa bistro"]["total"] and bistro["Nasi kandar khulafa du"]["added"] == 0
+
+
+def test_staff_role_from_another_outlet_is_refused_cleanly_not_a_server_error():
+    s = Shop()
+    r = client.post("/api/admin/outlets", json={"name": "Sek 6", "pin": "482916"}, headers=s.h)
+    h6 = {**s.h, "X-Outlet": str(r.json()["id"])}
+    role6 = [x for x in client.get("/api/admin/roles", headers=h6).json() if x["name"] == "Cashier"][0]
+    bad = client.post("/api/people/staff", json={"name": "Mahathir", "role_id": role6["id"], "pin": "739215"}, headers=s.h)
+    assert bad.status_code == 409 and "Reload" in bad.json()["detail"]
+    good = client.post("/api/people/staff", json={"name": "Mahathir", "role_id": role6["id"], "pin": "739215"}, headers=h6)
+    assert good.status_code == 200
+    assert client.post("/api/till/login", json={"outlet_code": r.json()["code"], "pin": "739215"}).status_code == 200

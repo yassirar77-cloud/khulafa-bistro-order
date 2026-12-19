@@ -9,7 +9,6 @@ const C = () => B.outlet.currency + ' ';
 // ------------------------------------------------------------ sign in
 function renderLogin() {
   clearInterval(poller);
-  Auth.outlet = '';
   let pin = '';
   const code = el('input', {type: 'text', value: localStorage.getItem('mejapos.code') || '', maxlength: 8, autocapitalize: 'characters', style: 'text-transform:uppercase;text-align:center;font-size:20px;letter-spacing:.1em', 'aria-label': 'Outlet code'});
   const dots = el('div', {class: 'stat', style: 'text-align:center;min-height:38px;letter-spacing:.3em', 'aria-live': 'polite'});
