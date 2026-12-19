@@ -478,6 +478,28 @@ def test_dashboard_and_sales_report():
     assert client.get("/api/tables/%d/qr.svg" % s.tables["T1"]["id"], headers=s.h).text.startswith("<?xml")
 
 
+def test_dashboard_home_figures():
+    s = Shop()
+    s.post("/api/till/shift/open", {})
+    a = s.table_order("T1", [{"item_id": s.nasi, "qty": 2}])
+    s.post(f"/api/till/orders/{a['id']}/pay", {"payments": [{"method_id": s.methods["Cash"], "amount": 1900}]})
+    assert s.get("/api/dashboard")["setup"] == {"categories": 2, "items": 3, "tables": len(s.tables), "printers": 3, "tablets": 1, "staff": 1}
+    t = s.get("/api/dashboard/sales?period=today")
+    assert t["total"] == 1900 and t["bills"] == 1 and t["average_bill"] == 1900 and t["prev_total"] == 0 and t["days"] == 1
+    assert sum(h["amount"] for h in t["hours"]) == 1900 and sum(h["bills"] for h in t["hours"]) == 1
+    assert t["top_items"][0]["name"] == "Nasi Goreng Ayam" and t["methods"][0]["name"] == "Cash"
+    assert s.get("/api/dashboard/sales?period=yesterday")["total"] == 0
+    week = s.get("/api/dashboard/sales?period=7d")
+    assert week["total"] == 1900 and week["days"] == 7 and week["average_day"] == 1900 // 7
+    assert s.get("/api/dashboard/sales?period=month")["total"] == 1900
+    assert s.get("/api/dashboard/sales?period=last_month")["total"] == 0
+    day = t["date_from"]
+    assert s.get(f"/api/dashboard/sales?period=custom&date_from={day}&date_to={day}")["total"] == 1900
+    assert client.get("/api/dashboard/sales?period=nonsense", headers=s.h).status_code == 422
+    other = Shop()
+    assert other.get("/api/dashboard/sales?period=today")["total"] == 0
+
+
 def test_pages_are_served():
     for path in ("/", "/till", "/manual", "/q/abc", "/healthz"):
         assert client.get(path).status_code == 200, path

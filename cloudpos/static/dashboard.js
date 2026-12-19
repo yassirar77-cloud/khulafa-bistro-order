@@ -246,36 +246,146 @@ function figureTable(title, rows, cur) {
     el('td', {class: 'num mut', text: r.qty}), el('td', {class: 'num', text: money(r.amount)})))));
 }
 
+const DASH = {filter: 'all', period: 'today', from: '', to: '', sales: null, salesAt: 0};
+const PERIODS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['month', 'This month'], ['last_month', 'Last month'], ['custom', 'Choose dates']];
+const TYPE_NAME = {dine_in: 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery'};
+const LONG_WAIT_S = 3600;
+const chip = (label, on, run) => el('button', {class: 'chip', 'aria-pressed': on ? 'true' : 'false', text: label, onclick: run});
+const kpi = (label, value, sub, onclick) => el(onclick ? 'button' : 'div', {class: 'kpi' + (onclick ? ' tap' : ''), onclick},
+  el('div', {class: 'lbl', text: label}), el('div', {class: 'stat', text: value}), sub ? el('div', {class: 'mut small', text: sub}) : null);
+const section = (title, sub, ...right) => el('div', {class: 'row sec'}, el('div', {class: 'grow'}, el('h2', {text: title}), sub ? el('div', {class: 'mut small', text: sub}) : null), right);
+
+function hourChart(hours, cur) {
+  const used = hours.filter(h => h.bills);
+  if (!used.length) return el('p', {class: 'mut', style: 'margin:0', text: 'No paid bills in this period yet.'});
+  let a = Math.min(...used.map(h => h.hour)), b = Math.max(...used.map(h => h.hour));
+  while (b - a < 7) { if (a > 0) a--; if (b - a < 7 && b < 23) b++; }
+  const rows = hours.slice(a, b + 1), max = Math.max(...rows.map(h => h.amount), 1), peak = rows.find(h => h.amount === max);
+  const hh = h => String(h).padStart(2, '0') + ':00';
+  const say = h => `${hh(h.hour)} to ${hh((h.hour + 1) % 24)}: ${h.bills} bill(s), ${cur} ${money(h.amount)}`;
+  const tip = el('div', {class: 'mut small', 'aria-live': 'polite', text: 'Busiest hour - ' + say(peak)});
+  const show = h => { tip.textContent = say(h); };
+  return el('div', {},
+    el('div', {class: 'hours', role: 'img', 'aria-label': 'Sales for each hour of the day. Busiest hour - ' + say(peak)}, rows.map(h =>
+      el('button', {class: 'hcol', title: say(h), 'aria-label': say(h), onmouseenter: () => show(h), onfocus: () => show(h), onclick: () => show(h)},
+        el('span', {class: 'hval', text: h === peak ? money(h.amount) : ''}),
+        el('span', {class: 'hbar', style: `height:${h.amount ? Math.max(3, Math.round(h.amount / max * 86)) : 0}%`}),
+        el('span', {class: 'hlbl', text: (h.hour - a) % 2 === 0 ? String(h.hour).padStart(2, '0') : ''})))),
+    tip,
+    el('details', {style: 'margin-top:8px'}, el('summary', {class: 'small', text: 'Show as a table'}),
+      el('table', {}, el('tr', {}, el('th', {text: 'Hour'}), el('th', {class: 'num', text: 'Bills'}), el('th', {class: 'num', text: cur})),
+        used.map(h => el('tr', {}, el('td', {text: hh(h.hour)}), el('td', {class: 'num', text: h.bills}), el('td', {class: 'num', text: money(h.amount)}))))));
+}
+
 PAGES.dashboard = async main => {
-  const draw = async () => {
-    const d = await api('GET', '/api/dashboard');
-    if (page !== 'dashboard') return;
-    const kids = [head('Dashboard', ME.outlet.name + ' - updates by itself every 15 seconds')];
+  const cur = ME.outlet.currency;
+  let live = null;
+  const loadSales = async force => {
+    if (!ME.rights.includes('reports.view')) return;
+    if (DASH.period === 'custom' && !(DASH.from && DASH.to)) { DASH.sales = null; return; }
+    if (!force && DASH.sales && Date.now() - DASH.salesAt < 60000) return;
+    const q = DASH.period === 'custom' ? `&date_from=${DASH.from}&date_to=${DASH.to}` : '';
+    DASH.sales = await api('GET', `/api/dashboard/sales?period=${DASH.period}${q}`);
+    DASH.salesAt = Date.now();
+  };
+  const paint = () => {
+    if (page !== 'dashboard' || !live) return;
+    const d = live, s = DASH.sales, open = d.open;
+    const hour = new Date().getHours();
+    const kids = [head((hour < 12 ? 'Good morning, ' : hour < 18 ? 'Good afternoon, ' : 'Good evening, ') + ME.who,
+      `${ME.outlet.name} - ${d.shift ? 'shift ' + d.shift.number + ' is open' : 'no shift open'}`)];
+    kids.push(el('div', {class: 'quick'}, el('a', {class: 'btn pri', href: '/till', text: 'Open the till'}),
+      [['items', 'Menu items'], ['tables', 'Tables & QR'], ['printers', 'Printers'], ['staff', 'Staff'], ['sales', 'Sales report']]
+        .map(([id, label]) => el('button', {class: 'btn', text: label, onclick: () => go(id)}))));
     if (d.print_problems) kids.push(el('div', {class: 'note bad', role: 'alert'}, el('b', {text: `${d.print_problems} ticket(s) did not print. `}),
       el('button', {class: 'btn sm', text: 'See printing problems', onclick: () => go('printers')})));
     if (!d.devices_online) kids.push(el('div', {class: 'note warn'}, 'No tablet with the MejaPOS app is connected, so nothing can print. ',
       el('button', {class: 'btn sm', text: 'Printer settings', onclick: () => go('printers')})));
     if (!d.shift) kids.push(el('div', {class: 'note warn', text: 'No shift is open. Open the shift at the till before taking payment.'}));
-    kids.push(el('div', {class: 'grid g4 tiles'}, tile('Running bills', d.open.length), tile('Bill printed, unpaid', d.billed_unpaid),
-      tile('Longest wait', waitText(d.longest_wait_s)), tile('Average wait', waitText(d.average_wait_s)),
-      d.today ? tile('Sales today (paid)', ME.outlet.currency + ' ' + money(d.today.total)) : null, d.today ? tile('Bills paid today', d.today.bills) : null));
-    kids.push(el('h3', {text: 'Running bills'}));
-    kids.push(d.open.length ? el('div', {class: 'bills'}, d.open.map(o => el('div', {class: 'bill' + (o.wait_s > 3600 ? ' late' : '')},
-      el('div', {class: 'row'}, el('b', {class: 'grow', text: o.label}), el('span', {class: 'pill ' + (o.wait_s > 3600 ? 'bad' : ''), text: waitText(o.wait_s)})),
-      el('div', {class: 'mut small', text: `${o.order_type.replace('_', '-')} - ${o.waiter || o.source}`}),
+
+    // ---- open bills right now
+    const sum = list => list.reduce((t, o) => t + o.total, 0);
+    const of = type => open.filter(o => o.order_type === type);
+    const groups = {all: open, dine_in: of('dine_in'), takeaway: of('takeaway'), delivery: of('delivery'),
+      billed: open.filter(o => o.status === 'billed'), late: open.filter(o => o.wait_s > LONG_WAIT_S)};
+    const pair = list => [list.length, `${cur} ${money(sum(list))}`];
+    kids.push(section('Open bills now', 'Sent to the kitchen and not paid yet. Updated ' + new Date().toLocaleTimeString('en-MY', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) + ', refreshes by itself.',
+      el('button', {class: 'btn sm', text: 'Refresh', onclick: () => tick(true)})));
+    kids.push(el('div', {class: 'kpis'}, kpi('Unpaid bills', open.length, `${cur} ${money(sum(open))} not yet paid`),
+      kpi('Dine-in', ...pair(groups.dine_in)), kpi('Takeaway', ...pair(groups.takeaway)), kpi('Delivery', ...pair(groups.delivery)),
+      kpi('Bill printed, unpaid', ...pair(groups.billed)), kpi('Longest wait', waitText(d.longest_wait_s), 'Average ' + waitText(d.average_wait_s))));
+    if (!groups[DASH.filter]) DASH.filter = 'all';
+    kids.push(el('div', {class: 'chips', role: 'group', 'aria-label': 'Show which open bills'},
+      [['all', 'All'], ['dine_in', 'Dine-in'], ['takeaway', 'Takeaway'], ['delivery', 'Delivery'], ['billed', 'Bill printed'], ['late', 'Waiting long']]
+        .map(([id, label]) => chip(`${label} ${groups[id].length}`, DASH.filter === id, () => { DASH.filter = id; paint(); }))));
+    const shown = groups[DASH.filter];
+    kids.push(shown.length ? el('div', {class: 'bills'}, shown.map(o => el('div', {class: 'bill' + (o.wait_s > LONG_WAIT_S ? ' late' : '')},
+      el('div', {class: 'row'}, el('b', {class: 'grow', text: o.label}), el('span', {class: 'pill ' + (o.wait_s > LONG_WAIT_S ? 'bad' : ''), text: waitText(o.wait_s)})),
+      el('div', {class: 'mut small', text: `${TYPE_NAME[o.order_type] || o.order_type} - ${o.waiter || o.source}`}),
       el('div', {class: 'mut small', text: `${o.kots} kitchen ticket(s), ${o.item_count} item(s)`}),
       el('div', {class: 'row', style: 'margin-top:6px'}, el('span', {class: 'pill ' + (o.status === 'billed' ? 'warn' : o.unsent || o.held ? 'bad' : 'ok'),
         text: o.status === 'billed' ? 'Bill printed' : o.held ? 'QR waiting' : o.unsent ? 'Not sent to kitchen' : 'Sent'}),
-      el('b', {class: 'right', text: ME.outlet.currency + ' ' + money(o.total)}))))) : el('p', {class: 'mut', text: 'No open bills right now.'}));
-    if (d.today) {
-      kids.push(el('h3', {text: 'Today'}));
-      kids.push(el('div', {class: 'grid g2'}, figureTable('Payments', d.today.methods), figureTable('How orders came in', d.today.sources),
-        figureTable('Top items', d.today.top_items), figureTable('Categories', d.today.categories)));
+      el('b', {class: 'right', text: cur + ' ' + money(o.total)})))))
+      : el('p', {class: 'mut', text: open.length ? 'No open bills of this kind.' : 'No open bills right now.'}));
+
+    // ---- sales for a period
+    if (ME.rights.includes('reports.view')) {
+      kids.push(section('Sales', s ? (s.date_from === s.date_to ? s.date_from : `${s.date_from} to ${s.date_to}`) + ' - paid bills only' : 'Paid bills only'));
+      kids.push(el('div', {class: 'chips', role: 'group', 'aria-label': 'Sales period'}, PERIODS.map(([id, label]) =>
+        chip(label, DASH.period === id, async () => { DASH.period = id; paint(); await loadSales(true).catch(e => toast(e.message, true)); paint(); }))));
+      if (DASH.period === 'custom') {
+        const f = el('input', {type: 'date', value: DASH.from, 'aria-label': 'From date'}), t = el('input', {type: 'date', value: DASH.to, 'aria-label': 'To date'});
+        kids.push(el('div', {class: 'row', style: 'margin-bottom:12px'}, el('div', {style: 'width:160px'}, f), el('span', {text: 'to'}), el('div', {style: 'width:160px'}, t),
+          el('button', {class: 'btn pri', text: 'Show', onclick: async () => {
+            if (!f.value || !t.value) return toast('Choose both dates', true);
+            DASH.from = f.value; DASH.to = t.value;
+            try { await loadSales(true); } catch (e) { toast(e.message, true); } paint();
+          }})));
+      }
+      if (s) {
+        let delta;
+        if (!s.prev_total) delta = el('span', {class: 'mut small', text: 'No sales in the period before to compare with'});
+        else {
+          const p = (s.total - s.prev_total) / s.prev_total * 100, up = p >= 0;
+          delta = el('span', {}, el('span', {class: 'pill ' + (up ? 'ok' : 'bad'), text: `${up ? 'Up' : 'Down'} ${Math.abs(p).toFixed(1)}%`}),
+            el('span', {class: 'mut small', text: `  against ${cur} ${money(s.prev_total)} in the ${s.days === 1 ? 'day' : s.days + ' days'} before`}));
+        }
+        kids.push(el('div', {class: 'card hero'}, el('div', {class: 'lbl', text: `Total sales (${cur})`}), el('div', {class: 'big', text: money(s.total)}), delta));
+        kids.push(el('div', {class: 'kpis'}, kpi('Bills paid', s.bills, `${s.voided} cancelled`), kpi('Average bill', money(s.average_bill)),
+          s.days > 1 ? kpi('Average per day', money(s.average_day), `over ${s.days} days`) : null,
+          kpi('Before tax', money(s.before_tax)), kpi('Tax', money(s.tax)), kpi('Service charge', money(s.service)), kpi('Discounts given', money(s.discount))));
+        kids.push(el('div', {class: 'card', style: 'margin-top:12px'}, el('h2', {text: 'Sales by hour'}), hourChart(s.hours, cur)));
+        const lists = [figureTable('How customers paid', s.methods), figureTable('How orders came in', s.sources), figureTable('Dine-in, takeaway, delivery', s.types),
+          figureTable('Best-selling items', s.top_items), figureTable('Sales by category', s.categories)].filter(Boolean);
+        if (lists.length) kids.push(el('div', {class: 'grid g2', style: 'margin-top:12px'}, lists));
+      } else if (DASH.period !== 'custom') kids.push(el('p', {class: 'mut', text: 'Loading sales...'}));
     }
+
+    // ---- set-up at a glance, each one opens its page
+    const su = d.setup || {};
+    kids.push(section('Your set-up', 'Tap a box to open it.'));
+    kids.push(el('div', {class: 'kpis'}, kpi('Categories', su.categories, null, () => go('categories')), kpi('Menu items', su.items, null, () => go('items')),
+      kpi('Tables', su.tables, null, () => go('tables')), kpi('Printers', su.printers, null, () => go('printers')),
+      kpi('Tablets', su.tablets, `${d.devices_online} connected now`, () => go('printers')), kpi('Staff', su.staff, null, () => go('staff'))));
+    kids.push(section('Apps', 'Outlet code ' + ME.outlet.code + ' - staff type it with their PIN at the till.'));
+    kids.push(el('div', {class: 'card apps'},
+      el('div', {class: 'row'}, el('div', {class: 'grow'}, el('b', {text: 'Till app for Android'}), el('div', {class: 'mut small', text: 'Takes orders and sends tickets to your printers.'})),
+        el('button', {class: 'btn sm', text: 'Download', onclick: () => go('download')})),
+      el('div', {class: 'row'}, el('div', {class: 'grow'}, el('b', {text: 'Till in the browser'}), el('div', {class: 'mut small', text: location.host + '/till'})),
+        el('a', {class: 'btn sm', href: '/till', text: 'Open'})),
+      el('div', {class: 'row'}, el('div', {class: 'grow'}, el('b', {text: 'QR ordering for guests'}), el('div', {class: 'mut small', text: 'Each table has its own QR code to print.'})),
+        el('button', {class: 'btn sm', text: 'QR codes', onclick: () => go('tables')}))));
+    const y = window.scrollY;
     main.replaceChildren(...kids);
+    window.scrollTo(0, y);
   };
-  await draw();
-  timer = setInterval(() => draw().catch(() => {}), 15000);
+  const tick = async force => {
+    const [d] = await Promise.all([api('GET', '/api/dashboard'), loadSales(force).catch(() => {})]);
+    live = d;
+    paint();
+  };
+  await tick(true);
+  timer = setInterval(() => { if (!document.querySelector('.modal') && document.activeElement?.type !== 'date') tick().catch(() => {}); }, 15000);
 };
 
 PAGES.printers = async main => {

@@ -667,7 +667,56 @@ def dashboard(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
         f = reports.period_figures(db, c.outlet, start, end)
         out["today"] = {k: f[k] for k in ("bills", "total", "discount", "tax", "methods", "sources", "types", "categories")}
         out["today"]["top_items"] = f["items"][:8]
+    count = lambda model: db.scalar(select(func.count()).select_from(model).where(model.outlet_id == oid, model.active.is_(True))) or 0  # noqa: E731
+    out["setup"] = {"categories": count(m.Category), "items": count(m.Item), "tables": count(m.DiningTable),
+                    "printers": count(m.Printer), "tablets": count(m.BridgeDevice), "staff": count(m.Staff)}
     return out
+
+
+@router.get("/api/dashboard/sales")
+def dashboard_sales(period: str = "today", date_from: str | None = None, date_to: str | None = None,
+                    c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    """Paid bills for one period, with the same-length period before it for comparison."""
+    c.need("reports.view")
+    off = timedelta(minutes=c.outlet.tz_offset_min or 0)
+    today = (now() + off).replace(hour=0, minute=0, second=0, microsecond=0)
+    day = timedelta(days=1)
+    first = today.replace(day=1)
+    if period == "today":
+        a, b = today, today
+    elif period == "yesterday":
+        a, b = today - day, today - day
+    elif period == "7d":
+        a, b = today - 6 * day, today
+    elif period == "month":
+        a, b = first, today
+    elif period == "last_month":
+        b = first - day
+        a = b.replace(day=1)
+    elif period == "custom":
+        a, b = _day(date_from, today), _day(date_to, today)
+        if b < a or (b - a).days > 366:
+            raise HTTPException(422, "Choose a period of up to one year")
+    else:
+        raise HTTPException(422, "Unknown period")
+    days = (b - a).days + 1
+    start, end = a - off, b - off + day
+    f = reports.period_figures(db, c.outlet, start, end)
+    prev = reports.period_figures(db, c.outlet, start - days * day, start)
+    hours = [{"hour": h, "bills": 0, "amount": 0} for h in range(24)]
+    for closed_at, total in db.execute(select(m.Order.closed_at, m.Order.total).where(
+            m.Order.outlet_id == c.outlet.id, m.Order.status == "paid", m.Order.closed_at >= start, m.Order.closed_at < end)):
+        row = hours[(closed_at + off).hour]
+        row["bills"] += 1
+        row["amount"] += total
+    voided = db.scalar(select(func.count()).select_from(m.Order).where(
+        m.Order.outlet_id == c.outlet.id, m.Order.status == "void", m.Order.closed_at >= start, m.Order.closed_at < end)) or 0
+    return {"period": period, "date_from": a.strftime("%Y-%m-%d"), "date_to": b.strftime("%Y-%m-%d"), "days": days,
+            "bills": f["bills"], "total": f["total"], "prev_total": prev["total"], "voided": voided,
+            "average_bill": f["total"] // f["bills"] if f["bills"] else 0, "average_day": f["total"] // days,
+            "service": f["service"], "tax": f["tax"], "discount": f["discount"], "before_tax": f["total"] - f["tax"],
+            "hours": hours, "methods": f["methods"], "types": f["types"], "sources": f["sources"],
+            "categories": f["categories"], "top_items": f["items"][:8]}
 
 
 def _day(s: str | None, default: datetime) -> datetime:
