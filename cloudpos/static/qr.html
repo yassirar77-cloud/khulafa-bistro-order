@@ -50,6 +50,7 @@ function draw() {
   if (cat === null) cat = cats.length ? cats[0].id : 0;
   const list = M.items.filter(i => cats.length ? i.category_id === cat : true);
   main.replaceChildren(
+    M.aisha && M.ordering ? el('a', {class: 'btn pri big', href: M.aisha, style: 'display:block;text-align:center;text-decoration:none;margin-bottom:12px', text: 'Talk to Aisha / Cakap dengan Aisha'}) : null,
     M.ordering ? null : el('div', {class: 'note warn', text: 'Ordering by phone is closed right now. Please order with our staff. / Sila pesan dengan staf kami.'}),
     el('div', {class: 'cats'}, cats.map(c => el('button', {class: 'btn', 'aria-pressed': cat === c.id, text: c.name, onclick: () => { cat = c.id; draw(); window.scrollTo(0, 0); }}))),
     list.map(i => { const n = cart.filter(l => l.item.id === i.id).reduce((s, l) => s + l.qty, 0);

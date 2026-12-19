@@ -627,8 +627,23 @@ PAGES.roles = async main => {
 
 PAGES.orderapi = async main => {
   ME = await api('GET', '/api/me');
+  const A = await api('GET', '/api/admin/aisha');
+  const pick = el('select', {'aria-label': 'Which shop\'s Aisha'}, el('option', {value: '', text: 'Off - no voice ordering'}),
+    A.shops.map(x => el('option', {value: x.id, text: 'Aisha with the menu of ' + x.name, selected: x.id === A.shop})));
+  const aishaCard = el('div', {class: 'card', style: 'margin-bottom:14px'}, el('h2', {text: 'Aisha at the table (voice ordering)'}),
+    el('p', {class: 'mut', text: 'Guests who scan a table QR code get a "Talk to Aisha" button. What they order by voice goes into the table\'s bill and prints at your kitchen stations. The Aisha already running in the shops is not changed.'}),
+    el('div', {class: 'row'}, el('div', {class: 'grow', style: 'min-width:220px'}, pick),
+      el('button', {class: 'btn pri', text: 'Save', onclick: async () => { await api('PUT', '/api/admin/aisha', {shop: pick.value}); toast('Saved'); go('orderapi'); }})),
+    !A.shop ? null : A.missing
+      ? el('div', {class: 'note warn', style: 'margin:12px 0 0'}, el('b', {text: `${A.missing} of the ${A.menu_size} items Aisha can take are not on this outlet's menu. `}),
+          'An order with one of them is refused, never changed to something else. ',
+          el('button', {class: 'btn sm', text: 'Copy Aisha\'s menu here', onclick: () => confirmBox('Copy Aisha\'s menu into this outlet?',
+            `${A.missing} item(s) with their prices will be added. Items you already have are left as they are.`, 'Copy menu', async () => {
+              const r = await api('POST', '/api/admin/aisha/import'); for (const k in cache) delete cache[k]; toast(`${r.added} item(s) added`); go('orderapi'); })}))
+      : el('div', {class: 'note', style: 'margin:12px 0 0', text: `Ready: all ${A.menu_size} items Aisha can take are on this outlet's menu.`}));
   const sample = `POST ${location.origin}/api/v1/orders\nX-Api-Key: <your key>\nContent-Type: application/json\n\n{\n  "external_ref": "voice-T5-20261219-0001",\n  "source": "voice",\n  "order_type": "dine_in",\n  "table": "T5",\n  "items": [\n    {"name": "Nasi Goreng Ayam", "qty": 2, "note": "kurang pedas"},\n    {"name": "Teh Tarik", "qty": 1}\n  ]\n}`;
   main.replaceChildren(head('Voice & online orders', 'How a voice assistant, website or another system sends orders into this POS.'),
+    aishaCard,
     el('div', {class: 'card', style: 'margin-bottom:14px'}, el('h2', {text: 'Order key'}),
       el('p', {text: ME.outlet.api_key_hint ? 'A key exists: ' + ME.outlet.api_key_hint : 'No key has been made yet.'}),
       el('p', {class: 'mut', text: 'The key is like a password for sending orders. It is shown once. Making a new key switches the old one off.'}),

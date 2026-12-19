@@ -503,3 +503,115 @@ def test_dashboard_home_figures():
 def test_pages_are_served():
     for path in ("/", "/till", "/manual", "/q/abc", "/healthz"):
         assert client.get(path).status_code == 200, path
+
+
+# ------------------------------------------------------------ Aisha at the table
+
+class _FakeVoice:
+    """Stands in for the running voice service: records what MejaPOS passes on to it."""
+
+    def __init__(self):
+        self.calls = []
+
+    def _resp(self, method, url, **kw):
+        import httpx
+        self.calls.append((method, url, kw))
+        if url.endswith("/table/T01"):
+            return httpx.Response(200, text="<html><head><title>Aisha</title></head><body>fetch('/api/voice/chat')</body></html>")
+        if url.endswith("/api/voice/chat"):
+            return httpx.Response(200, json={"text": "Okey", "order": [], "echo": kw["json"]})
+        if url.endswith("/api/voice/greeting"):
+            return httpx.Response(200, json={"text": "Selamat pagi"})
+        if url.endswith("/api/voice/say"):
+            return httpx.Response(200, content=b"RIFFdata", headers={"content-type": "audio/wav"})
+        return httpx.Response(404)
+
+    def get(self, url, **kw):
+        return self._resp("GET", url, **kw)
+
+    def request(self, method, url, **kw):
+        return self._resp(method, url, **kw)
+
+
+def _aisha_shop(monkeypatch, shop="vista"):
+    from cloudpos import aisha
+    fake = _FakeVoice()
+    monkeypatch.setattr(aisha, "_http", fake)
+    aisha._page_cache.clear()
+    aisha._audio_cache.clear()
+    s = Shop()
+    assert s.put("/api/admin/aisha", {"shop": shop})["shop"] == shop
+    return s, fake, s.tables["T1"]["qr_token"]
+
+
+def test_aisha_is_off_until_the_owner_switches_it_on():
+    s = Shop()
+    tok = s.tables["T1"]["qr_token"]
+    assert client.get(f"/api/q/{tok}").json()["aisha"] is None
+    assert client.get(f"/b/vista/table/T1?k={tok}").status_code == 404
+    assert client.post(f"/api/aisha/{tok}/voice/chat", json={"message": "teh"}).status_code == 404
+    assert client.put("/api/admin/aisha", headers=s.h, json={"shop": "nowhere"}).status_code == 422
+
+
+def test_aisha_page_and_conversation_are_passed_on_with_this_outlets_shop(monkeypatch):
+    s, fake, tok = _aisha_shop(monkeypatch)
+    link = client.get(f"/api/q/{tok}").json()["aisha"]
+    assert link == f"/b/vista/table/T1?k={tok}"
+    page = client.get(link)
+    assert page.status_code == 200 and "/api/aisha/" in page.text and "<title>Aisha</title>" in page.text
+    assert client.get(f"/b/bistro/table/T1?k={tok}").status_code == 404            # not this outlet's shop
+    assert client.get("/b/vista/table/T1?k=wrong").status_code == 404
+    # whatever the phone claims, the conversation is for this outlet's shop and is marked as MejaPOS
+    r = client.post(f"/api/aisha/{tok}/voice/chat", json={"message": "teh tarik satu", "branch": "bistro", "table_number": "T99", "order": []})
+    sent = r.json()["echo"]
+    assert sent["branch"] == "vista" and sent["table_number"] == "MP-T1" and sent["message"] == "teh tarik satu"
+    assert client.get(f"/api/aisha/{tok}/voice/greeting").json()["text"] == "Selamat pagi"
+    assert client.get("/api/voice/say?c=ack_catat,item_teh_tarik").content == b"RIFFdata"
+    assert client.get("/api/voice/say?c=../../etc").status_code == 404
+    assert client.get(f"/api/aisha/{tok}/branches").json()["branches"][0]["id"] == "vista"
+
+
+def test_aisha_order_is_booked_in_mejapos_and_never_sent_to_the_voice_service(monkeypatch):
+    s, fake, tok = _aisha_shop(monkeypatch)
+    body = {"table_number": "T1", "branch": "vista", "client_key": "abc-1", "order_note": "cepat sikit",
+            "items": [{"name": "Nasi Goreng Ayam", "qty": 2, "price": 9.5, "modifiers": ["pedas", "tak nak bawang"]},
+                      {"name": "teh tarik", "qty": 1, "price": 3.0, "modifiers": ["bungkus"]}]}
+    r = client.post(f"/api/aisha/{tok}/voice/order", json=body).json()
+    assert r["status"] == "sent" and r["table"] == "T1" and r["total"] == 22.0          # 2 x 9.50 + takeaway teh 3.00
+    again = client.post(f"/api/aisha/{tok}/voice/order", json=body).json()               # weak wifi: the phone sends again
+    assert again["order_id"] == r["order_id"] and again["duplicate"] is True
+    order = s.get(f"/api/till/orders/{r['order_id']}")
+    assert order["source"] == "voice" and order["note"] == "cepat sikit" and len(order["items"]) == 2
+    assert order["items"][0]["note"] == "pedas, tak nak bawang" and order["items"][1]["takeaway"] is True
+    tickets = "\n".join(text_of(j) for j in s.poll())
+    assert "VOICE" in tickets.upper() and "pedas, tak nak bawang" in tickets
+    assert not any(url.endswith("/api/voice/order") for _, url, _ in fake.calls)         # the real shop's screens never hear of it
+
+
+def test_aisha_order_with_an_item_not_on_the_outlets_menu_is_refused_whole(monkeypatch):
+    s, fake, tok = _aisha_shop(monkeypatch)
+    r = client.post(f"/api/aisha/{tok}/voice/order", json={"client_key": "k2", "items": [
+        {"name": "Teh Tarik", "qty": 1, "price": 2.5}, {"name": "Mee Bandung Muar", "qty": 1, "price": 9}]}).json()
+    assert r["status"] == "error" and "Mee Bandung Muar" in r["message"]
+    assert s.get("/api/dashboard")["open"] == []                                          # nothing was booked
+    assert any(a["action"] == "voice_refused" for a in s.get("/api/reports/audit"))
+
+
+def test_copying_aishas_menu_makes_every_item_orderable(monkeypatch):
+    s, fake, tok = _aisha_shop(monkeypatch)
+    from cloudpos import aisha
+    menu = aisha.aisha_menu("vista")
+    before = s.get("/api/admin/aisha")
+    assert before["menu_size"] == len(menu) and 0 < before["missing"] <= len(menu)
+    r = s.post("/api/admin/aisha/import", {})
+    assert r["added"] == before["missing"] and r["missing"] == 0
+    assert s.post("/api/admin/aisha/import", {})["added"] == 0                            # copying twice adds nothing
+    items = {i["name"].lower(): i for i in s.get("/api/admin/items")}
+    for key, row in menu.items():                                                        # every name and price Aisha can say
+        assert key in items, key
+        if key not in ("nasi goreng ayam", "roti canai", "teh tarik"):                    # the three the outlet already had keep its prices
+            assert items[key]["price"] == round(row["price"] * 100), key
+    key = next(k for k, v in menu.items() if v.get("takeaway_price") is not None and k != "teh tarik")
+    r = client.post(f"/api/aisha/{tok}/voice/order", json={"client_key": "k3", "items": [
+        {"name": key.title(), "qty": 1, "price": menu[key]["takeaway_price"], "modifiers": ["bungkus"]}]}).json()
+    assert r["status"] == "sent" and r["total"] == menu[key]["takeaway_price"]

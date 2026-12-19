@@ -172,8 +172,11 @@ def _qr_table(db: Session, token: str) -> tuple[m.DiningTable, m.Outlet]:
 def qr_menu(token: str, db: Session = Depends(get_db)):
     t, outlet = _qr_table(db, token)
     s = outlet.settings or {}
+    from urllib.parse import quote
+    shop = str(s.get("aisha_branch") or "")
     return {**menu_json(db, outlet), "table": t.name, "ordering": bool(s.get("qr_ordering", True)),
-            "service_charge_bp": int(s.get("service_charge_bp") or 0)}
+            "service_charge_bp": int(s.get("service_charge_bp") or 0),
+            "aisha": f"/b/{quote(shop, safe='')}/table/{quote(t.name, safe='')}?k={quote(token, safe='')}" if shop else None}
 
 
 @router.post("/api/q/{token}/order")

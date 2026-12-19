@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import api_admin, api_io, api_till
+from . import aisha, api_admin, api_io, api_till
 from .database import init_db
 
 HERE = Path(__file__).parent
@@ -26,6 +26,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title=BRAND, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.include_router(api_io.router)
 app.include_router(api_till.router)
+app.include_router(aisha.router)
 app.include_router(api_admin.router)        # last: it has the catch-all /api/admin/{list}
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
