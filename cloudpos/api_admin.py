@@ -639,7 +639,7 @@ def table_qr(tid: int, request: Request, c: Ctx = Depends(ctx), db: Session = De
     t = db.scalar(select(m.DiningTable).where(m.DiningTable.id == tid, m.DiningTable.outlet_id == c.outlet.id))
     if not t:
         raise HTTPException(404, "Table not found")
-    base = os.environ.get("CLOUDPOS_PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+    base = (os.environ.get("CLOUDPOS_PUBLIC_URL", "") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/") or str(request.base_url).rstrip("/")
     img = qrcode.make(f"{base}/q/{t.qr_token}", image_factory=qrcode.image.svg.SvgPathImage, box_size=12, border=2)
     buf = io.BytesIO()
     img.save(buf)
