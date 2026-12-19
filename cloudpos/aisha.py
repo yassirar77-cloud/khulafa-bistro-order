@@ -31,6 +31,9 @@ router = APIRouter()
 ROOT = Path(__file__).parent.parent                      # the voice app's files live beside cloudpos/
 SHOPS = {"bistro": ("Khulafa Bistro", "menu_pos.json"), "vista": ("Khulafa Vista Alam", "menus/vista.json"),
          "sek6": ("Restoran Hj Sharfuddin Sek 6", "menus/sek6.json"), "jakel": ("Nasi Kandar Khulafa Sek 7", "menus/jakel.json")}
+# an outlet the owner already made under their own spelling ("Reatoran haji sharfuddin sek 6") is that shop
+SHOP_WORDS = {"bistro": ("bistro",), "vista": ("vista",), "sek6": ("sek 6", "sek6", "seksyen 6", "sharfuddin"),
+              "jakel": ("sek 7", "sek7", "seksyen 7", "jakel")}
 CATEGORIES = {"drink": ("Minuman", "Drinks"), "rice": ("Nasi", "Kitchen"), "noodle": ("Mee", "Kitchen"), "bread": ("Roti", "Kitchen"),
               "lauk": ("Lauk", "Kitchen"), "other": ("Lain-lain", "Kitchen")}
 
@@ -179,7 +182,9 @@ def aisha_add_shops(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session =
     mine = list(db.scalars(select(m.Outlet).where(m.Outlet.business_id == c.user.business_id, m.Outlet.active.is_(True)).order_by(m.Outlet.id)))
     out = []
     for shop, (name, _) in SHOPS.items():
-        o = next((x for x in mine if shop_of(x) == shop), None) or next((x for x in mine if svc.norm(x.name) == svc.norm(name)), None)
+        o = (next((x for x in mine if shop_of(x) == shop), None)
+             or next((x for x in mine if not shop_of(x) and svc.norm(x.name) == svc.norm(name)), None)
+             or next((x for x in mine if not shop_of(x) and any(w in svc.norm(x.name) for w in SHOP_WORDS[shop])), None))
         new = o is None
         if new:
             o = seed_outlet(db, c.user.business_id, name, c.who, pin)

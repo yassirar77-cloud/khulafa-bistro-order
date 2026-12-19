@@ -640,3 +640,16 @@ def test_owner_adds_the_four_shops_each_with_its_own_menu_and_prices():
     again = s.post("/api/admin/aisha/shops", {"pin": "4821"})["outlets"]                  # pressing it twice makes no second copy
     assert not any(o["new"] or o["added"] or o["repriced"] for o in again) and len(s.get("/api/me")["outlets"]) == 5
     assert Shop(with_printers=False).get("/api/me")["outlets"].__len__() == 1             # another restaurant is not touched
+
+
+def test_four_shops_button_fills_outlets_the_owner_already_made_under_their_own_spelling():
+    s = Shop(with_printers=False)
+    for name in ["khulafa vista alam", "Khulafa bistro", "Nasi kandar khulafa sek 7", "Reatoran haji sharfuddin sek 6", "Nasi kandar khulafa du"]:
+        s.post("/api/admin/outlets", {"name": name, "pin": "4821"})
+    r = s.post("/api/admin/aisha/shops", {"pin": "4821"})["outlets"]
+    assert not any(o["new"] for o in r) and len(s.get("/api/me")["outlets"]) == 6          # no second copy of a shop
+    assert {o["shop"]: o["name"] for o in r} == {"bistro": "Khulafa bistro", "vista": "khulafa vista alam",
+                                                 "sek6": "Reatoran haji sharfuddin sek 6", "jakel": "Nasi kandar khulafa sek 7"}
+    assert all(o["added"] == o["total"] > 300 for o in r)
+    du = next(x["id"] for x in s.get("/api/me")["outlets"] if x["name"] == "Nasi kandar khulafa du")
+    assert client.get("/api/admin/items", headers={**s.h, "X-Outlet": str(du)}).json() == []   # not one of the four: untouched
