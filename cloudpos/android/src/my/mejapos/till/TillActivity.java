@@ -138,7 +138,7 @@ public class TillActivity extends Activity {
                     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ms-MY");
                     i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say the order, e.g. teh tarik dua, roti canai satu");
-                    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
                     try { startActivityForResult(i, HEAR); }
                     catch (Exception e) { Toast.makeText(TillActivity.this, "Voice typing is not on this tablet. Install or turn on the Google app.", Toast.LENGTH_LONG).show(); }
                 }
@@ -161,7 +161,8 @@ public class TillActivity extends Activity {
         if (request != HEAR || result != RESULT_OK || data == null || web == null) return;
         java.util.ArrayList<String> said = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (said == null || said.isEmpty()) return;
-        web.evaluateJavascript("window.onHeard && window.onHeard(" + JSONObject.quote(said.get(0)) + ")", null);
+        // every guess the phone has, best first: the server uses the one that fits the menu
+        web.evaluateJavascript("window.onHeard && window.onHeard(" + new org.json.JSONArray(said).toString() + ")", null);
     }
 
     @Override

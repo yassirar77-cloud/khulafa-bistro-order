@@ -96,9 +96,9 @@ def hear(request: Request, body: dict = Body(...), c: Ctx = Depends(ctx), db: Se
     c.need("till.sell")
     if not limiter.check(f"hear:{c.outlet.id}:{client_ip(request)}", 60, 60):
         raise HTTPException(429, "Too many tries. Wait a minute.")
-    text = str(body.get("text") or "")[:500]
+    said = [body.get("text")] + [a for a in (body.get("alternatives") or []) if isinstance(a, str)]
     items = db.scalars(select(m.Item).where(m.Item.outlet_id == c.outlet.id, m.Item.active.is_(True))).all()
-    return {"text": text, **hearing.hear(text, items)}
+    return hearing.hear([s for s in said if s], items)
 
 
 @router.post("/api/till/orders/{oid}/items")

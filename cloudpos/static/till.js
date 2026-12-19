@@ -217,34 +217,49 @@ function listen() {
   if (window.MejaBridge && MejaBridge.listen) return MejaBridge.listen();       // the app opens the phone's own voice typing
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   const r = new R();
-  r.lang = 'ms-MY'; r.interimResults = false; r.maxAlternatives = 1;
+  r.lang = 'ms-MY'; r.interimResults = false; r.maxAlternatives = 5;
   const close = modal('Listening...', el('p', {class: 'stat', style: 'text-align:center', text: '\u{1F3A4}'}), [{label: 'Stop', run: () => { r.stop(); }}]);
-  r.onresult = e => { close(); window.onHeard(e.results[0][0].transcript); };
+  r.onresult = e => { close(); window.onHeard(Array.from(e.results[0]).map(a => a.transcript)); };
   r.onerror = e => { close(); toast(e.error === 'not-allowed' ? 'Allow the microphone for this page first.' : 'Did not hear anything. Try again.', true); };
   r.onend = () => close();
   r.start();
 }
 // What was said comes here (from the app or the browser); nothing is added until the person taps Add.
-window.onHeard = async text => {
-  if (!cur || !String(text || '').trim()) return;
+window.onHeard = async said => {
+  const all = (Array.isArray(said) ? said : [said]).map(t => String(t || '').trim()).filter(Boolean);
+  if (!cur || !all.length) return;
   let r;
-  try { r = await api('POST', '/api/till/hear', {text}); } catch (e) { return toast(e.message, true); }
+  try { r = await api('POST', '/api/till/hear', {text: all[0], alternatives: all.slice(1)}); } catch (e) { return toast(e.message, true); }
   const lines = r.lines.filter(l => !l.sold_out);
   const gone = r.lines.filter(l => l.sold_out).map(l => l.name);
-  const list = el('div', {});
-  const draw = () => list.replaceChildren(lines.length ? lines.map((l, n) => el('div', {class: 'row', style: 'padding:6px 0;border-bottom:1px solid var(--line)'},
-    el('b', {style: 'min-width:34px;font-size:18px', text: l.qty + 'x'}), el('span', {class: 'grow'}, l.name, l.takeaway ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'bungkus'}) : null,
-      l.note ? el('div', {class: 'small', style: 'color:var(--warn)', text: '** ' + l.note}) : null),
-    el('button', {class: 'btn sm bad', text: '\u00D7', 'aria-label': 'Remove ' + l.name, onclick: () => { lines.splice(n, 1); draw(); }}))) :
-    el('p', {class: 'mut', text: 'No menu item was heard.'}));
+  let unsure = r.unsure.slice();
+  const list = el('div', {}), ask = el('div', {});
+  const draw = () => {
+    list.replaceChildren(lines.length ? lines.map((l, n) => el('div', {class: 'row', style: 'padding:6px 0;border-bottom:1px solid var(--line)'},
+      el('button', {class: 'btn sm', text: '-', 'aria-label': 'One less ' + l.name, onclick: () => { if (l.qty > 1) l.qty--; else lines.splice(n, 1); draw(); }}),
+      el('b', {style: 'min-width:26px;text-align:center;font-size:18px', text: l.qty}),
+      el('button', {class: 'btn sm', text: '+', 'aria-label': 'One more ' + l.name, onclick: () => { if (l.qty < 99) l.qty++; draw(); }}),
+      el('span', {class: 'grow'}, l.name, l.guessed ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'check'}) : null,
+        l.takeaway ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'bungkus'}) : null,
+        l.note ? el('div', {class: 'small', style: 'color:var(--warn)', text: '** ' + l.note}) : null),
+      el('button', {class: 'btn sm bad', text: '\u00D7', 'aria-label': 'Remove ' + l.name, onclick: () => { lines.splice(n, 1); draw(); }}))) :
+      el('p', {class: 'mut', text: unsure.length ? 'Choose below.' : 'No menu item was heard.'}));
+    // a dish it is not sure about: the waiter taps the right one, nothing is guessed
+    ask.replaceChildren(unsure.map(u => el('div', {style: 'margin-top:10px;padding:8px;border:1px dashed var(--line);border-radius:10px'},
+      el('div', {class: 'small'}, 'Not sure: ', el('b', {text: `${u.qty}x "${u.said}"`}), u.could_be.length ? ' - did you mean:' : ' - not on the menu'),
+      el('div', {class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:6px'},
+        u.could_be.filter(c => !c.sold_out).map(c => el('button', {class: 'btn sm', text: c.name, onclick: () => {
+          lines.push({item_id: c.item_id, name: c.name, qty: u.qty, takeaway: u.takeaway, note: u.note}); unsure = unsure.filter(x => x !== u); draw(); }})),
+        el('button', {class: 'btn sm', text: 'Search', onclick: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); find = u.said; drawOrder(); }}),
+        el('button', {class: 'btn sm bad', text: 'Skip', onclick: () => { unsure = unsure.filter(x => x !== u); draw(); }})))));
+  };
   draw();
-  const body = el('div', {}, el('p', {class: 'mut small', text: 'Heard: "' + r.text + '"'}), list,
-    gone.length ? el('p', {class: 'small', style: 'color:var(--bad)', text: 'Sold out: ' + gone.join(', ')}) : null,
-    r.unknown.length ? el('p', {class: 'small'}, 'Not on the menu: ', el('b', {text: r.unknown.join(' ')}), ' ',
-      el('button', {class: 'btn sm', text: 'Search for it', onclick: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); find = r.unknown.join(' '); drawOrder(); }})) : null);
+  const body = el('div', {}, el('p', {class: 'mut small', text: 'Heard: "' + r.text + '"'}), list, ask,
+    gone.length ? el('p', {class: 'small', style: 'color:var(--bad)', text: 'Sold out: ' + gone.join(', ')}) : null);
   modal('Add these?', body, [{label: 'Back'}, {label: 'Say again', run: () => { setTimeout(listen, 50); }},
     {label: 'Add to bill', cls: 'pri', run: async () => {
-      if (!lines.length) return false;
+      if (!lines.length) { toast(unsure.length ? 'Choose the dish first, or press Skip.' : 'Nothing to add.', true); return false; }
+      if (unsure.length) { toast('Choose or skip the "Not sure" dish first.', true); return false; }
       await doAct('items', 'Added', {lines: lines.map(l => ({item_id: l.item_id, qty: l.qty, takeaway: l.takeaway, note: l.note}))});
     }}]);
 };

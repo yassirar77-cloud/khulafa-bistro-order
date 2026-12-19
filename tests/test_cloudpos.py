@@ -703,14 +703,33 @@ def test_staff_role_from_another_outlet_is_refused_cleanly_not_a_server_error():
     assert client.post("/api/till/login", json={"outlet_code": r.json()["code"], "pin": "739215"}).status_code == 200
 
 
-def test_said_order_becomes_lines_with_counts_bungkus_and_notes_but_adds_nothing_by_itself():
+def test_said_order_becomes_separate_lines_with_counts_bungkus_and_requests_and_adds_nothing_by_itself():
     s = Shop()
-    s.post("/api/admin/items", {"name": "Teh O Limau Ais", "price": 280})
-    heard = lambda t: [(x["qty"], x["name"], x["takeaway"], x["note"]) for x in s.post("/api/till/hear", {"text": t})["lines"]]
+    food = [c for c in s.get("/api/admin/categories")][0]["id"]
+    for name in ("Teh O Limau Ais", "Mee Goreng", "Kuey Teow Goreng", "Mee Goreng Mamak", "Tosai Biasa", "Tosai Telur",
+                 "Sirap Bandung Ais", "Sirap Ais"):
+        s.post("/api/admin/items", {"name": name, "category_id": food, "price": 200})
+    hear = lambda t, alt=None: s.post("/api/till/hear", {"text": t, "alternatives": alt or []})
+    heard = lambda t, alt=None: [(x["qty"], x["name"], x["takeaway"], x["note"]) for x in hear(t, alt)["lines"]]
     assert heard("roti canai dua, teh tarik satu bungkus") == [(2, "Roti Canai", False, ""), (1, "Teh Tarik", True, "")]
     assert heard("dua teh tarik satu roti canai") == [(2, "Teh Tarik", False, ""), (1, "Roti Canai", False, "")]
     assert heard("teh tarek kurang manis") == [(1, "Teh Tarik", False, "kurang manis")]
     assert heard("teh o ais limau 2 tapau") == [(2, "Teh O Limau Ais", True, "")]
-    r = s.post("/api/till/hear", {"text": "nasi kerabu satu"})
-    assert r["lines"] == [] and r["unknown"] == ["nasi", "kerabu"]
+    # the owner's own tries: another spelling is still its own line, never a note on the dish before
+    assert heard("roti canai satu mi goreng satu") == [(1, "Roti Canai", False, ""), (1, "Mee Goreng", False, "")]
+    assert heard("roti canai mee goreng") == [(1, "Roti Canai", False, ""), (1, "Mee Goreng", False, "")]
+    assert heard("kuetiau goreng 2 roti kosong satu") == [(2, "Kuey Teow Goreng", False, ""), (1, "Roti Canai", False, "")]
+    assert heard("mee goreng basah tak pedas satu") == [(1, "Mee Goreng", False, "basah tak pedas")]
+    # the phone's second guess fits the menu, so it is the one used
+    assert heard("kucar goreng satu minggu ring 1", ["kuetiau goreng satu mi goreng 1"]) == [(1, "Kuey Teow Goreng", False, ""), (1, "Mee Goreng", False, "")]
+    # a plain name is the plain dish, shown as a guess to check
+    r = hear("tosai dua")
+    assert [(x["qty"], x["name"], x["guessed"]) for x in r["lines"]] == [(2, "Tosai Biasa", True)]
+    # not sure: nothing is guessed, the choices are offered with the count that was said
+    r = hear("sirap tiga roti canai")
+    assert [x["name"] for x in r["lines"]] == ["Roti Canai"]
+    assert r["unsure"][0]["said"] == "sirap" and r["unsure"][0]["qty"] == 3
+    assert {"Sirap Ais", "Sirap Bandung Ais"} <= {c["name"] for c in r["unsure"][0]["could_be"]}
+    r = hear("kerabu satu")
+    assert r["lines"] == [] and r["unsure"][0]["said"] == "kerabu"
     assert s.get("/api/till/orders") == []                    # hearing never opens or adds to a bill
