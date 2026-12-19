@@ -436,7 +436,7 @@ PAGES.printers = async main => {
       const r = await api('POST', '/api/devices', {name: 'New tablet'});
       modal('Pair a tablet', el('div', {}, el('p', {text: 'On the tablet, open the MejaPOS app and type:'}),
         el('p', {}, el('span', {class: 'mut', text: 'Server address  '}), el('b', {text: location.host})),
-        el('p', {class: 'stat', style: 'letter-spacing:.12em', text: r.pair_code}), el('p', {class: 'mut', text: 'The code works once, for 15 minutes.'})), [{label: 'Done', cls: 'pri', run: () => { draw(); }}]);
+        el('p', {class: 'stat', style: 'letter-spacing:.12em', text: r.pair_code}), el('p', {class: 'mut', text: 'Type this code now. It works once, for ' + r.valid_minutes + ' minutes. Pressing Pair a tablet again makes a new code and the old one stops working.'})), [{label: 'Done', cls: 'pri', run: () => { draw(); }}]);
     };
     const kids = [head('Printer settings', 'Printers are reached through a tablet or phone running the MejaPOS app on the same Wi-Fi as the printers.',
       el('button', {class: 'btn', text: 'User manual', onclick: () => go('manual')}))];
@@ -448,7 +448,7 @@ PAGES.printers = async main => {
     kids.push(el('div', {class: 'card', style: 'margin-bottom:14px'}, el('div', {class: 'row'}, el('h2', {class: 'grow', text: '1. Tablets with the MejaPOS app'}), el('button', {class: 'btn pri', text: 'Pair a tablet', onclick: pair})),
       devices.length ? el('table', {}, devices.map(d => el('tr', {}, el('td', {}, el('b', {text: d.name}), el('div', {class: 'mut small', text: d.paired ? 'App ' + (d.app_version || '?') : 'Waiting for the pairing code'})),
         el('td', {}, el('span', {class: 'pill ' + (d.online ? 'ok' : d.paired ? 'bad' : 'warn'), text: d.online ? 'Connected' : d.paired ? 'Not connected' : 'Not paired'})),
-        el('td', {class: 'num'}, el('button', {class: 'btn sm bad', text: 'Remove', onclick: () => confirmBox('Remove tablet?', d.name + ' will stop printing until it is paired again.', 'Remove', async () => { await api('DELETE', '/api/devices/' + d.id); draw(); }, true)}))))) :
+        el('td', {class: 'num'}, d.paired ? '' : el('button', {class: 'btn sm pri', text: 'Show code', onclick: pair}), ' ', el('button', {class: 'btn sm bad', text: 'Remove', onclick: () => confirmBox('Remove tablet?', d.name + ' will stop printing until it is paired again.', 'Remove', async () => { await api('DELETE', '/api/devices/' + d.id); draw(); }, true)}))))) :
         el('p', {class: 'mut', text: 'No tablet yet. Install the app (Help > Download the app), then press "Pair a tablet".'})));
     kids.push(el('div', {class: 'card', style: 'margin-bottom:14px'}, el('div', {class: 'row'}, el('h2', {class: 'grow', text: '2. Printers'}), el('button', {class: 'btn pri', text: 'Add printer', onclick: () => editPrinter(null)})),
       printers.length ? el('div', {class: 'tablewrap'}, el('table', {}, el('thead', {}, el('tr', {}, ['Printer', 'Address', 'Prints for', 'Last result', ''].map(t => el('th', {text: t})))),

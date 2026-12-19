@@ -29,7 +29,7 @@ def bridge_pair(request: Request, body: dict = Body(...), db: Session = Depends(
     d = db.scalar(select(m.BridgeDevice).where(m.BridgeDevice.pair_code_hash == sha("pair:" + code), m.BridgeDevice.active.is_(True),
                                                 m.BridgeDevice.pair_expires_at > now())) if len(code) == 6 else None
     if not d:
-        raise HTTPException(404, "Pairing code is wrong or older than 15 minutes. Make a new code in Settings > Printer settings.")
+        raise HTTPException(404, "This pairing code is wrong or old. On the dashboard open Settings > Printer settings, press Pair a tablet and type the NEW 6-digit code shown there (each new code replaces the one before).")
     token = new_token()
     d.token_hash, d.pair_code_hash, d.pair_expires_at = sha(token), "", None
     name = str(body.get("device_name") or "").strip()[:60]

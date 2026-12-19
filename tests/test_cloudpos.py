@@ -2,6 +2,7 @@
 
 Each test signs up its own restaurant, so tests also prove restaurants are kept apart."""
 import base64
+from datetime import timedelta
 import itertools
 import os
 import tempfile
@@ -202,6 +203,28 @@ def test_pairing_code_works_once_and_unpaired_tablet_gets_401():
     dev = [d for d in s.get("/api/devices") if d["name"] == "Counter tablet"][0]
     client.delete(f"/api/devices/{dev['id']}", headers=s.h)
     assert client.post("/api/bridge/poll", json={}, headers={"Authorization": "Bearer " + s.device_token}).status_code == 401
+
+
+def test_new_pairing_code_replaces_the_old_one_on_the_same_waiting_tablet():
+    s = Shop()
+    first = s.post("/api/devices", {"name": "New tablet"})
+    second = s.post("/api/devices", {"name": "New tablet"})
+    assert second["id"] == first["id"] and second["valid_minutes"] == 60
+    assert len([d for d in s.get("/api/devices") if not d["paired"]]) == 1
+    if first["pair_code"] != second["pair_code"]:
+        r = client.post("/api/bridge/pair", json={"code": first["pair_code"]})
+        assert r.status_code == 404 and "NEW" in r.json()["detail"]
+    assert client.post("/api/bridge/pair", json={"code": second["pair_code"]}).status_code == 200
+
+
+def test_pairing_code_still_works_after_half_an_hour():
+    s = Shop()
+    r = s.post("/api/devices", {"name": "New tablet"})
+    with SessionLocal() as db:
+        d = db.get(m.BridgeDevice, r["id"])
+        d.pair_expires_at = d.pair_expires_at - timedelta(minutes=30)
+        db.commit()
+    assert client.post("/api/bridge/pair", json={"code": r["pair_code"]}).status_code == 200
 
 
 def test_printer_tied_to_one_tablet_is_only_printed_by_that_tablet():

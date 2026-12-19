@@ -549,20 +549,27 @@ def devices(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
             for d in db.scalars(select(m.BridgeDevice).where(m.BridgeDevice.outlet_id == c.outlet.id, m.BridgeDevice.active.is_(True)))]
 
 
+PAIR_MINUTES = 60
+
+
 @router.post("/api/devices")
 def device_add(body: dict = Body(default={}), c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
-    """Make a 6-digit pairing code (valid 15 minutes) to type into the MejaPOS app."""
+    """Make a 6-digit pairing code (valid PAIR_MINUTES) to type into the MejaPOS app."""
     c.need("settings.edit")
     for _ in range(50):
         code = f"{secrets.randbelow(10 ** 6):06d}"
         if not db.scalar(select(m.BridgeDevice.id).where(m.BridgeDevice.pair_code_hash == sha("pair:" + code),
                                                          m.BridgeDevice.pair_expires_at > now())):
             break
-    d = m.BridgeDevice(outlet_id=c.outlet.id, name=str(body.get("name") or "New tablet").strip()[:80],
-                       pair_code_hash=sha("pair:" + code), pair_expires_at=now() + timedelta(minutes=15))
-    db.add(d)
+    # A tablet still waiting to pair gets the new code instead of a second "New tablet" line.
+    d = db.scalar(select(m.BridgeDevice).where(m.BridgeDevice.outlet_id == c.outlet.id, m.BridgeDevice.active.is_(True),
+                                               m.BridgeDevice.token_hash == "").order_by(m.BridgeDevice.id.desc()))
+    if not d:
+        d = m.BridgeDevice(outlet_id=c.outlet.id, name=str(body.get("name") or "New tablet").strip()[:80])
+        db.add(d)
+    d.pair_code_hash, d.pair_expires_at = sha("pair:" + code), now() + timedelta(minutes=PAIR_MINUTES)
     db.commit()
-    return {"id": d.id, "pair_code": code, "valid_minutes": 15}
+    return {"id": d.id, "pair_code": code, "valid_minutes": PAIR_MINUTES}
 
 
 @router.delete("/api/devices/{did}")
