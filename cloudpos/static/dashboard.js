@@ -634,13 +634,27 @@ PAGES.orderapi = async main => {
     el('p', {class: 'mut', text: 'Guests who scan a table QR code get a "Talk to Aisha" button. What they order by voice goes into the table\'s bill and prints at your kitchen stations. The Aisha already running in the shops is not changed.'}),
     el('div', {class: 'row'}, el('div', {class: 'grow', style: 'min-width:220px'}, pick),
       el('button', {class: 'btn pri', text: 'Save', onclick: async () => { await api('PUT', '/api/admin/aisha', {shop: pick.value}); toast('Saved'); go('orderapi'); }})),
-    !A.shop ? null : A.missing
-      ? el('div', {class: 'note warn', style: 'margin:12px 0 0'}, el('b', {text: `${A.missing} of the ${A.menu_size} items Aisha can take are not on this outlet's menu. `}),
-          'An order with one of them is refused, never changed to something else. ',
-          el('button', {class: 'btn sm', text: 'Copy Aisha\'s menu here', onclick: () => confirmBox('Copy Aisha\'s menu into this outlet?',
-            `${A.missing} item(s) with their prices will be added. Items you already have are left as they are.`, 'Copy menu', async () => {
-              const r = await api('POST', '/api/admin/aisha/import'); for (const k in cache) delete cache[k]; toast(`${r.added} item(s) added`); go('orderapi'); })}))
-      : el('div', {class: 'note', style: 'margin:12px 0 0', text: `Ready: all ${A.menu_size} items Aisha can take are on this outlet's menu.`}));
+    !A.shop ? null : (A.missing || A.price_differs)
+      ? el('div', {class: 'note warn', style: 'margin:12px 0 0'}, el('b', {text: `Compared with that shop: ${A.missing} item(s) are not on this outlet's menu and ${A.price_differs} have a different price. `}),
+          'An order with an item that is not on the menu is refused, never changed to something else. ',
+          el('button', {class: 'btn sm', text: 'Copy that shop\'s menu and prices here', onclick: () => confirmBox('Copy the shop\'s menu and prices into this outlet?',
+            `${A.missing} item(s) will be added and ${A.price_differs} price(s) changed to match the shop. Nothing is removed.`, 'Copy menu', async () => {
+              const r = await api('POST', '/api/admin/aisha/import'); for (const k in cache) delete cache[k]; toast(`${r.added} added, ${r.repriced} price(s) changed`); go('orderapi'); })}))
+      : el('div', {class: 'note', style: 'margin:12px 0 0', text: `Ready: all ${A.menu_size} items are on this outlet's menu at that shop's prices.`}),
+    ME.kind !== 'user' ? null : el('div', {style: 'margin-top:14px;padding-top:12px;border-top:1px solid var(--line)'},
+      el('b', {text: 'All four Khulafa shops at once'}),
+      el('p', {class: 'mut', style: 'margin:4px 0 8px', text: 'Makes one outlet for each shop (Khulafa Bistro, Vista Alam, Sek 6, Sek 7), each with that shop\'s own full menu and exact prices, and Aisha switched on. A shop you already have is brought up to date instead.'}),
+      el('button', {class: 'btn', text: 'Add my 4 shops with their menus', onclick: () => {
+        const pin = el('input', {type: 'password', inputmode: 'numeric', maxlength: 6, autocomplete: 'off'});
+        modal('Add my 4 shops', el('div', {}, el('label', {text: 'Your till PIN for the new outlets (4 to 6 digits)'}), pin), [{label: 'Back'},
+          {label: 'Add shops', cls: 'pri', run: async () => {
+            const r = await api('POST', '/api/admin/aisha/shops', {pin: pin.value});
+            for (const k in cache) delete cache[k];
+            await start();
+            modal('Done', el('table', {}, el('tr', {}, el('th', {text: 'Outlet'}), el('th', {text: 'Code'}), el('th', {class: 'num', text: 'Items'})),
+              r.outlets.map(o => el('tr', {}, el('td', {text: o.name + (o.new ? ' (new)' : '')}), el('td', {text: o.code}), el('td', {class: 'num', text: o.total})))), [{label: 'OK', cls: 'pri'}]);
+          }}]);
+      }})));
   const sample = `POST ${location.origin}/api/v1/orders\nX-Api-Key: <your key>\nContent-Type: application/json\n\n{\n  "external_ref": "voice-T5-20261219-0001",\n  "source": "voice",\n  "order_type": "dine_in",\n  "table": "T5",\n  "items": [\n    {"name": "Nasi Goreng Ayam", "qty": 2, "note": "kurang pedas"},\n    {"name": "Teh Tarik", "qty": 1}\n  ]\n}`;
   main.replaceChildren(head('Voice & online orders', 'How a voice assistant, website or another system sends orders into this POS.'),
     aishaCard,

@@ -597,21 +597,46 @@ def test_aisha_order_with_an_item_not_on_the_outlets_menu_is_refused_whole(monke
     assert any(a["action"] == "voice_refused" for a in s.get("/api/reports/audit"))
 
 
-def test_copying_aishas_menu_makes_every_item_orderable(monkeypatch):
+def test_copying_aishas_menu_gives_every_item_at_the_shops_exact_price(monkeypatch):
     s, fake, tok = _aisha_shop(monkeypatch)
     from cloudpos import aisha
     menu = aisha.aisha_menu("vista")
     before = s.get("/api/admin/aisha")
-    assert before["menu_size"] == len(menu) and 0 < before["missing"] <= len(menu)
+    assert before["menu_size"] == len(menu) and before["missing"] == len(menu) - 3 and before["price_differs"] == 3
     r = s.post("/api/admin/aisha/import", {})
-    assert r["added"] == before["missing"] and r["missing"] == 0
-    assert s.post("/api/admin/aisha/import", {})["added"] == 0                            # copying twice adds nothing
+    assert r["added"] == len(menu) - 3 and r["repriced"] == 3 and r["missing"] == 0 and r["price_differs"] == 0
+    again = s.post("/api/admin/aisha/import", {})                                         # copying twice changes nothing
+    assert again["added"] == 0 and again["repriced"] == 0
     items = {i["name"].lower(): i for i in s.get("/api/admin/items")}
+    assert len(items) == len(menu)
     for key, row in menu.items():                                                        # every name and price Aisha can say
-        assert key in items, key
-        if key not in ("nasi goreng ayam", "roti canai", "teh tarik"):                    # the three the outlet already had keep its prices
-            assert items[key]["price"] == round(row["price"] * 100), key
-    key = next(k for k, v in menu.items() if v.get("takeaway_price") is not None and k != "teh tarik")
+        assert items[key]["price"] == round(row["price"] * 100), key
+        want = round(row["takeaway_price"] * 100) if row.get("takeaway_price") is not None else None
+        assert items[key]["takeaway_price"] == want, key
+    key = next(k for k, v in menu.items() if v.get("takeaway_price") is not None)
     r = client.post(f"/api/aisha/{tok}/voice/order", json={"client_key": "k3", "items": [
         {"name": key.title(), "qty": 1, "price": menu[key]["takeaway_price"], "modifiers": ["bungkus"]}]}).json()
     assert r["status"] == "sent" and r["total"] == menu[key]["takeaway_price"]
+
+
+def test_owner_adds_the_four_shops_each_with_its_own_menu_and_prices():
+    from cloudpos import aisha
+    s = Shop(with_printers=False)
+    assert client.post("/api/admin/aisha/shops", headers=s.h, json={"pin": "12"}).status_code == 422
+    r = s.post("/api/admin/aisha/shops", {"pin": "4821"})["outlets"]
+    assert [o["shop"] for o in r] == ["bistro", "vista", "sek6", "jakel"] and all(o["new"] for o in r)
+    me = s.get("/api/me")
+    assert len(me["outlets"]) == 5                                                        # the first outlet is left as it was
+    assert len(s.get("/api/admin/items")) == 3
+    for o in r:
+        menu = aisha.aisha_menu(o["shop"])
+        oid = next(x["id"] for x in me["outlets"] if x["code"] == o["code"])
+        h = {**s.h, "X-Outlet": str(oid)}
+        items = {i["name"].lower(): i for i in client.get("/api/admin/items", headers=h).json()}
+        assert len(items) == len(menu) == o["total"] == o["added"]
+        assert all(items[k]["price"] == round(v["price"] * 100) for k, v in menu.items())
+        st = client.get("/api/admin/aisha", headers=h).json()
+        assert st["shop"] == o["shop"] and st["missing"] == 0 and st["price_differs"] == 0
+    again = s.post("/api/admin/aisha/shops", {"pin": "4821"})["outlets"]                  # pressing it twice makes no second copy
+    assert not any(o["new"] or o["added"] or o["repriced"] for o in again) and len(s.get("/api/me")["outlets"]) == 5
+    assert Shop(with_printers=False).get("/api/me")["outlets"].__len__() == 1             # another restaurant is not touched

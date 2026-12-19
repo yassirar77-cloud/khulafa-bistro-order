@@ -73,18 +73,35 @@ def aisha_menu(shop: str) -> dict:
     return _menu_cache[shop]
 
 
+def _price(row) -> tuple[int, int | None]:
+    tp = row.get("takeaway_price")
+    return round(float(row["price"]) * 100), round(float(tp) * 100) if tp is not None else None
+
+
 def import_menu(db: Session, outlet: m.Outlet, shop: str) -> dict:
+    """Every item Aisha can take at that shop is put on the outlet's menu at that shop's exact price.
+    An item the outlet already has under the same name gets the shop's price; nothing is ever removed."""
     menu = aisha_menu(shop)
     oid = outlet.id
     stations = {s.name: s.id for s in db.scalars(select(m.Station).where(m.Station.outlet_id == oid, m.Station.active.is_(True)))}
     cats = {svc.norm(c.name): c for c in db.scalars(select(m.Category).where(m.Category.outlet_id == oid))}
-    have = {svc.norm(i.name) for i in db.scalars(select(m.Item).where(m.Item.outlet_id == oid))}
-    for i in db.scalars(select(m.Item).where(m.Item.outlet_id == oid)):
-        have.update(svc.norm(a) for a in (i.aliases or "").split(",") if a.strip())
-    added = already = 0
+    by_name, other_names = {}, set()
+    for i in db.scalars(select(m.Item).where(m.Item.outlet_id == oid, m.Item.active.is_(True))):
+        by_name[svc.norm(i.name)] = i
+        other_names.update(svc.norm(a) for a in (i.aliases or "").split(",") if a.strip())
+    added = repriced = same = 0
     for n, (key, row) in enumerate(sorted(menu.items())):
-        if svc.norm(key) in have:
-            already += 1
+        price, tp = _price(row)
+        have = by_name.get(svc.norm(key))
+        if have:
+            if (have.price, have.takeaway_price) != (price, tp):
+                have.price, have.takeaway_price = price, tp
+                repriced += 1
+            else:
+                same += 1
+            continue
+        if svc.norm(key) in other_names:                 # the outlet calls one of its own items by this name
+            same += 1
             continue
         cat_name, station = CATEGORIES.get(row.get("category"), CATEGORIES["other"])
         cat = cats.get(svc.norm(cat_name))
@@ -93,14 +110,13 @@ def import_menu(db: Session, outlet: m.Outlet, shop: str) -> dict:
             db.add(cat)
             db.flush()
             cats[svc.norm(cat_name)] = cat
-        tp = row.get("takeaway_price")
-        db.add(m.Item(outlet_id=oid, category_id=cat.id, name=key.title()[:120], price=round(float(row["price"]) * 100),
-                      takeaway_price=round(float(tp) * 100) if tp is not None else None, sort=n))
-        have.add(svc.norm(key))
+        item = m.Item(outlet_id=oid, category_id=cat.id, name=key.title()[:120], price=price, takeaway_price=tp, sort=n)
+        db.add(item)
+        by_name[svc.norm(key)] = item
         added += 1
-    if added:
+    if added or repriced:
         outlet.menu_version = (outlet.menu_version or 0) + 1
-    return {"added": added, "already_there": already, "total": len(menu)}
+    return {"added": added, "repriced": repriced, "already_right": same, "total": len(menu)}
 
 
 # ------------------------------------------------------------ dashboard set-up
@@ -109,13 +125,15 @@ def _status(db: Session, outlet: m.Outlet) -> dict:
     shop = shop_of(outlet)
     out = {"shop": shop, "shops": [{"id": k, "name": v[0]} for k, v in SHOPS.items()], "missing": None}
     if shop:
-        have = set()
+        by_name, other_names = {}, set()
         for i in db.scalars(select(m.Item).where(m.Item.outlet_id == outlet.id, m.Item.active.is_(True))):
-            have.add(svc.norm(i.name))
-            have.update(svc.norm(a) for a in (i.aliases or "").split(",") if a.strip())
+            by_name[svc.norm(i.name)] = i
+            other_names.update(svc.norm(a) for a in (i.aliases or "").split(",") if a.strip())
         menu = aisha_menu(shop)
         out["menu_size"] = len(menu)
-        out["missing"] = sum(1 for k in menu if svc.norm(k) not in have)
+        out["missing"] = sum(1 for k in menu if svc.norm(k) not in by_name and svc.norm(k) not in other_names)
+        out["price_differs"] = sum(1 for k, row in menu.items() if svc.norm(k) in by_name
+                                   and (by_name[svc.norm(k)].price, by_name[svc.norm(k)].takeaway_price) != _price(row))
     return out
 
 
@@ -146,9 +164,35 @@ def aisha_import(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     c.need("menu.edit")
     o = db.get(m.Outlet, c.outlet.id)
     r = import_menu(db, o, shop_of(o))
-    audit(db, c, o.id, "menu", f"Copied Aisha's menu ({SHOPS[shop_of(o)][0]}): {r['added']} item(s) added")
+    audit(db, c, o.id, "menu", f"Copied Aisha's menu ({SHOPS[shop_of(o)][0]}): {r['added']} added, {r['repriced']} price(s) changed")
     db.commit()
     return {**r, **_status(db, o)}
+
+
+@router.post("/api/admin/aisha/shops")
+def aisha_add_shops(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    """The owner's shortcut: one outlet per shop Aisha serves, each with that shop's own menu and prices."""
+    from .api_admin import _check_pin, seed_outlet
+    if not c.user:
+        raise HTTPException(403, "Only the owner can add outlets")
+    pin = _check_pin(body.get("pin"))
+    mine = list(db.scalars(select(m.Outlet).where(m.Outlet.business_id == c.user.business_id, m.Outlet.active.is_(True)).order_by(m.Outlet.id)))
+    out = []
+    for shop, (name, _) in SHOPS.items():
+        o = next((x for x in mine if shop_of(x) == shop), None) or next((x for x in mine if svc.norm(x.name) == svc.norm(name)), None)
+        new = o is None
+        if new:
+            o = seed_outlet(db, c.user.business_id, name, c.who, pin)
+        s = dict(o.settings or {})
+        s["aisha_branch"] = shop
+        o.settings = s
+        db.flush()
+        r = import_menu(db, o, shop)
+        audit(db, c, o.id, "menu", f"{'Outlet added with' if new else 'Outlet updated to'} the menu of {name}: "
+                                   f"{r['added']} added, {r['repriced']} price(s) changed")
+        out.append({"shop": shop, "name": o.name, "code": o.code, "new": new, **r})
+    db.commit()
+    return {"outlets": out}
 
 
 # ------------------------------------------------------------ the customer's page
