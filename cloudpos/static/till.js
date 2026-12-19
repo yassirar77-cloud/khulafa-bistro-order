@@ -1,7 +1,7 @@
 'use strict';
 Auth.key = 'mejapos.till.token';
 const app = document.getElementById('app');
-let B = null, tab = 'tables', openBills = [], cur = null, cat = null, poller = null, busy = false;
+let B = null, tab = 'tables', openBills = [], cur = null, cat = null, sub = null, find = '', poller = null, busy = false;
 Auth.onExpired = () => renderLogin();
 const can = r => B.rights.includes(r);
 const C = () => B.outlet.currency + ' ';
@@ -129,23 +129,14 @@ function drawHome() {
   }
   view.replaceChildren(...kids);
 }
-async function newOrder(body) { const o = await act(() => api('POST', '/api/till/orders', body)); if (o) { cur = o; cat = null; drawOrder(); } }
-async function openOrder(id) { const o = await act(() => api('GET', '/api/till/orders/' + id)); if (o) { cur = o; cat = null; drawOrder(); } }
+async function newOrder(body) { const o = await act(() => api('POST', '/api/till/orders', body)); if (o) { cur = o; cat = null; sub = null; find = ''; drawOrder(); } }
+async function openOrder(id) { const o = await act(() => api('GET', '/api/till/orders/' + id)); if (o) { cur = o; cat = null; sub = null; find = ''; drawOrder(); } }
 
 // ------------------------------------------------------------ one bill
 function drawOrder() {
   const view = document.getElementById('view'), o = cur, open = o.status === 'open' || o.status === 'billed';
-  const cats = B.categories.filter(c => B.items.some(i => i.category_id === c.id));
-  const hasLoose = B.items.some(i => !i.category_id);
-  if (cat === null) cat = cats.length ? cats[0].id : 0;
-  const list = B.items.filter(i => cat === 0 ? !i.category_id : i.category_id === cat);
   const takeaway = o.order_type !== 'dine_in';
-  const menu = el('div', {}, el('div', {class: 'cats', role: 'group', 'aria-label': 'Categories'},
-    cats.map(c => el('button', {class: 'btn', 'aria-pressed': cat === c.id, text: c.name, onclick: () => { cat = c.id; drawOrder(); }})),
-    hasLoose ? el('button', {class: 'btn', 'aria-pressed': cat === 0, text: 'Other', onclick: () => { cat = 0; drawOrder(); }}) : null),
-  el('div', {class: 'items'}, list.map(i => el('button', {class: 'it', disabled: i.sold_out || !open, onclick: () => pick(i)}, el('span', {style: 'font-weight:600', text: i.name}),
-    el('span', {class: 'p', text: i.sold_out ? 'SOLD OUT' : money(takeaway && i.takeaway_price !== null ? i.takeaway_price : i.price)})))),
-  !B.items.length ? el('p', {class: 'mut', text: 'The menu is empty. Add items in the cloud dashboard under Menu > Items.'}) : null);
+  const menu = menuPanel(open, takeaway);
   const lines = o.items.map(i => el('button', {class: 'line ' + i.status, disabled: !open || i.status === 'void', onclick: () => lineMenu(i)}, el('span', {class: 'q', text: i.qty}),
     el('span', {class: 'grow'}, i.name, i.takeaway && !takeaway ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'bungkus'}) : null,
       i.addons.map(a => el('div', {class: 'small mut', text: '+ ' + a.name})), i.note ? el('div', {class: 'small', style: 'color:var(--warn)', text: '** ' + i.note}) : null,
@@ -165,6 +156,99 @@ function drawOrder() {
       el('div', {class: 'acts'}, can('till.reprint') && o.status === 'paid' ? b('Print receipt again', '', () => act(() => api('POST', `/api/till/orders/${o.id}/reprint`, {what: 'receipt'}), 'Sent to printer')) : null));
   view.replaceChildren(el('div', {id: 'order'}, menu, bill));
 }
+// ------------------------------------------------------------ finding an item: groups, search, voice
+const words = t => String(t || '').toLowerCase().replace(/-/g, ' ').match(/[a-z0-9]+/g) || [];
+const title = t => t.replace(/\b\w/g, ch => ch.toUpperCase());
+// "teh ta" finds Teh Tarik; "tt" finds Teh Tarik by its first letters.
+function matches(item, q) {
+  const qw = words(q), nw = words(item.name);
+  if (!qw.length) return true;
+  if (qw.every(w => nw.some(n => n.startsWith(w)))) return true;
+  return qw.length === 1 && qw[0].length >= 2 && nw.map(n => n[0]).join('').startsWith(qw[0]);
+}
+// A big category is split by how the names start: Teh, Kopi, Milo... or Nasi Goreng, Nasi Lemak...
+function groupsOf(list) {
+  if (list.length <= 24) return {key: () => '', names: []};
+  const w1 = i => words(i.name)[0] || '', w2 = i => words(i.name).slice(0, 2).join(' ');
+  const tally = f => list.reduce((t, i) => (t[f(i)] = (t[f(i)] || 0) + 1, t), {});
+  const t1 = tally(w1);
+  const raw = i => t1[w1(i)] > list.length * 0.4 ? w2(i) : w1(i);
+  const t = tally(raw);
+  const names = Object.keys(t).filter(k => t[k] >= 3).sort((a, b) => t[b] - t[a]).slice(0, 14);
+  const key = i => names.includes(raw(i)) ? raw(i) : 'other';
+  return {key, names: names.sort().concat(list.some(i => key(i) === 'other') ? ['other'] : [])};
+}
+function menuPanel(open, takeaway) {
+  const cats = B.categories.filter(c => B.items.some(i => i.category_id === c.id));
+  const hasLoose = B.items.some(i => !i.category_id);
+  if (cat === null) cat = cats.length ? cats[0].id : 0;
+  const box = el('div', {class: 'items'}), subs = el('div', {class: 'cats subs', role: 'group', 'aria-label': 'Groups'});
+  const search = el('input', {type: 'search', value: find, placeholder: 'Search: type teh ta, rc, nasi goreng...', 'aria-label': 'Search the menu', autocomplete: 'off',
+    style: 'flex:1;min-width:0;font-size:17px', oninput: () => { find = search.value; fill(); }});
+  const fill = () => {
+    let list;
+    if (find.trim()) {
+      list = B.items.filter(i => matches(i, find)).slice(0, 60);
+      subs.replaceChildren();
+    } else {
+      const inCat = B.items.filter(i => cat === 0 ? !i.category_id : i.category_id === cat);
+      const g = groupsOf(inCat);
+      if (sub && !g.names.includes(sub)) sub = null;
+      subs.replaceChildren(g.names.length ? [el('button', {class: 'btn sm', 'aria-pressed': !sub, text: 'All', onclick: () => { sub = null; fill(); }})].concat(
+        g.names.map(n => el('button', {class: 'btn sm', 'aria-pressed': sub === n, text: n === 'other' ? 'Others' : title(n), onclick: () => { sub = n; fill(); }}))) : []);
+      list = sub ? inCat.filter(i => g.key(i) === sub) : inCat;
+    }
+    box.replaceChildren(list.length ? list.map(i => el('button', {class: 'it', disabled: i.sold_out || !open, onclick: () => pick(i)}, el('span', {style: 'font-weight:600', text: i.name}),
+      el('span', {class: 'p', text: i.sold_out ? 'SOLD OUT' : money(takeaway && i.takeaway_price !== null ? i.takeaway_price : i.price)}))) :
+      el('p', {class: 'mut', text: find.trim() ? 'Nothing found. Try fewer letters.' : 'Nothing here.'}));
+  };
+  const mic = canListen() && open ? el('button', {class: 'btn pri', text: '\u{1F3A4} Speak', 'aria-label': 'Say the order', onclick: listen}) : null;
+  const clear = el('button', {class: 'btn', text: '\u00D7', 'aria-label': 'Clear search', onclick: () => { find = ''; search.value = ''; fill(); search.focus(); }});
+  fill();
+  return el('div', {}, el('div', {class: 'row', style: 'gap:6px;margin-bottom:8px;flex-wrap:nowrap'}, search, clear, mic),
+    el('div', {class: 'cats', role: 'group', 'aria-label': 'Categories'},
+      cats.map(c => el('button', {class: 'btn', 'aria-pressed': cat === c.id && !find.trim(), text: c.name, onclick: () => { cat = c.id; sub = null; find = ''; drawOrder(); }})),
+      hasLoose ? el('button', {class: 'btn', 'aria-pressed': cat === 0 && !find.trim(), text: 'Other', onclick: () => { cat = 0; sub = null; find = ''; drawOrder(); }}) : null),
+    subs, box,
+    !B.items.length ? el('p', {class: 'mut', text: 'The menu is empty. Add items in the cloud dashboard under Menu > Items.'}) : null);
+}
+function canListen() { return !!((window.MejaBridge && MejaBridge.listen) || window.SpeechRecognition || window.webkitSpeechRecognition); }
+function listen() {
+  if (window.MejaBridge && MejaBridge.listen) return MejaBridge.listen();       // the app opens the phone's own voice typing
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new R();
+  r.lang = 'ms-MY'; r.interimResults = false; r.maxAlternatives = 1;
+  const close = modal('Listening...', el('p', {class: 'stat', style: 'text-align:center', text: '\u{1F3A4}'}), [{label: 'Stop', run: () => { r.stop(); }}]);
+  r.onresult = e => { close(); window.onHeard(e.results[0][0].transcript); };
+  r.onerror = e => { close(); toast(e.error === 'not-allowed' ? 'Allow the microphone for this page first.' : 'Did not hear anything. Try again.', true); };
+  r.onend = () => close();
+  r.start();
+}
+// What was said comes here (from the app or the browser); nothing is added until the person taps Add.
+window.onHeard = async text => {
+  if (!cur || !String(text || '').trim()) return;
+  let r;
+  try { r = await api('POST', '/api/till/hear', {text}); } catch (e) { return toast(e.message, true); }
+  const lines = r.lines.filter(l => !l.sold_out);
+  const gone = r.lines.filter(l => l.sold_out).map(l => l.name);
+  const list = el('div', {});
+  const draw = () => list.replaceChildren(lines.length ? lines.map((l, n) => el('div', {class: 'row', style: 'padding:6px 0;border-bottom:1px solid var(--line)'},
+    el('b', {style: 'min-width:34px;font-size:18px', text: l.qty + 'x'}), el('span', {class: 'grow'}, l.name, l.takeaway ? el('span', {class: 'pill warn', style: 'margin-left:6px', text: 'bungkus'}) : null,
+      l.note ? el('div', {class: 'small', style: 'color:var(--warn)', text: '** ' + l.note}) : null),
+    el('button', {class: 'btn sm bad', text: '\u00D7', 'aria-label': 'Remove ' + l.name, onclick: () => { lines.splice(n, 1); draw(); }}))) :
+    el('p', {class: 'mut', text: 'No menu item was heard.'}));
+  draw();
+  const body = el('div', {}, el('p', {class: 'mut small', text: 'Heard: "' + r.text + '"'}), list,
+    gone.length ? el('p', {class: 'small', style: 'color:var(--bad)', text: 'Sold out: ' + gone.join(', ')}) : null,
+    r.unknown.length ? el('p', {class: 'small'}, 'Not on the menu: ', el('b', {text: r.unknown.join(' ')}), ' ',
+      el('button', {class: 'btn sm', text: 'Search for it', onclick: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); find = r.unknown.join(' '); drawOrder(); }})) : null);
+  modal('Add these?', body, [{label: 'Back'}, {label: 'Say again', run: () => { setTimeout(listen, 50); }},
+    {label: 'Add to bill', cls: 'pri', run: async () => {
+      if (!lines.length) return false;
+      await doAct('items', 'Added', {lines: lines.map(l => ({item_id: l.item_id, qty: l.qty, takeaway: l.takeaway, note: l.note}))});
+    }}]);
+};
+
 async function doAct(path, msg, body) {
   const r = await act(() => api('POST', `/api/till/orders/${cur.id}/${path}`, body || {}), msg);
   if (r) { cur = r; drawOrder(); refresh(true).catch(() => {}); }

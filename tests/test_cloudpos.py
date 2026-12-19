@@ -701,3 +701,16 @@ def test_staff_role_from_another_outlet_is_refused_cleanly_not_a_server_error():
     good = client.post("/api/people/staff", json={"name": "Mahathir", "role_id": role6["id"], "pin": "739215"}, headers=h6)
     assert good.status_code == 200
     assert client.post("/api/till/login", json={"outlet_code": r.json()["code"], "pin": "739215"}).status_code == 200
+
+
+def test_said_order_becomes_lines_with_counts_bungkus_and_notes_but_adds_nothing_by_itself():
+    s = Shop()
+    s.post("/api/admin/items", {"name": "Teh O Limau Ais", "price": 280})
+    heard = lambda t: [(x["qty"], x["name"], x["takeaway"], x["note"]) for x in s.post("/api/till/hear", {"text": t})["lines"]]
+    assert heard("roti canai dua, teh tarik satu bungkus") == [(2, "Roti Canai", False, ""), (1, "Teh Tarik", True, "")]
+    assert heard("dua teh tarik satu roti canai") == [(2, "Teh Tarik", False, ""), (1, "Roti Canai", False, "")]
+    assert heard("teh tarek kurang manis") == [(1, "Teh Tarik", False, "kurang manis")]
+    assert heard("teh o ais limau 2 tapau") == [(2, "Teh O Limau Ais", True, "")]
+    r = s.post("/api/till/hear", {"text": "nasi kerabu satu"})
+    assert r["lines"] == [] and r["unknown"] == ["nasi", "kerabu"]
+    assert s.get("/api/till/orders") == []                    # hearing never opens or adds to a bill

@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -17,6 +18,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -126,12 +128,40 @@ public class TillActivity extends Activity {
             }
         }
 
+        /** The phone's own voice typing (Google). What was said goes back to window.onHeard in the till page. */
+        @JavascriptInterface
+        public void listen() {
+            main.post(new Runnable() {
+                @Override public void run() {
+                    if (gone) return;
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ms-MY");
+                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say the order, e.g. teh tarik dua, roti canai satu");
+                    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                    try { startActivityForResult(i, HEAR); }
+                    catch (Exception e) { Toast.makeText(TillActivity.this, "Voice typing is not on this tablet. Install or turn on the Google app.", Toast.LENGTH_LONG).show(); }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void openSettings() {
             main.post(new Runnable() {
                 @Override public void run() { if (!gone) startActivity(new Intent(TillActivity.this, StatusActivity.class)); }
             });
         }
+    }
+
+    static final int HEAR = 7;
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != HEAR || result != RESULT_OK || data == null || web == null) return;
+        java.util.ArrayList<String> said = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (said == null || said.isEmpty()) return;
+        web.evaluateJavascript("window.onHeard && window.onHeard(" + JSONObject.quote(said.get(0)) + ")", null);
     }
 
     @Override

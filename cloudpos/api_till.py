@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from . import orders as svc
-from . import printing, reports
+from . import hearing, printing, reports
 from .api_admin import DEFAULT_SETTINGS
 from .database import get_db, now
 from .security import Ctx, audit, check_password, client_ip, ctx, issue_token, limiter, pin_lookup
@@ -88,6 +88,17 @@ def create_order(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = De
 @router.get("/api/till/orders/{oid}")
 def read_order(oid: int, c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
     return svc.order_json(svc.get_order(db, c.outlet.id, oid))
+
+
+@router.post("/api/till/hear")
+def hear(request: Request, body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    """What a waiter said, as lines to show them. Adds nothing: the till asks first."""
+    c.need("till.sell")
+    if not limiter.check(f"hear:{c.outlet.id}:{client_ip(request)}", 60, 60):
+        raise HTTPException(429, "Too many tries. Wait a minute.")
+    text = str(body.get("text") or "")[:500]
+    items = db.scalars(select(m.Item).where(m.Item.outlet_id == c.outlet.id, m.Item.active.is_(True))).all()
+    return {"text": text, **hearing.hear(text, items)}
 
 
 @router.post("/api/till/orders/{oid}/items")
