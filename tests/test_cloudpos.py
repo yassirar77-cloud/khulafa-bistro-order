@@ -653,3 +653,16 @@ def test_four_shops_button_fills_outlets_the_owner_already_made_under_their_own_
     assert all(o["added"] == o["total"] > 300 for o in r)
     du = next(x["id"] for x in s.get("/api/me")["outlets"] if x["name"] == "Nasi kandar khulafa du")
     assert client.get("/api/admin/items", headers={**s.h, "X-Outlet": str(du)}).json() == []   # not one of the four: untouched
+
+
+def test_a_second_outlet_on_bistros_menu_does_not_hide_the_bistro_outlet_from_the_four_shops_button():
+    s = Shop(with_printers=False)
+    du = s.post("/api/admin/outlets", {"name": "Nasi kandar khulafa du", "pin": "4821"})["id"]
+    s.post("/api/admin/outlets", {"name": "Khulafa bistro", "pin": "4821"})
+    h = {**s.h, "X-Outlet": str(du)}
+    assert client.put("/api/admin/aisha", headers=h, json={"shop": "bistro"}).json()["shop"] == "bistro"
+    assert client.post("/api/admin/aisha/import", headers=h, json={}).json()["added"] > 500
+    r = s.post("/api/admin/aisha/shops", {"pin": "4821"})["outlets"]
+    bistro = {o["name"]: o for o in r if o["shop"] == "bistro"}
+    assert set(bistro) == {"Nasi kandar khulafa du", "Khulafa bistro"} and not any(o["new"] for o in bistro.values())
+    assert bistro["Khulafa bistro"]["added"] == bistro["Khulafa bistro"]["total"] and bistro["Nasi kandar khulafa du"]["added"] == 0

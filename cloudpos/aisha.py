@@ -182,20 +182,21 @@ def aisha_add_shops(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session =
     mine = list(db.scalars(select(m.Outlet).where(m.Outlet.business_id == c.user.business_id, m.Outlet.active.is_(True)).order_by(m.Outlet.id)))
     out = []
     for shop, (name, _) in SHOPS.items():
-        o = (next((x for x in mine if shop_of(x) == shop), None)
-             or next((x for x in mine if not shop_of(x) and svc.norm(x.name) == svc.norm(name)), None)
-             or next((x for x in mine if not shop_of(x) and any(w in svc.norm(x.name) for w in SHOP_WORDS[shop])), None))
-        new = o is None
-        if new:
-            o = seed_outlet(db, c.user.business_id, name, c.who, pin)
-        s = dict(o.settings or {})
-        s["aisha_branch"] = shop
-        o.settings = s
-        db.flush()
-        r = import_menu(db, o, shop)
-        audit(db, c, o.id, "menu", f"{'Outlet added with' if new else 'Outlet updated to'} the menu of {name}: "
-                                   f"{r['added']} added, {r['repriced']} price(s) changed")
-        out.append({"shop": shop, "name": o.name, "code": o.code, "new": new, **r})
+        # every outlet that is this shop: set to it already (the owner may run two outlets on one shop's menu),
+        # or named like it; a new outlet only when there is none at all
+        todo = [(x, False) for x in mine if shop_of(x) == shop or (not shop_of(x) and (
+            svc.norm(x.name) == svc.norm(name) or any(w in svc.norm(x.name) for w in SHOP_WORDS[shop])))]
+        if not todo:
+            todo = [(seed_outlet(db, c.user.business_id, name, c.who, pin), True)]
+        for o, new in todo:
+            s = dict(o.settings or {})
+            s["aisha_branch"] = shop
+            o.settings = s
+            db.flush()
+            r = import_menu(db, o, shop)
+            audit(db, c, o.id, "menu", f"{'Outlet added with' if new else 'Outlet updated to'} the menu of {name}: "
+                                       f"{r['added']} added, {r['repriced']} price(s) changed")
+            out.append({"shop": shop, "name": o.name, "code": o.code, "new": new, **r})
     db.commit()
     return {"outlets": out}
 
