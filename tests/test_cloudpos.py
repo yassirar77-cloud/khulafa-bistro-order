@@ -772,9 +772,17 @@ def test_closing_a_shift_opens_the_next_one_and_the_month_report_adds_up(monkeyp
     assert boot["period"] in ("Morning", "Night") and boot["due_at"].endswith("Z")
     a = s.table_order("T1", [{"item_id": s.nasi, "qty": 1}, {"item_id": s.teh, "qty": 1}])                  # 12.00
     s.post(f"/api/till/orders/{a['id']}/pay", {"payments": [{"method_id": s.methods["QR Pay"], "amount": 1200}]})
-    s.post("/api/till/shift/cash", {"kind": "out", "amount": 500, "reason": "Pay to gas"})
+    s.post("/api/till/shift/cash", {"kind": "out", "amount": 500, "reason": "Pay to gas", "category": "purchase"})
+    s.post("/api/till/shift/cash", {"kind": "bank", "amount": 400, "reason": "Ayam Berlain", "category": "purchase"})    # online: not from the drawer
+    s.post("/api/till/shift/cash", {"kind": "bank", "amount": 100, "reason": "Advance to Taj", "category": "staff"})
+    s.post("/api/till/shift/cash", {"kind": "bank", "amount": 100, "reason": "x y z", "category": "nonsense"}, 422)
+    live = s.get("/api/till/shift")["shift"]
+    assert (live["cash_out"], live["online_out"], live["net_after_expenses"]) == (500, 500, 200)
     out = s.post("/api/till/shift/close", {"counted_cash": 29500, "closing_float": 29500})
-    assert out["next_shift"]["number"] == 2 and out["summary"]["difference"] == 0
+    assert out["next_shift"]["number"] == 2 and out["summary"]["difference"] == 0                           # online pay-outs left the drawer alone
+    assert {r["name"]: r["amount"] for r in out["summary"]["expense_types"]} == {"Supplier / purchase": 900, "Staff (advance, salary)": 100}
+    for word in ("EXPENSES AGAINST SALES", "PAID ONLINE - BANK TRANSFER", "Ayam Berlain", "PAID OUT - CASH FROM THE DRAWER", "NET AFTER EXPENSES"):
+        assert word in out["text"], word
     assert s.get("/api/till/bootstrap")["shift"]["number"] == 2                                             # selling goes on
     to, subject, text = sent[0]
     assert to == [s.email] and boot["period"].upper() + " SHIFT CLOSE 1" in subject                         # no address list -> the owner
@@ -787,6 +795,8 @@ def test_closing_a_shift_opens_the_next_one_and_the_month_report_adds_up(monkeyp
     d = s.get("/api/reports/month-report?month=" + month)
     r = d["report"]
     assert (r["total"], r["bills"], r["cash_out"], r["difference"]) == (1500, 2, 700, 0) and len(r["shifts"]) == 2
+    assert (r["online_out"], r["expenses"], r["net_after_expenses"]) == (500, 1200, 300)
+    assert r["days"][0]["paid_online"] == 500 and "PAID ONLINE - BANK TRANSFER" in d["text"] and "AYAM BERLAIN" in d["text"]
     assert sum(x["total"] for x in r["days"]) == 1500 and sum(x["amount"] for x in r["methods"]) == 1500
     assert r["paid_out"] == [{"name": "PAY TO GAS", "qty": 2, "amount": 700}]
     assert "MONTHLY REPORT" in d["text"] and "PAY TO GAS" in d["text"] and "Roti Canai" in d["text"] and "STAFF MONTHLY SALES" in d["text"]

@@ -259,7 +259,8 @@ class CashMove(Base):
     id: Mapped[int] = PK()
     outlet_id: Mapped[int] = OUTLET()
     shift_id: Mapped[int] = mapped_column(ForeignKey("cp_shift.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(4))                         # out | in
+    kind: Mapped[str] = mapped_column(String(4))                         # out (cash paid out) | in | bank (paid online, not from the drawer)
+    category: Mapped[str] = mapped_column(String(12), default="")        # purchase | staff | other
     amount: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str] = mapped_column(String(200), default="")
     by: Mapped[str] = mapped_column(String(80), default="")

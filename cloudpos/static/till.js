@@ -439,9 +439,23 @@ async function shiftMenu() {
   if (!r || !r.shift) return;
   const s = r.shift, row = (l, v) => el('tr', {}, el('td', {text: l}), el('td', {class: 'num', text: v}));
   const close = modal(shiftName() + ' ' + s.shift_number, el('div', {}, el('p', {class: 'mut', text: `Opened ${s.opened_at} by ${s.opened_by}`}),
-    el('table', {}, row('Sales so far', money(s.total)), row('Bills paid', s.bills), (s.methods || []).map(m => row('  ' + m.name, money(m.amount))), row('Cash that should be in the drawer', money(s.expected_cash)), row('Bills still open', s.pending_bills)),
-    el('div', {class: 'acts'}, el('button', {class: 'btn', text: 'Cash out', onclick: () => { close(); cashMove('out'); }}), el('button', {class: 'btn', text: 'Cash in', onclick: () => { close(); cashMove('in'); }}),
+    el('table', {}, row('Sales so far', money(s.total)), row('Bills paid', s.bills), (s.methods || []).map(m => row('  ' + m.name, money(m.amount))), row('Paid out in cash', money(s.cash_out || 0)), row('Paid online', money(s.online_out || 0)), row('Sales after expenses', money(s.net_after_expenses == null ? s.total : s.net_after_expenses)), row('Cash that should be in the drawer', money(s.expected_cash)), row('Bills still open', s.pending_bills)),
+    el('div', {class: 'acts'}, el('button', {class: 'btn', style: 'grid-column:1/3', text: 'Pay out (supplier, staff, expense)', onclick: () => { close(); payOut(); }}),
+      el('button', {class: 'btn', style: 'grid-column:1/3', text: 'Put cash into the drawer', onclick: () => { close(); cashMove('in'); }}),
       el('button', {class: 'btn pri big', style: 'grid-column:1/3', text: 'Close shift', onclick: () => { close(); closeShift(s); }}))));
+}
+// A pay-out: cash taken from the drawer, or an online transfer (does not touch the drawer). Both show as expenses on the reports.
+function payOut() {
+  const pick = (opts) => { const box = el('div', {class: 'row', style: 'flex-wrap:wrap;gap:8px'}); let val = opts[0][0];
+    const draw = () => box.replaceChildren(...opts.map(([v, t]) => el('button', {class: 'btn' + (v === val ? ' pri' : ''), type: 'button', text: t, 'aria-pressed': String(v === val), onclick: () => { val = v; draw(); }})));
+    draw(); return {box, get value() { return val; }}; };
+  const how = pick([['out', 'Cash from drawer'], ['bank', 'Online transfer']]), type = pick([['purchase', 'Supplier'], ['staff', 'Staff'], ['other', 'Other']]);
+  const a = el('input', {type: 'text', inputmode: 'decimal', placeholder: '0.00'}), why = el('input', {type: 'text', maxlength: 200, placeholder: 'e.g. Pay to gas / Advance to Taj'});
+  modal('Pay out', el('div', {}, el('label', {text: 'Paid by'}), how.box, el('label', {text: 'Kind of expense'}), type.box, el('label', {text: 'Paid to / what for'}), why, el('label', {text: 'Amount'}), a,
+    el('p', {class: 'mut small', text: 'Online transfer is not taken from the drawer cash. Both kinds show on the shift and monthly report.'})), [{label: 'Back'}, {label: 'Save', cls: 'pri', run: async () => {
+    const sen = toSen(a.value); if (isNaN(sen) || sen <= 0) throw new Error('Enter an amount');
+    await api('POST', '/api/till/shift/cash', {kind: how.value, category: type.value, amount: sen, reason: why.value}); toast(how.value === 'bank' ? 'Online payment recorded' : 'Cash pay-out recorded');
+  }}]);
 }
 function cashMove(kind) {
   const a = el('input', {type: 'text', inputmode: 'decimal'}), why = el('input', {type: 'text', maxlength: 200, placeholder: kind === 'out' ? 'e.g. beli ais' : 'e.g. tambah duit kecil'});

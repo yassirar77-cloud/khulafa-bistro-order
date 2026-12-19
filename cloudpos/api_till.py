@@ -347,12 +347,16 @@ def shift_cash(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depe
         amount = int(body.get("amount") or 0)
     except (TypeError, ValueError):
         raise HTTPException(422, "Amount is not a number")
-    if kind not in ("in", "out") or amount <= 0:
-        raise HTTPException(422, "Enter cash in or cash out with an amount")
+    category = str(body.get("category") or "other")
+    if kind not in ("in", "out", "bank") or amount <= 0:
+        raise HTTPException(422, "Enter cash in, cash out or an online payment, with an amount")
+    if category not in reports.EXPENSE_TYPES:
+        raise HTTPException(422, "Choose what kind of expense it is")
     if len(reason) < 3:
-        raise HTTPException(422, "Write what the cash was for")
-    db.add(m.CashMove(outlet_id=c.outlet.id, shift_id=sh.id, kind=kind, amount=amount, reason=reason[:200], by=c.who))
-    audit(db, c, c.outlet.id, "cash_" + kind, reason, amount)
+        raise HTTPException(422, "Write who was paid and what for")
+    db.add(m.CashMove(outlet_id=c.outlet.id, shift_id=sh.id, kind=kind, amount=amount, reason=reason[:200], by=c.who,
+                      category="" if kind == "in" else category))
+    audit(db, c, c.outlet.id, "paid_online" if kind == "bank" else "cash_" + kind, reason, amount)
     db.commit()
     return {"ok": True}
 

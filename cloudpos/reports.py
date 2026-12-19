@@ -127,6 +127,11 @@ def shift_summary(db: Session, outlet: m.Outlet, shift: m.Shift) -> dict:
     moves = list(db.scalars(select(m.CashMove).where(m.CashMove.shift_id == shift.id).order_by(m.CashMove.id)))
     cash_in = sum(x.amount for x in moves if x.kind == "in")
     cash_out = sum(x.amount for x in moves if x.kind == "out")
+    online_out = sum(x.amount for x in moves if x.kind == "bank")
+    exp_cats: dict = {}
+    for x in moves:
+        if x.kind in ("out", "bank"):
+            _bump(exp_cats, EXPENSE_TYPES.get(x.category or "", "Other expense"), 1, x.amount)
     end = shift.closed_at or now()
     audits = list(db.scalars(select(m.Audit).where(m.Audit.outlet_id == outlet.id, m.Audit.at >= shift.opened_at, m.Audit.at <= end,
                                                     m.Audit.action.in_(("void_item", "void_bill", "discount", "reprint")))))
@@ -140,8 +145,12 @@ def shift_summary(db: Session, outlet: m.Outlet, shift: m.Shift) -> dict:
         "opened_at": fmt_dt(outlet, shift.opened_at), "closed_at": fmt_dt(outlet, shift.closed_at) if shift.closed_at else "",
         "opened_by": shift.opened_by, "closed_by": shift.closed_by,
         "opening_float": shift.opening_float, "cash_in": cash_in, "cash_out": cash_out,
-        "cash_moves": [{"kind": x.kind, "amount": x.amount, "reason": x.reason, "by": x.by} for x in moves],
+        "cash_moves": [{"kind": x.kind, "amount": x.amount, "reason": x.reason, "by": x.by,
+                        "type": EXPENSE_TYPES.get(x.category or "", "Other expense") if x.kind != "in" else ""} for x in moves],
         "paid_out": [r for r in sorted(_group(moves, "out").values(), key=lambda r: (-r["amount"], r["name"]))],
+        "paid_online": [r for r in sorted(_group(moves, "bank").values(), key=lambda r: (-r["amount"], r["name"]))],
+        "expense_types": sorted(exp_cats.values(), key=lambda r: (-r["amount"], r["name"])),
+        "online_out": online_out, "expenses": cash_out + online_out, "net_after_expenses": f["total"] - cash_out - online_out,
         "expected_cash": expected, "counted_cash": shift.counted_cash,
         "difference": (shift.counted_cash - expected) if shift.counted_cash is not None else None,
         "closing_float": shift.closing_float, "denominations": shift.denominations or {},
@@ -152,6 +161,24 @@ def shift_summary(db: Session, outlet: m.Outlet, shift: m.Shift) -> dict:
         "reprints": sum(1 for a in audits if a.action == "reprint"),
     })
     return f
+
+
+EXPENSE_TYPES = {"purchase": "Supplier / purchase", "staff": "Staff (advance, salary)", "other": "Other expense"}
+
+
+def _pct(part: int, whole: int) -> str:
+    return f"{part * 100 / whole:.1f} %" if whole else "-"
+
+
+def expense_lines(s: dict, width: int = 44) -> list[str]:
+    """Expenses against sales: the same block on the shift, day and monthly reports."""
+    total, cash, online = s.get("total", 0), s.get("cash_out", 0), s.get("online_out", 0)
+    L = ["EXPENSES AGAINST SALES", _row("TOTAL SALES", money(total), width), _row("PAID OUT CASH (-)", money(cash), width),
+         _row("PAID ONLINE (-)", money(online), width), _row("TOTAL EXPENSES", money(cash + online), width),
+         _row("NET AFTER EXPENSES", money(total - cash - online), width), _row("EXPENSES % OF SALES", _pct(cash + online, total), width)]
+    for r in s.get("expense_types") or []:
+        L.append(_row("  " + r["name"][:20], money(r["amount"]), width))
+    return L
 
 
 def _group(moves, kind: str) -> dict:
@@ -203,7 +230,8 @@ def summary_text(s: dict, title: str) -> str:
     L += [_row("BILLS PAID", str(s.get("bills", 0))), _row("GROSS SALES", money(s.get("gross", 0))),
           _row("DISCOUNT", "-" + money(s.get("discount", 0))), _row("SERVICE CHARGE", money(s.get("service", 0))),
           _row("TAX", money(s.get("tax", 0))), _row("ROUNDING", money(s.get("rounding", 0))),
-          _row("TOTAL SALES", money(s.get("total", 0))), "-" * 44, "PAYMENTS"]
+          _row("TOTAL SALES", money(s.get("total", 0))),
+          _row("AVERAGE BILL", money(round(s.get("total", 0) / s["bills"]) if s.get("bills") else 0)), "-" * 44, "PAYMENTS"]
     for r in s.get("methods", []):
         L.append(_row("  " + r["name"][:20], money(r["amount"])))
     L += ["-" * 44, _row("CASH SALES", money(s.get("cash_sales", 0))), _row("CASH OUT (-)", money(s.get("cash_out", 0))),
@@ -212,7 +240,7 @@ def summary_text(s: dict, title: str) -> str:
           _row("CASH EXPECTED", money(s.get("expected_cash", 0)))]
     if s.get("counted_cash") is not None:
         L += [_row("CASH COUNTED", money(s["counted_cash"])), _row("BALANCE +/-", money(s.get("difference") or 0))]
-    L += [_row("CLOSING FLOAT", money(s.get("closing_float", 0))), "-" * 44,
+    L += [_row("CLOSING FLOAT", money(s.get("closing_float", 0))), "-" * 44, *expense_lines(s), "-" * 44,
           _row("BILLS STILL OPEN", f'{s.get("pending_bills", 0)} / {money(s.get("pending_amount", 0))}'),
           _row("CANCELLED ITEMS", f'{s.get("void_count", 0)} / {money(s.get("void_amount", 0))}'),
           _row("REPRINTS", str(s.get("reprints", 0)))]
@@ -238,10 +266,12 @@ def summary_text(s: dict, title: str) -> str:
         if v is s["voids"][0]:
             L += ["", "=" * 44, "CANCELLED (after sent to kitchen)", "-" * 44]
         L.append(f'{v["who"][:12]:<13}{v["detail"][:21]:<21}{money(v["amount"]):>10}')
-    for mv in s.get("cash_moves") or []:
-        if mv is s["cash_moves"][0]:
-            L += ["", "=" * 44, "CASH IN / OUT", "-" * 44]
-        L.append(f'{mv["kind"].upper():<4}{mv["reason"][:28]:<29}{money(mv["amount"]):>11}')
+    for kind, head in (("out", "PAID OUT - CASH FROM THE DRAWER"), ("bank", "PAID ONLINE - BANK TRANSFER"), ("in", "CASH PUT INTO THE DRAWER")):
+        rows = [mv for mv in s.get("cash_moves") or [] if mv["kind"] == kind]
+        if rows:
+            L += ["", "=" * 44, head, f'{"DESCRIPTION":<25}{"BY":<8}{"AMOUNT":>11}', "-" * 44]
+            L += [f'{mv["reason"][:24]:<25}{mv["by"][:7]:<8}{money(mv["amount"]):>11}' for mv in rows]
+            L += ["-" * 44, _row("TOTAL", money(sum(mv["amount"] for mv in rows)))]
     for p in s.get("non_cash_payments") or []:
         if p is s["non_cash_payments"][0]:
             L += ["", "=" * 44, "QR / CARD / ONLINE PAYMENTS", f'{"BILL":<7}{"TIME":<13}{"PAID BY":<13}{"AMOUNT":>11}', "-" * 44]
@@ -286,6 +316,10 @@ def summary_html(s: dict, title: str) -> str:
              + (f" &middot; {e(s['period'])} shift {e(_dmy(s.get('business_day', '')))}" if s.get("period") and s.get("closed_at") else "")
              + (f" &middot; shift {s.get('shift_number')} &middot; {e(s.get('opened_at', ''))} to {e(s.get('closed_at', ''))}" if s.get("closed_at") else "")
              + "</p>", warn, table(head), "<h3>Payments</h3>", table([(r["name"], money(r["amount"])) for r in s.get("methods", [])] or [("No payments", "-")]),
+             "<h3>Expenses against sales</h3>", table([("Total sales", money(s.get("total", 0))), ("Paid out in cash", "-" + money(s.get("cash_out", 0))),
+                                                       ("Paid online (bank transfer)", "-" + money(s.get("online_out", 0))),
+                                                       ("Net after expenses", money(s.get("total", 0) - s.get("cash_out", 0) - s.get("online_out", 0))),
+                                                       ("Expenses % of sales", _pct(s.get("cash_out", 0) + s.get("online_out", 0), s.get("total", 0)))]),
              "<h3>Cash drawer</h3>", table(cash),
              "<h3>Checks</h3>", table([("Cancelled after sent to kitchen", f"{s.get('void_count', 0)} / {money(s.get('void_amount', 0))}"),
                                        ("Reprints", str(s.get("reprints", 0)))])]
@@ -381,7 +415,8 @@ def month_report(db: Session, outlet: m.Outlet, month: str) -> dict:
     for sh in shifts:
         day, period = shift_day(outlet, sh)
         s = sh.summary or {}
-        d = days.setdefault(day, {"day": day, "bills": 0, "total": 0, "paid_out": 0, "tax": 0, "difference": 0})
+        d = days.setdefault(day, {"day": day, "bills": 0, "total": 0, "paid_out": 0, "paid_online": 0, "tax": 0, "difference": 0})
+        d["paid_online"] += s.get("online_out", 0)
         d["bills"] += s.get("bills", 0)
         d["total"] += s.get("total", 0)
         d["paid_out"] += s.get("cash_out", 0)
@@ -390,34 +425,36 @@ def month_report(db: Session, outlet: m.Outlet, month: str) -> dict:
         rows.append({"day": day, "period": period, "number": sh.number, "total": s.get("total", 0), "paid_out": s.get("cash_out", 0),
                      "counted_cash": s.get("counted_cash"), "difference": s.get("difference") or 0, "by": sh.closed_by})
     r = merge([sh.summary or {} for sh in shifts])
-    for k in ("methods", "categories", "items", "staff", "paid_out"):
+    for k in ("methods", "categories", "items", "staff", "paid_out", "paid_online", "expense_types"):
         r.setdefault(k, [])
     r.update({"outlet": outlet.name, "address": outlet.address, "currency": outlet.currency, "month": month,
               "month_name": first.strftime("%b %Y"), "days": [days[k] for k in sorted(days)], "shifts": rows,
               "total": r.get("total", 0), "bills": r.get("bills", 0), "tax": r.get("tax", 0), "discount": r.get("discount", 0),
-              "cash_out": r.get("cash_out", 0), "difference": sum(x["difference"] for x in rows)})
+              "cash_out": r.get("cash_out", 0), "online_out": r.get("online_out", 0),
+              "expenses": r.get("cash_out", 0) + r.get("online_out", 0),
+              "net_after_expenses": r.get("total", 0) - r.get("cash_out", 0) - r.get("online_out", 0), "difference": sum(x["difference"] for x in rows)})
     return r
 
 
 def month_text(r: dict) -> str:
-    W = 46
+    W = 52
     L = [f'MONTHLY REPORT ON {r["month_name"]}'.center(W), r["outlet"].center(W)]
     L += [ln.strip().center(W) for ln in (r.get("address") or "").splitlines() if ln.strip()]
-    L += ["=" * W, f'{"DATE":<12}{"SALE":>12}{"PAID OUT":>11}{"TAX":>11}', "=" * W]
+    L += ["=" * W, f'{"DATE":<11}{"SALE":>11}{"CASH OUT":>10}{"ONLINE":>10}{"NET":>10}', "=" * W]
     for d in r["days"]:
-        L.append(f'{_dmy(d["day"]):<12}{money(d["total"]):>12}{money(d["paid_out"]):>11}{money(d["tax"]):>11}')
-    net = r["total"] - r["cash_out"]
-    L += ["=" * W, _row("TOTAL SALES", money(r["total"]), W), _row("TAX (in sales)", money(r["tax"]), W),
-          _row("DISCOUNT GIVEN", money(r["discount"]), W), _row("TOTAL PAID OUT (-)", money(r["cash_out"]), W), "=" * W,
-          _row("NET AMOUNT", money(net), W), _row("BILLS PAID", str(r["bills"]), W),
+        L.append(f'{_dmy(d["day"]):<11}{money(d["total"]):>11}{money(d["paid_out"]):>10}{money(d.get("paid_online", 0)):>10}'
+                 f'{money(d["total"] - d["paid_out"] - d.get("paid_online", 0)):>10}')
+    L += ["=" * W, *expense_lines(r, W), "=" * W, _row("BILLS PAID", str(r["bills"]), W), _row("TAX (in sales)", money(r["tax"]), W),
+          _row("DISCOUNT GIVEN", money(r["discount"]), W),
           _row("CASH OVER/SHORT", money(r["difference"]), W), "=" * W, "PAYMENTS RECEIVED"]
     for x in r["methods"]:
         L.append(_row(" TOTAL " + x["name"].upper()[:14], money(x["amount"]), W))
     L += ["=" * W, _row("TOTAL NON-CASH", money(r.get("non_cash_sales", 0)), W), _row("TOTAL CASH", money(r.get("cash_sales", 0)), W)]
-    L += ["", "=" * W, "PAID OUT OF THE DRAWER", f'{"DESCRIPTION":<34}{"AMOUNT":>12}', "=" * W]
-    for x in sorted(r["paid_out"], key=lambda x: x["name"]):
-        L.append(f'{x["name"][:33]:<34}{money(x["amount"]):>12}')
-    L += ["=" * W, _row("TOTAL PAID OUT", money(r["cash_out"]), W)]
+    for key, head_txt, tot in (("paid_out", "PAID OUT - CASH FROM THE DRAWER", r["cash_out"]), ("paid_online", "PAID ONLINE - BANK TRANSFER", r["online_out"])):
+        L += ["", "=" * W, head_txt, f'{"DESCRIPTION":<35}{"TIMES":>5}{"AMOUNT":>12}', "=" * W]
+        for x in sorted(r[key], key=lambda x: x["name"]):
+            L.append(f'{x["name"][:34]:<35}{x["qty"]:>5}{money(x["amount"]):>12}')
+        L += ["=" * W, _row("TOTAL", money(tot), W)]
     L += ["", "=" * W, "SHIFT BY SHIFT", f'{"DATE":<11}{"SHIFT":<9}{"SALE":>11}{"+/-":>8}  {"BY":<5}', "=" * W]
     for x in r["shifts"]:
         L.append(f'{_dmy(x["day"]):<11}{(x["period"] or str(x["number"]))[:8]:<9}{money(x["total"]):>11}{money(x["difference"]):>8}  {x["by"][:5]}')
@@ -444,11 +481,15 @@ def month_html(r: dict) -> str:
                 + "</table>")
     parts = [f"<div style='font-family:system-ui,Arial,sans-serif;color:#111827'><h2 style='margin:0'>Monthly report - {e(r['month_name'])}</h2>",
              f"<p style='color:#6b7280;margin:4px 0 14px'>{e(r['outlet'])}</p>",
-             table(["", cur], [("Total sales", money(r["total"])), ("Paid out of the drawer", "-" + money(r["cash_out"])),
-                               ("Net amount", money(r["total"] - r["cash_out"])), ("Bills paid", r["bills"]),
+             table(["", cur], [("Total sales", money(r["total"])), ("Paid out in cash", "-" + money(r["cash_out"])),
+                               ("Paid online (bank transfer)", "-" + money(r["online_out"])),
+                               ("Net after expenses", money(r["net_after_expenses"])),
+                               ("Expenses % of sales", _pct(r["expenses"], r["total"])), ("Bills paid", r["bills"]),
                                ("Cash over / short", money(r["difference"]))]),
              "<h3>Payments received</h3>", table(["", cur], [(x["name"], money(x["amount"])) for x in r["methods"]] or [("No payments", "-")]),
-             "<h3>Day by day</h3>", table(["Date", "Sale", "Paid out"], [(_dmy(d["day"]), money(d["total"]), money(d["paid_out"])) for d in r["days"]]),
+             "<h3>Expenses by type</h3>", table(["", cur], [(x["name"], money(x["amount"])) for x in r["expense_types"]] or [("No expenses keyed in", "-")]),
+             "<h3>Day by day</h3>", table(["Date", "Sale", "Cash out", "Online", "Net"], [(_dmy(d["day"]), money(d["total"]), money(d["paid_out"]),
+                                          money(d.get("paid_online", 0)), money(d["total"] - d["paid_out"] - d.get("paid_online", 0))) for d in r["days"]]),
              "<h3>Sales by category</h3>", table(["", "Qty", cur], [(x["name"], x["qty"], money(x["amount"])) for x in r["categories"]]),
              "<p style='color:#6b7280'>The full report with every item, staff and paid-out line is attached.</p></div>"]
     return "".join(parts)

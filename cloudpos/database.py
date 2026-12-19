@@ -49,6 +49,20 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, autoflush=True)
 def init_db() -> None:
     from . import models  # noqa: F401  (registers the tables)
     Base.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+# Columns added after the first release: (table, column, SQL type and default). create_all never alters a table.
+NEW_COLUMNS = [("cp_cash_move", "category", "VARCHAR(12) DEFAULT ''")]
+
+
+def _add_missing_columns() -> None:
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    for table, column, ddl in NEW_COLUMNS:
+        if column not in {c["name"] for c in insp.get_columns(table)}:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def get_db():

@@ -557,8 +557,8 @@ PAGES.monthreport = main => {
   const run = async () => {
     try {
       const d = await api('GET', '/api/reports/month-report?month=' + a.value), r = d.report, cur = ME.outlet.currency;
-      out.replaceChildren(el('div', {class: 'grid g4 tiles noprint', style: 'margin-bottom:12px'}, tile('Total sales', cur + ' ' + money(r.total)), tile('Paid out of drawer', money(r.cash_out)),
-        tile('Net amount', money(r.total - r.cash_out)), tile('Cash over / short', money(r.difference))),
+      out.replaceChildren(el('div', {class: 'grid g4 tiles noprint', style: 'margin-bottom:12px'}, tile('Total sales', cur + ' ' + money(r.total)), tile('Expenses (cash + online)', money(r.expenses)),
+        tile('Net after expenses', money(r.net_after_expenses)), tile('Cash over / short', money(r.difference))),
         r.shifts.length ? slip(d.text) : el('p', {class: 'mut', text: 'No shift was closed in this month yet.'}));
     } catch (e) { out.replaceChildren(el('p', {class: 'note bad', text: e.message})); }
   };
