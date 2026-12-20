@@ -162,7 +162,7 @@ function drawOrder() {
   const bill = el('div', {class: 'card', id: 'bill'},
     el('div', {class: 'row'}, el('button', {class: 'btn sm', text: '\u2190 Back', onclick: () => { cur = null; refresh(); }}), el('h2', {class: 'grow', style: 'margin:0', text: o.label}), el('span', {class: 'pill', text: '#' + o.number})),
     el('p', {class: 'mut small', style: 'margin:6px 0', text: `${{dine_in: 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery'}[o.order_type]} - ${o.status === 'billed' ? 'bill printed' : o.status}` + (o.source !== 'till' ? ` - came in by ${o.source}` : '')}),
-    el('div', {}, lines.length ? lines : el('p', {class: 'mut', style: 'padding:14px 0', text: 'Tap items to add them.'})),
+    el('div', {class: 'lines'}, lines.length ? lines : el('p', {class: 'mut', style: 'padding:14px 0', text: 'Tap items to add them.'})),
     el('table', {class: 'tot', style: 'margin-top:8px'}, row('Subtotal', money(o.subtotal)), o.discount ? row('Discount', '-' + money(o.discount)) : null, o.service ? row('Service charge', money(o.service)) : null,
       o.tax ? row('Tax', money(o.tax)) : null, o.rounding ? row('Rounding', money(o.rounding)) : null, row('TOTAL', C() + money(o.total), 'big')),
     open ? el('div', {class: 'acts'},
@@ -170,6 +170,10 @@ function drawOrder() {
       b('Pay', 'big', payBox, !o.item_count), b('Print bill', '', () => doAct('bill', 'Bill sent to printer'), !o.item_count), b('More...', '', moreMenu)) :
       el('div', {class: 'acts'}, can('till.reprint') && o.status === 'paid' ? b('Print receipt again', '', () => act(() => api('POST', `/api/till/orders/${o.id}/reprint`, {what: 'receipt'}), 'Sent to printer')) : null));
   view.replaceChildren(el('div', {id: 'order'}, menu, bill));
+  const bar = document.getElementById('bar');
+  if (bar) document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px');
+  const last = bill.querySelector('.line.new:last-of-type') || bill.querySelector('.lines .line:last-child');
+  if (last) { const box = window.innerWidth < 560 ? bill.querySelector('.lines') : bill; box.scrollTop = box.scrollHeight; }   // newest item in view
 }
 // ------------------------------------------------------------ finding an item: groups, search, voice
 const words = t => String(t || '').toLowerCase().replace(/-/g, ' ').match(/[a-z0-9]+/g) || [];
