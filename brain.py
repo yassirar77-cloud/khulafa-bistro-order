@@ -1048,10 +1048,16 @@ def one_of_each_way(data, speech):
     names = [y for y in hearing.said_items(speech) if y in MENU]
     spans = _spans(toks, names)
     ops = data.get("ops") or []
+    counted_in_front = []                             # per item: is the number just before it its own count?
     for k, (start, end, x) in enumerate(spans):
         stop = spans[k + 1][0] if k + 1 < len(spans) else len(toks)
         after = toks[end:stop]
-        total = _WORD_NUM.get(toks[start - 1]) if start and toks[start - 1] in _WORD_NUM else None
+        # "roti canai dua, teh tarik satu bungkus": that "dua" is the roti canai's count (said after it, as the
+        # customer says every count in this sentence), never "two teh tarik, one of them bungkus".
+        mine_in_front = bool(start and toks[start - 1] in _WORD_NUM
+                             and not (k and spans[k - 1][1] == start - 1 and not counted_in_front[k - 1]))
+        counted_in_front.append(mine_in_front)
+        total = _WORD_NUM.get(toks[start - 1]) if mine_in_front else None
         segs = []                                     # [(count, [words])], each started by a number word
         for t in after:
             if t in _WORD_NUM:
