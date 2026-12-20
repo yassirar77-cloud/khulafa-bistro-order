@@ -1009,6 +1009,84 @@ def a_named_item_is_not_a_note(data, speech, order):
     return data
 
 
+def nothing_of_it_was_said(data, speech, alternatives=None, order=None):
+    """"Tok garing satu" written as Teh C Ais (Bistro T82, 19 Dec): not one word of the dish was said, nor anything
+    that sounds like one. That is not hearing, it is a guess: it is not written, and Aisha says she missed it."""
+    heard = _heard_words(speech, alternatives)
+    if not heard or (set(hearing.words(speech)) & _CHANGE_WORDS and order):
+        return data
+    hinted = {name for _, name in hearing.hints(speech)}
+    on = {_key(l.get("name")) for l in order or []}               # "satu lagi" points at a line already there
+    keep = []
+    for o in data.get("ops") or []:
+        x = _key(o.get("item")) if o.get("op") == "add" else None
+        if not x or x in hinted or x in on or x not in MENU:
+            keep.append(o)
+            continue
+        mine = [w for w in x.split() if len(w) >= 3 and w not in {"ais", "panas", "set", "besar", "jumbo", "biasa", "kosong"}]
+        loose = lambda w: any(SequenceMatcher(None, hearing.sound(w), hearing.sound(h), autojunk=False).ratio() >= 0.6
+                              for h in heard if len(h) >= 3)
+        if not mine or any(w in heard or loose(w) for w in mine):
+            keep.append(o)
+            continue
+        print(f"[Brain] '{x}': not one word of it was said in '{speech}': not written")
+        data.setdefault("_unheard", []).append(speech)
+    data["ops"] = keep
+    return data
+
+
+def never_a_staff_item(data):
+    """"tanduri ayam satu" written as Ayam Tandori Staff (Sek 6 T47, 19 Dec): a staff-price item is for the
+    staff's own meals at the till, never for a customer at a table."""
+    keep = []
+    for o in data.get("ops") or []:
+        x = _key(o.get("item")) if o.get("op") in ("add", "replace") else ""
+        w = _key(o.get("with")) if o.get("op") == "replace" else ""
+        if "staff" in x.split() and o.get("op") == "add" or "staff" in w.split():
+            print(f"[Brain] '{x or w}' is a staff item: not written for a customer")
+            data.setdefault("unmatched", []).append((w or x).replace(" staff", ""))
+            continue
+        keep.append(o)
+    data["ops"] = keep
+    return data
+
+
+_PLAIN_REQUESTS = {"pedas", "kurang", "manis", "bungkus", "panas", "ais", "suam", "biasa"}
+
+
+def what_the_ai_could_not_place(data, speech, order):
+    """"Maggi goreng pedas tambah telur dadar satu" (Bistro T88, 19 Dec): the AI wrote "maggie goreng pedas" as
+    a dish it could not find, three times, while Maggi Goreng is on the menu and was said word for word. A menu
+    name said word for word that the AI set aside as unknown is written."""
+    lost = [hearing.fix(str(u)).lower().replace("maggie", "maggi") for u in (data.get("unmatched") or []) + (data.get("noise") or [])]
+    if not lost:
+        return data
+    ops = data.get("ops") or []
+    chosen = {_key(o.get(f)) for o in ops for f in ("item", "with") if o.get(f)}
+    toks = hearing.as_menu_words(hearing.words(speech))
+    for u in lost:
+        ut = hearing.as_menu_words(hearing.words(u))
+        best = None
+        for n in range(len(ut), 1, -1):
+            name = " ".join(ut[:n])
+            if name in MENU and "staff" not in name:
+                best = name
+                break
+        n = len(best.split()) if best else 0
+        if not best or best in chosen or not any(toks[i:i + n] == best.split() for i in range(len(toks))):
+            continue
+        rest = ut[n:]
+        if any(w not in _PLAIN_REQUESTS and not w.isdigit() and w not in _NUM for w in rest):
+            continue                                  # "nasi ayam penyet": a dish we do not have, not Nasi Ayam
+        print(f"[Brain] '{best}' was said word for word but the AI set it aside: written")
+        ops.append({"op": "add", "item": best, "qty": 1, "notes": [w for w in rest if w in _PLAIN_REQUESTS]})
+        chosen.add(best)
+        data["unmatched"] = [x for x in data.get("unmatched") or [] if hearing.fix(str(x)).lower().replace("maggie", "maggi") != u]
+        data["noise"] = [x for x in data.get("noise") or [] if hearing.fix(str(x)).lower().replace("maggie", "maggi") != u]
+    data["ops"] = ops
+    return data
+
+
 def one_more_of_the_last(data, speech, order):
     """"satu lagi" / "lagi dua" / "tambah satu": nothing named, so it is more of the last thing on the order, the
     same way it was ordered (a bungkus one stays bungkus) - never the drink Aisha just suggested."""
@@ -1267,6 +1345,9 @@ def check(data, speech, alternatives, order, asked=None):
     data = no_stand_ins(data, speech, alternatives)                 # never a substitute for a dish we lack
     data = no_unsaid_words(data, speech, alternatives)             # never a word the customer did not say
     data = no_guess_for_an_unknown_word(data, speech, alternatives)  # never a guess for a word that means nothing
+    data = nothing_of_it_was_said(data, speech, alternatives, order)  # "tok garing" is never Teh C Ais
+    data = never_a_staff_item(data)                                # staff-price items are not for tables
+    data = what_the_ai_could_not_place(data, speech, order)        # a dish said word for word is written
     data = changes_need_a_word(data, speech, alternatives, asked)  # nothing removed or swapped unasked
     data = not_a_new_dish(data, speech, order)                     # repeating a dish is not ordering another
     data = exact_names_win(data, speech, alternatives)             # names said word for word win
