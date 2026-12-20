@@ -15,6 +15,7 @@ Optional protection: set env var KDS_PIN. The dashboard then asks for
 the PIN once and sends it in the X-KDS-PIN header.
 """
 import os
+import time
 import sqlite3
 from typing import Optional
 
@@ -133,6 +134,24 @@ def kds_config(branch: Optional[str] = None):
             "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1], "branches": branches.public_list()}
 
 
+# When each shop's cashier screen (or the cashier phone app) last asked for its orders. The screens ask every
+# 4 seconds, so a shop not heard from for a while has no screen open: its new orders would wait unseen
+# (Jakel, 20 Dec: an order sat 3 hours because no screen was open there).
+_LAST_LOOK: dict = {}
+_STARTED = time.time()
+SCREEN_GONE_S = 45
+
+
+def screen_open(branch) -> bool:
+    """Is a cashier screen of this shop watching for orders right now? Right after a restart nobody has
+    asked yet, so the shop is taken as watched for the first minute."""
+    b = branches.pick(branch)
+    seen = _LAST_LOOK.get(b)
+    if seen is None:
+        return time.time() - _STARTED < 60
+    return time.time() - seen < SCREEN_GONE_S
+
+
 @router.get("/api/kds/orders")
 def kds_orders(
     view: str = "active",
@@ -146,6 +165,7 @@ def kds_orders(
     view=done   -> completed / cancelled today, newest first
     """
     _check_pin(x_kds_pin, branch)
+    _LAST_LOOK[branches.pick(branch)] = time.time()
     limit = max(1, min(limit, 300))
     conn = _db()
     try:

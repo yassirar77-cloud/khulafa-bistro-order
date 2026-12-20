@@ -2629,6 +2629,16 @@ async def _place_voice_order(body, table, items, client_key, background_tasks):
         if OWNER_CHAT_ID and OWNER_CHAT_ID != CASHIER_CHAT_ID:
             background_tasks.add_task(send_message, OWNER_CHAT_ID, message, inline_keyboard)
 
+    # No cashier screen open at that shop and no Telegram chat of its own: the order would wait unseen.
+    # The main cashier / owner chat is told at once, so someone can call the shop.
+    import kds as _kds
+    if other is not None and not other and not _kds.screen_open(branch):
+        print(f"[VoiceOrder] no cashier screen open at {branch}: order {order_number} also sent to the main chat")
+        warn = (f"⚠️ TIADA SKRIN CASHIER TERBUKA DI {_esc(branches.name(branch).upper())}\n"
+                f"Order ini belum dilihat sesiapa di kedai. Sila telefon kedai atau buka skrin cashier.\n\n") + message
+        for chat in dict.fromkeys(c for c in (CASHIER_CHAT_ID, OWNER_CHAT_ID) if c):
+            background_tasks.add_task(send_message, chat, warn, inline_keyboard)
+
     reply = {"status": "sent", "table": table, "branch": branch, "total": total_price, "order_id": order_id,
              "order_number": order_number, "display_no": f"{order_id % 1000:03d}" if order_id else None}
     if client_key:
