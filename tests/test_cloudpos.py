@@ -946,3 +946,18 @@ def test_claude_can_change_every_shop_at_once():
     assert any(i["name"] == "Teh O Ais Limau" and i["price"] == 300 for i in client.get("/api/admin/items", headers=h2).json())
     text, bad = _tool(key, "update_item", {"outlet": "all", "item": "Teh O Ais Limau", "price_rm": 3.2})
     assert not bad and text.count("RM 3.20") == 2
+
+
+def test_claude_connector_link_works_without_a_header_and_is_hidden_in_the_log():
+    import logging
+    s = Shop(with_printers=False)
+    k = s.post("/api/claude-keys", {})
+    assert k["link"].endswith("/mcp/" + k["key"])
+    path = "/mcp/" + k["key"]
+    r = client.post(path, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_menu", "arguments": {"search": "teh"}}})
+    assert r.status_code == 200 and "Teh Tarik" in r.json()["result"]["content"][0]["text"]
+    assert client.post("/mcp/not-a-key", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code == 401
+    rec = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.2.3.4", "POST", path, "1.1", 200), None)
+    for f in logging.getLogger("uvicorn.access").filters:
+        f.filter(rec)
+    assert k["key"] not in rec.getMessage() and "/mcp/***" in rec.getMessage()

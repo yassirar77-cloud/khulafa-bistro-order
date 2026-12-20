@@ -10,6 +10,8 @@ as when the owner clicks in the dashboard. Staff PINs and sign-in keys cannot be
 from __future__ import annotations
 
 import json
+import logging
+import re
 
 import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -23,6 +25,17 @@ from .database import SessionLocal, get_db, now
 from .security import Ctx, ctx, issue_token, sha
 
 router = APIRouter()
+
+
+class _HideKey(logging.Filter):
+    """The connector link holds the key: never write it to the server log."""
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(re.sub(r"/mcp/[^\s?\"]+", "/mcp/***", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideKey())
 
 KEY_KIND = "claude"
 VERSION = "1.0"
@@ -470,7 +483,16 @@ async def _handle(msg: dict, api: Api) -> dict | None:
 @router.post("/mcp")
 async def mcp(request: Request):
     auth = request.headers.get("authorization", "")
-    token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    return await _serve(request, auth[7:].strip() if auth.lower().startswith("bearer ") else "")
+
+
+@router.post("/mcp/{key}")
+async def mcp_link(key: str, request: Request):
+    """The connector link for claude.ai (phone, web, Claude Code in the cloud): its form takes a link, not a header."""
+    return await _serve(request, key)
+
+
+async def _serve(request: Request, token: str):
     if not token or not _key_ok(token):
         return JSONResponse({"error": "Use a Claude key from the MejaPOS dashboard (Settings > Connect Claude)"}, 401)
     try:
@@ -487,6 +509,8 @@ async def mcp(request: Request):
 
 @router.get("/mcp")
 @router.delete("/mcp")
+@router.get("/mcp/{key}")
+@router.delete("/mcp/{key}")
 def mcp_other():
     return Response(status_code=405, headers={"Allow": "POST"})
 
@@ -525,7 +549,7 @@ def claude_key_new(request: Request, body: dict = Body(default={}), c: Ctx = Dep
     url = str(request.base_url).rstrip("/").replace("http://", "https://") + "/mcp"
     if "localhost" in url or "127.0.0.1" in url or "testserver" in url:
         url = url.replace("https://", "http://")
-    return {"key": key, "url": url, "days": days,
+    return {"key": key, "url": url, "days": days, "link": f"{url}/{key}",
             "command": f'claude mcp add --transport http mejapos {url} --header "Authorization: Bearer {key}"'}
 
 
