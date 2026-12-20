@@ -62,6 +62,14 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    # Bistro T01, 20 Dec 16:45: "air suam", "tosai telur", "tosai bawang" were not understood
+    (r"\b(?:aisyaham|aisuam|aisyam|aisham|aisuwam|airsuam|ai\s+suam|air\s+syam|air\s+siam)\b", "air suam", ("aisyaham", "aisuam")),
+    (r"\b(?:toshiba|toshi|tosei|tose|tosay|tosy|dosai)(?=\s|$)", "tosai", ("toshi", "toshiba")),
+    (r"\btoshibaung\b", "tosai bawang", ("toshibaung",)),
+    (r"\bbaung\b", "bawang", ("baung",)),
+    (r"\b(?:positif|posai|posey)\s+(?=telur\b)", "tosai ", ("positif",)),
+    (r"\bkurang\s+(?:mandi|mani|manit|manes)\b", "kurang manis", ("mandi",)),
+    (r"\b0([1-9])[0-9]+\b", r"kosong \1", ("0121",)),
     # from the real tables of 19 Dec
     (r"\b(tak|x)\s+maju\b", r"\1 mahu", ("maju",)),                     # Bistro T29: "tak maju" = tak mahu, the order was never sent
     (r"\b0([1-9])\b", r"kosong \1", ("01", "02")),                       # "ais 01", "roti 01": the phone writes kosong as 0
@@ -577,3 +585,37 @@ def _teh_o_ais_by_sound(text):
     for a, b in reversed(spans):
         toks[idx[a]:idx[b - 1] + 1] = ["teh o ais"]
     return "".join(toks)
+
+
+def closest(text, limit=2, floor=0.7):
+    """The menu items that sound most like the unknown words in this sentence, best first: [(name, score)].
+    Used when nothing else was understood, so that Aisha asks "Maksud awak ...?" instead of "tak faham"."""
+    toks = [t for t in words(str(text or "")) if not t.isdigit() and t not in NUMBER_WORDS
+            and t not in _CLOSEST_SKIP]
+    if not toks:
+        return []
+    scored = {}
+    known = {t for t in as_menu_words(toks) if t in _MENU_WORDS and len(t) >= 4}
+    for n in range(1, min(4, len(toks)) + 1):
+        for i in range(len(toks) - n + 1):
+            span = as_menu_words(toks[i:i + n])
+            said = "".join(span)
+            if len(said) < 4:
+                continue
+            if n == 1 and (span[0] in _MENU_WORDS or span[0] in FOOD_WORDS):
+                continue                       # "roti", "ayam", "nasi": a word of the menu, said plainly - no guess
+            s = sound(said)
+            for name in MENU:
+                if "staff" in name or (known and not known & set(name.split())):
+                    continue                   # "maggi king crab" is never Cincau: a menu word said is kept
+                r = SequenceMatcher(None, s, sound(name.replace(" ", "")), autojunk=False).ratio()
+                r += 0.04 * (n - 1)            # "apam teluk" is one dish, not "apam" and a stray word
+                if r >= floor and r > scored.get(name, 0):
+                    scored[name] = r
+    return sorted(scored.items(), key=lambda kv: (-kv[1], -MENU[kv[0]].get("popularity", 0)))[:limit]
+
+
+_CLOSEST_SKIP = {"saya", "nak", "mahu", "mau", "order", "bagi", "boleh", "tak", "satu", "dua", "tiga", "lagi", "dengan",
+                 "dan", "sama", "ya", "ok", "okey", "tu", "ni", "itu", "ini", "je", "saja", "sahaja", "lah", "eh", "ha",
+                 "bro", "kak", "bang", "adik", "dik", "please", "tolong", "nk", "aku", "kami", "kita", "ada", "apa",
+                 "minta", "mintak", "pesan", "orang", "person", "untuk", "punya", "yang", "kat", "dekat", "sini"}

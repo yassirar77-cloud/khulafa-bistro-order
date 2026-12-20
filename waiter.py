@@ -267,7 +267,7 @@ FIX_TEXT = "Maaf ya. Yang mana satu salah? Sebut nama item tu, saya betulkan."
 CHATTER_TEXT = "Baik. Kalau nak order, sebut je nama makanan atau minuman."
 CONFIRM_HINT_TEXT = "Kalau pesanan dah betul, cakap \"betul\" atau tekan Confirm Order."
 HARD_TO_HEAR_TEXT = "Maaf, saya susah nak dengar. Cuba dekatkan telefon dan sebut nama makanan satu-satu."
-MISSED_TEXT = "Maaf, ada yang saya tak dengar jelas."
+MISSED_TEXT = "Yang lain tu, boleh sebut sekali lagi?"
 ONE_MORE_TEXT = "Kalau nak tambah, sebut \"satu lagi\"."
 _JUST_ORDERING = {"saya", "aku", "kami", "nak", "mahu", "mau", "order", "oder", "pesan", "boleh", "tolong", "ya", "la",
                   "lah", "hello", "helo", "hai", "hi", "aisha", "makan", "minum", "please", "sikit", "kejap"}
@@ -295,6 +295,7 @@ def _worth_saying(part):
     hearing = _mod("brain").hearing
     said = hearing.words(part)
     return len(said) >= 2 or any(len(w) >= 5 or w in hearing.FOOD_WORDS for w in said)
+ASK_NAME_TEXT = "Boleh sebut sekali lagi nama makanan atau minuman tu?"
 MAX_SPOKEN_UNCLEAR = 2          # after this many in a row she stops talking over a noisy table
 
 
@@ -355,7 +356,7 @@ def before(speech, order, state, confirmed=False):
         if ans == "yes":
             menu = _menu()
             okey, trig = offer["offer"], offer.get("trigger")
-            new = {"name": okey.title(), "qty": 1, "price": menu[okey]["price"], "modifiers": []}
+            new = {"name": okey.title(), "qty": offer.get("qty") or 1, "price": menu[okey]["price"], "modifiers": []}
             if offer.get("mode") == "swap":
                 for idx, it in enumerate(order):
                     if _key(it["name"]) == trig:
@@ -374,6 +375,9 @@ def before(speech, order, state, confirmed=False):
             r = _base(order)
             r["new_items"] = [new]
             return _reply(r, clips, text, state, action="add_items", upsell_accepted=True)
+        if ans == "no" and offer.get("guess"):
+            # "Maksud awak Air Suam?" - "bukan": she asks for the name once more, in plain words
+            return _reply(_base(order), [], ASK_NAME_TEXT, state, action="none", speak=ASK_NAME_TEXT)
         if ans == "no":
             state["declined"] = True
             more = _more(state)
@@ -462,7 +466,7 @@ def after(result, speech, state):
         return result
 
     if action == "unclear":
-        c = _pick(["unclear_1", "unclear_2", "unclear_3"], state, 0)
+        c = _pick(["unclear_2", "unclear_3"], state, 0)      # never "saya tak berapa faham" (the owner, 20 Dec)
         return _reply(result, [c], _txt(c), state)
 
     # free conversation: use a recorded line where one fits, else text only
@@ -544,7 +548,7 @@ def says_yes(speech, offer):
 def _accept_offer(order, offer):
     menu = _menu()
     okey, trig = offer["offer"], offer.get("trigger")
-    new = {"name": okey.title(), "qty": 1, "price": menu[okey]["price"], "modifiers": []}
+    new = {"name": okey.title(), "qty": offer.get("qty") or 1, "price": menu[okey]["price"], "modifiers": []}
     order = list(order)
     if offer.get("mode") == "swap":
         for idx, it in enumerate(order):
@@ -555,6 +559,27 @@ def _accept_offer(order, offer):
                 return order, new
     order.append(new)
     return order, new
+
+
+def _did_you_mean(base, speech, state, unmatched=(), done=lambda r: r):
+    """Nothing could be written, but the words sound like dishes on the menu: Aisha asks "Maksud awak Air Suam?"
+    (or "... atau Teh Tarik?") instead of "tak faham". A yes adds the first one; any name said is read as usual.
+    Returns None when nothing on the menu sounds like what was said."""
+    hearing = _mod("brain").hearing
+    text = hearing.fix(" ".join(unmatched) if unmatched else speech)
+    if set(hearing.words(text)) & hearing.OFF_MENU_FOODS:
+        return None                                   # "burger", "nasi kerabu": a real food we do not sell
+    near = hearing.closest(text)
+    if not near:
+        return None
+    names = [n for n, _ in near]
+    qty = _mod("brain")._number(hearing.words(hearing.fix(speech))) or 1
+    state["offer"] = {"offer": names[0], "mode": "add", "qty": qty, "guess": True}
+    shown = " atau ".join(n.title() for n in names)
+    lead = ("Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami. ") if unmatched else ""
+    ask = f"{lead}Maksud awak {shown}?"
+    print(f"[Waiter] nothing written for '{speech}': asking about {names}")
+    return done(_reply(base, [], ask, state, action="sync", speak=ask))
 
 
 def respond(understood, order, state, speech):
@@ -665,6 +690,9 @@ def respond(understood, order, state, speech):
         if intent == "done":
             return done(_close(order, state))
         if unmatched:
+            asked_back = _did_you_mean(base, speech, state, unmatched, done)
+            if asked_back:
+                return asked_back
             more = _more(state) if order else "ask_order"
             sorry = "Maaf, " + ", ".join(unmatched) + " tak ada dalam menu kami."
             return done(_reply(base, [more], sorry + " " + _txt(more), state, action="sync", speak=sorry))
@@ -700,10 +728,14 @@ def respond(understood, order, state, speech):
             # noise or talk at the table. She does not ask "boleh ulang?" over it.
             print(f"[Noise] '{speech}' has nothing about an order: Aisha stays quiet")
             return done(_reply(base, [], CHATTER_TEXT, state, action="sync", quiet=True, noise=True))
+        if not (offer or awaiting or fixing):
+            asked_back = _did_you_mean(base, speech, state, (), done)
+            if asked_back:
+                return asked_back
         state["unclear_n"] = unclear_n + 1
         if unclear_n >= MAX_SPOKEN_UNCLEAR:
             return done(_reply(base, [], HARD_TO_HEAR_TEXT, state, action="sync", quiet=True, noise=True))
-        c = ["unclear_1", "unclear_2", "unclear_3"][unclear_n % 3]
+        c = ["unclear_2", "unclear_3"][unclear_n % 2]      # never "saya tak berapa faham" (the owner, 20 Dec)
         return done(_reply(base, [c], _txt(c), state, action="sync"))
 
     # something changed: say exactly what was written down
