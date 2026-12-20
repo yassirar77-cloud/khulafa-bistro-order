@@ -51,6 +51,7 @@ _HEARD_AS = {
     "canal": "canai", "chanai": "canai", "cenai": "canai", "horlick": "horlicks", "tomyum": "tomyam",
     "neskafe": "nescafe", "sirup": "sirap", "syrup": "sirap", "cis": "cheese", "chis": "cheese", "ciz": "cheese",
     "eyes": "ais", "ays": "ais", "oren": "orange", "oreng": "orange", "orens": "orange",
+    "laici": "lychee", "laichi": "lychee", "laicy": "lychee", "lychees": "lychee",   # "teh o ais laici" (Sek 6 T19, 18 Dec)
 }
 _MILK_C = {"si", "see", "ci", "sea"}          # "teh si" = teh c (evaporated milk)
 # said for an iced / a hot drink: with one of these the customer did ask for "ais" / "panas"
@@ -83,6 +84,14 @@ _PHRASES = [
     (r"\bsignature\s+(?=(?:ais|ice|limau|o)\b)", "saya nak teh o ", ("signature",)),              # "signature ais limau"
     (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
     (r"\bsanak\b", "saya nak", ("sanak",)),
+    (r"\btelur\s+dada\b", "telur dadar", ("dada",)),                                              # Bistro T88, 19 Dec
+    # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
+    (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
+     r"\1 \2 sayur", ("sayu", "sayor")),
+    (r"\bteh\s?oi\b", "teh o ais", ("tehoi", "oi")),                                              # Bistro T83, Vista T31
+    # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"
+    (r"\broti\s+canai\s+telur\b(?!\s+(?:mata|dadar|separuh|setengah|goreng|rebus|masak|1/2|3/4|\d))", "roti telur", ()),
+    (r"\broti\s+canai\s+(?=telur\s+(?:mata|dadar|separuh|setengah|1/2|3/4)\b)", "roti canai dengan ", ()),   # two things
     (r"\bthe\s+voi\b|\b(?:tewi|teori)\b", "teh o ais", ("voi", "tewi", "teori")),                  # the iPhone's "teh o ais"
     (r"\blimo(?:iz|is|ais|ays|aiz|ice|es|ez)\b", "limau ais", ("limoiz",)),                          # "teo limoiz"
     (r"\blimo\b", "limau", ("limo",)),
@@ -102,6 +111,12 @@ _PHRASES = [
     (r"\b(?:ku|kuo|koah|kuak|kuh)\s+(asing|asingkan|banjir|campur|lebih|sikit|kari|dal|ikan|daging|ayam)\b", r"kuah \1", ("ku", "koah", "kuak")),
     (r"\bmilo\s+(?:dinosaur|dinasour|dino|tabur)\b", "milo ais tabur", ("dinosaur", "dino")),           # milo dinosaur = milo ais tabur
     (r"(?<!bakar )\broti\s+kosong\b", "roti canai", ("rotikosong",)),                         # roti kosong = roti canai
+    (r"\b(?:si|nasik?|nasi)\s+(?:kandok|kanda|kandang|kendar|kandau|kandor)\b", "nasi kandar", ("kandok", "kanda", "kendar")),  # Vista T32
+    (r"\bkandar\s+(?:saja|sahaja|je|jer|aje)\b", "kandar biasa", ("sahaja",)),                    # "nasi kandar saja"
+    (r"(?<!kuey )(?<!kue )(?<!koay )\bteow\s+(?=(?:ais|ice|panas|limau|o)\b)", "teh o ", ("teowx",)),   # "teow aiz" (Sek 7 T10)
+    (r"\blima(?:iz|is|aiz|ays)\b", "limau ais", ("limaiz",)),                                         # "limaiz" (Bistro T01)
+    (r"\bescape\s+(?=tar)", "nescafe ", ("escape",)),                                                # "escape tari 1" (Sek 7 T16)
+    (r"\b(teh|nescafe|kopi|milo|neslo|horlicks)\s+(?:tari|taring|tarek|tarikh)\b", r"\1 tarik", ("taring", "tarek")),
     (r"\bkua\s+(asing|asingkan|banjir|campur|lebih|sikit)\b", r"kuah \1", ("kua",)),
     (r"\bkua(?:h)?(asing|banjir|campur)\b", r"kuah \1", ("kuaasing",)),            # "ku asing" = kuah asing (Bistro T01)
 ]
