@@ -15,10 +15,25 @@ OUTLET = lambda: mapped_column(ForeignKey("cp_outlet.id"), index=True)  # noqa: 
 
 
 class Business(Base):
+    """One client of MejaPOS (a restaurant company). The plan fields are kept by the MejaPOS owner in the Owner console."""
     __tablename__ = "cp_business"
     id: Mapped[int] = PK()
     name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    status: Mapped[str] = mapped_column(String(12), default="active")          # active | suspended
+    plan: Mapped[str] = mapped_column(String(60), default="")
+    monthly_fee: Mapped[int] = mapped_column(Integer, default=0)               # sen
+    max_outlets: Mapped[int | None] = mapped_column(Integer, nullable=True)    # None = no limit
+    paid_until: Mapped[str] = mapped_column(String(10), default="")           # YYYY-MM-DD
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+
+
+class PlatformSetting(Base):
+    """Settings of the whole MejaPOS service (not of one client), e.g. whether anyone may sign up."""
+    __tablename__ = "cp_platform_setting"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(500), default="")
 
 
 class Outlet(Base):
@@ -50,6 +65,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(200), unique=True)
     name: Mapped[str] = mapped_column(String(120), default="")
     password_hash: Mapped[str] = mapped_column(String(200))
+    must_change: Mapped[bool] = mapped_column(Boolean, default=False)          # signed in with a password the supplier gave
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -79,7 +95,7 @@ class AuthToken(Base):
     __tablename__ = "cp_token"
     id: Mapped[int] = PK()
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    kind: Mapped[str] = mapped_column(String(10))                      # user | staff
+    kind: Mapped[str] = mapped_column(String(10))                      # user | staff | claude | support
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     staff_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     outlet_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

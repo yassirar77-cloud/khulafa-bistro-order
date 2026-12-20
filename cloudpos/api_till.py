@@ -10,7 +10,7 @@ from . import orders as svc
 from . import hearing, printing, reports
 from .api_admin import DEFAULT_SETTINGS
 from .database import get_db, now
-from .security import Ctx, audit, check_password, client_ip, ctx, issue_token, limiter, pin_lookup
+from .security import PAUSED, Ctx, audit, business_paused, check_password, client_ip, ctx, issue_token, limiter, pin_lookup
 
 router = APIRouter()
 
@@ -33,6 +33,8 @@ def till_login(request: Request, body: dict = Body(...), db: Session = Depends(g
         limiter.check(key, 8, 300)
         raise HTTPException(401, "Outlet code or PIN is not correct")
     limiter.reset(key)
+    if business_paused(db, outlet.business_id):
+        raise HTTPException(403, PAUSED)
     token = issue_token(db, "staff", staff_id=staff.id, outlet_id=outlet.id, hours=16)
     db.commit()
     return {"token": token, "name": staff.name, "outlet": outlet.name}

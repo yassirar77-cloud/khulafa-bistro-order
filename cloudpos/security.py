@@ -101,6 +101,33 @@ def client_ip(request: Request) -> str:
     return (fwd.split(",")[0].strip() if fwd else "") or (request.client.host if request.client else "?")
 
 
+# ------------------------------------------------------------ the MejaPOS owner and paused clients
+
+PAUSED = "This MejaPOS account is paused. Please contact your MejaPOS supplier."
+
+
+def owner_codes() -> set[str]:
+    """Outlet codes of the MejaPOS owner's own shops (env CLOUDPOS_OWNER_OUTLETS, e.g. "VTMZ77"):
+    whoever owns the business with those outlets runs the Owner console."""
+    return {c.strip().upper() for c in os.environ.get("CLOUDPOS_OWNER_OUTLETS", "").split(",") if c.strip()}
+
+
+def owner_business_ids(db: Session) -> set[int]:
+    codes = owner_codes()
+    if not codes:
+        return set()
+    return set(db.scalars(select(m.Outlet.business_id).where(m.Outlet.code.in_(codes))))
+
+
+def is_platform_owner(db: Session, user: m.User | None) -> bool:
+    return bool(user and user.active and user.business_id in owner_business_ids(db))
+
+
+def business_paused(db: Session, business_id: int) -> bool:
+    biz = db.get(m.Business, business_id)
+    return bool(biz and biz.status == "suspended")
+
+
 # ------------------------------------------------------------ who is calling
 
 @dataclass
@@ -111,6 +138,7 @@ class Ctx:
     rights: set = field(default_factory=set)
     user: m.User | None = None
     staff: m.Staff | None = None
+    token_kind: str = ""            # user | staff | claude | support
 
     def need(self, right: str):
         if right not in self.rights:
@@ -140,8 +168,10 @@ def ctx(authorization: str | None = Header(None), x_outlet: str | None = Header(
         outlet = db.get(m.Outlet, row.outlet_id)
         if not staff or not staff.active or not outlet or not outlet.active:
             raise HTTPException(401, "Please sign in again")
+        if business_paused(db, outlet.business_id):
+            raise HTTPException(403, PAUSED)
         rights = set(staff.role.rights) & ALL_RIGHTS if staff.role else set()
-        return Ctx(outlet=outlet, who=staff.name, kind="staff", rights=rights, staff=staff)
+        return Ctx(outlet=outlet, who=staff.name, kind="staff", rights=rights, staff=staff, token_kind="staff")
     user = db.get(m.User, row.user_id)
     if not user or not user.active:
         raise HTTPException(401, "Please sign in again")
@@ -151,8 +181,13 @@ def ctx(authorization: str | None = Header(None), x_outlet: str | None = Header(
     outlet = db.scalars(q.order_by(m.Outlet.id)).first()
     if not outlet:
         raise HTTPException(404, "Outlet not found")
-    who = (user.name or user.email) + (" (Claude)" if row.kind == "claude" else "")   # Claude-made changes show in the audit log
-    return Ctx(outlet=outlet, who=who, kind="user", rights=set(ALL_RIGHTS), user=user)
+    if row.kind == "support":          # the MejaPOS owner helping this client: may come in even when paused
+        who = "MejaPOS support"
+    else:
+        if business_paused(db, user.business_id):
+            raise HTTPException(403, PAUSED)
+        who = (user.name or user.email) + (" (Claude)" if row.kind == "claude" else "")   # Claude-made changes show in the audit log
+    return Ctx(outlet=outlet, who=who, kind="user", rights=set(ALL_RIGHTS), user=user, token_kind=row.kind)
 
 
 def audit(db: Session, c: Ctx | None, outlet_id: int, action: str, detail: str = "", amount: int = 0, who: str = ""):

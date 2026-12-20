@@ -17,8 +17,8 @@ from . import mailer, printing, reports
 from . import models as m
 from .database import get_db, now
 from .orders import OPEN_STATES, order_json
-from .security import (ALL_RIGHTS, DEFAULT_ROLES, RIGHTS, Ctx, audit, check_password, client_ip, ctx, hash_password,
-                       issue_token, limiter, pin_lookup, sha)
+from .security import (ALL_RIGHTS, DEFAULT_ROLES, PAUSED, RIGHTS, Ctx, audit, business_paused, check_password, client_ip, ctx,
+                       hash_password, is_platform_owner, issue_token, limiter, owner_codes, pin_lookup, sha)
 
 router = APIRouter()
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -56,6 +56,11 @@ def _check_pin(pin: str) -> str:
 
 def seed_outlet(db: Session, business_id: int, name: str, manager_name: str, pin: str) -> m.Outlet:
     """A new restaurant starts with sensible basics so the till works on day one."""
+    biz = db.get(m.Business, business_id)
+    if biz and biz.max_outlets is not None:
+        have = db.scalar(select(func.count(m.Outlet.id)).where(m.Outlet.business_id == business_id, m.Outlet.active.is_(True)))
+        if have >= biz.max_outlets:
+            raise HTTPException(409, f"Your plan allows {biz.max_outlets} shop(s). Contact your MejaPOS supplier to add more.")
     outlet = m.Outlet(business_id=business_id, name=name.strip()[:120], code=_new_code(db), settings=dict(DEFAULT_SETTINGS))
     db.add(outlet)
     db.flush()
@@ -80,6 +85,38 @@ def seed_outlet(db: Session, business_id: int, name: str, manager_name: str, pin
     return outlet
 
 
+def platform_setting(db: Session, key: str, default: str = "") -> str:
+    row = db.get(m.PlatformSetting, key)
+    return row.value if row else default
+
+
+def signup_open(db: Session) -> bool:
+    """Until the MejaPOS owner is set (CLOUDPOS_OWNER_OUTLETS) anyone may sign up; after that only when the owner allows it."""
+    return not owner_codes() or platform_setting(db, "signup_open") == "1"
+
+
+@router.get("/api/auth/config")
+def auth_config(db: Session = Depends(get_db)):
+    return {"signup_open": signup_open(db) or bool(os.environ.get("CLOUDPOS_SIGNUP_CODE", "").strip())}
+
+
+@router.post("/api/auth/password")
+def change_password(body: dict = Body(...), c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
+    if not c.user or c.token_kind != "user":
+        raise HTTPException(403, "Sign in with your own e-mail and password to change it")
+    user = db.get(m.User, c.user.id)
+    if not check_password(str(body.get("old") or ""), user.password_hash):
+        raise HTTPException(422, "The current password is not correct")
+    new = str(body.get("new") or "")
+    if len(new) < 8:
+        raise HTTPException(422, "The new password must be at least 8 characters")
+    if new == body.get("old"):
+        raise HTTPException(422, "Choose a password different from the one you were given")
+    user.password_hash, user.must_change = hash_password(new), False
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/api/auth/signup")
 def signup(request: Request, body: dict = Body(...), db: Session = Depends(get_db)):
     if not limiter.check("signup:" + client_ip(request), 5, 3600):
@@ -87,6 +124,8 @@ def signup(request: Request, body: dict = Body(...), db: Session = Depends(get_d
     need = os.environ.get("CLOUDPOS_SIGNUP_CODE", "").strip()
     if need and not secrets.compare_digest(str(body.get("invite_code") or "").strip(), need):
         raise HTTPException(403, "Invite code is not correct. Ask your POS supplier.")
+    if not need and not signup_open(db):
+        raise HTTPException(403, "New restaurants are set up by your MejaPOS supplier. Please contact them for an account.")
     email = str(body.get("email") or "").strip().lower()
     password = str(body.get("password") or "")
     restaurant = str(body.get("restaurant") or "").strip()
@@ -122,6 +161,8 @@ def login(request: Request, body: dict = Body(...), db: Session = Depends(get_db
     if not user or not user.active or not check_password(str(body.get("password") or ""), user.password_hash):
         limiter.check(key, 8, 600)
         raise HTTPException(401, "E-mail or password is not correct")
+    if business_paused(db, user.business_id):
+        raise HTTPException(403, PAUSED)
     limiter.reset(key)
     token = issue_token(db, "user", user_id=user.id, hours=24 * 14)
     db.commit()
@@ -150,7 +191,10 @@ def me(c: Ctx = Depends(ctx), db: Session = Depends(get_db)):
             "outlet": {"id": o.id, "name": o.name, "code": o.code, "currency": o.currency, "address": o.address,
                        "phone": o.phone, "tz_offset_min": o.tz_offset_min, "menu_version": o.menu_version,
                        "api_key_hint": o.api_key_hint, "settings": {**DEFAULT_SETTINGS, **(o.settings or {})}},
-            "email_set_up": bool(mailer.configured())}
+            "email_set_up": bool(mailer.configured()),
+            "platform": c.token_kind == "user" and is_platform_owner(db, c.user),
+            "support": c.token_kind == "support",
+            "must_change": bool(c.user and c.token_kind == "user" and c.user.must_change)}
 
 
 @router.post("/api/admin/outlets")

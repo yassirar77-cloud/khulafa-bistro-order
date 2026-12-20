@@ -961,3 +961,102 @@ def test_claude_connector_link_works_without_a_header_and_is_hidden_in_the_log()
     for f in logging.getLogger("uvicorn.access").filters:
         f.filter(rec)
     assert k["key"] not in rec.getMessage() and "/mcp/***" in rec.getMessage()
+
+
+# ------------------------------------------------------------ Owner console (the person who sells MejaPOS)
+
+def _owner_shop(monkeypatch):
+    s = Shop(with_printers=False)
+    monkeypatch.setenv("CLOUDPOS_OWNER_OUTLETS", s.code)
+    return s
+
+
+def test_owner_console_makes_a_client_who_must_choose_a_password_and_cannot_see_the_console(monkeypatch):
+    boss = _owner_shop(monkeypatch)
+    assert boss.get("/api/me")["platform"] is True
+    r = boss.post("/api/console/clients", {"restaurant": "Restoran Pelanggan", "owner_name": "Ali", "email": "Ali@Client.my",
+                                           "plan": "Basic", "monthly_fee": 99, "max_outlets": 1, "paid_until": "2027-01-20"})
+    login = r["login"]
+    assert login["email"] == "ali@client.my" and len(login["pin"]) == 6 and r["email"]["status"] == "not_set_up"
+    t = client.post("/api/auth/login", json={"email": login["email"], "password": login["password"]})
+    assert t.status_code == 200
+    h = {"Authorization": "Bearer " + t.json()["token"]}
+    me = client.get("/api/me", headers=h).json()
+    assert me["must_change"] is True and me["platform"] is False
+    assert client.get("/api/console/clients", headers=h).status_code == 403
+    assert client.post("/api/auth/password", json={"old": login["password"], "new": "my-own-pass-1"}, headers=h).status_code == 200
+    assert client.get("/api/me", headers=h).json()["must_change"] is False
+    # plan limit: one shop only
+    assert client.post("/api/admin/outlets", json={"name": "Cawangan 2", "pin": "5931"}, headers=h).status_code == 409
+    # staff can sign in at the till with the PIN that was handed over
+    assert client.post("/api/till/login", json={"outlet_code": login["outlet_code"], "pin": login["pin"]}).status_code == 200
+    d = boss.get("/api/console/clients")
+    row = next(x for x in d["clients"] if x["name"] == "Restoran Pelanggan")
+    assert row["monthly_fee"] == 9900 and row["max_outlets"] == 1 and row["paid_until"] == "2027-01-20" and not row["mine"]
+    assert next(x for x in d["clients"] if x["mine"])["outlets"][0]["code"] == boss.code
+    paid = boss.post(f"/api/console/clients/{row['id']}/paid", {"months": 2})
+    assert paid["paid_until"] == "2027-03-20"
+
+
+def test_paused_client_is_stopped_everywhere_and_support_can_still_help(monkeypatch):
+    boss = _owner_shop(monkeypatch)
+    monkeypatch.setenv("CLOUDPOS_OWNER_OUTLETS", "")            # let the client sign up the old way for this test
+    c = Shop(with_printers=False)
+    monkeypatch.setenv("CLOUDPOS_OWNER_OUTLETS", boss.code)
+    t = c.get("/api/admin/tables")[0]
+    bid = next(x["id"] for x in boss.get("/api/console/clients")["clients"] if c.code in [o["code"] for o in x["outlets"]])
+    staff_tok = client.post("/api/till/login", json={"outlet_code": c.code, "pin": "4821"}).json()["token"]
+    boss.post(f"/api/console/clients/{bid}/pause")
+    assert client.get("/api/me", headers=c.h).status_code == 403
+    assert "supplier" in client.get("/api/me", headers=c.h).json()["detail"]
+    assert client.get("/api/till/bootstrap", headers={"Authorization": "Bearer " + staff_tok}).status_code == 403
+    assert client.post("/api/till/login", json={"outlet_code": c.code, "pin": "4821"}).status_code == 403
+    assert client.post("/api/auth/login", json={"email": c.email, "password": "secret-pass-1"}).status_code == 403
+    assert client.get(f"/api/q/{t['qr_token']}").status_code == 403
+    sup = boss.post(f"/api/console/clients/{bid}/open")["url"].split("#support=")[1]
+    hs = {"Authorization": "Bearer " + sup}
+    me = client.get("/api/me", headers=hs).json()
+    assert me["support"] is True and me["outlet"]["code"] == c.code
+    assert client.post("/api/claude-keys", json={}, headers=hs).status_code == 403      # support cannot hand out keys
+    assert client.get("/api/console/clients", headers=hs).status_code == 403
+    boss.post(f"/api/console/clients/{bid}/resume")
+    assert client.get("/api/me", headers=c.h).status_code == 200
+    log = c.get("/api/reports/audit")
+    assert any("paused" in a["detail"] for a in log) and any("support" in a["detail"] for a in log)
+    assert client.post(f"/api/console/clients/{next(x['id'] for x in boss.get('/api/console/clients')['clients'] if x['mine'])}/pause",
+                       headers=boss.h).status_code == 409                                   # never pause yourself
+
+
+def test_sign_up_is_closed_once_there_is_an_owner_and_the_owner_can_open_it(monkeypatch):
+    boss = _owner_shop(monkeypatch)
+    body = {"email": "new-one@example.com", "password": "secret-pass-1", "restaurant": "Baru", "name": "X", "pin": "4821"}
+    limiter.hits.clear()
+    assert client.get("/api/auth/config").json()["signup_open"] is False
+    r = client.post("/api/auth/signup", json=body)
+    assert r.status_code == 403 and "supplier" in r.json()["detail"]
+    boss.put("/api/console/settings", {"signup_open": True})
+    assert client.post("/api/auth/signup", json=body).status_code == 200
+    boss.put("/api/console/settings", {"signup_open": False})
+
+
+def test_owner_console_tools_show_in_claude_only_for_the_owner(monkeypatch):
+    boss = _owner_shop(monkeypatch)
+    other = boss.post("/api/console/clients", {"restaurant": "Kedai Lain", "email": "lain@client.my", "monthly_fee": 150})
+    bkey = boss.post("/api/claude-keys", {})["key"]
+    names = {t["name"] for t in _mcp(bkey, "tools/list")["result"]["tools"]}
+    assert {"list_clients", "pause_client", "client_paid"} <= names
+    text, bad = _tool(bkey, "list_clients")
+    assert not bad and "Kedai Lain" in text and '"monthly_income_rm"' in text
+    text, bad = _tool(bkey, "pause_client", {"client": "kedai lain"})
+    assert not bad and "PAUSED" in text
+    text, bad = _tool(bkey, "resume_client", {"client": "lain@client.my"})
+    assert not bad and '"active"' in text
+    assert client.post("/api/console/clients", json={"restaurant": "X", "email": "x@y.my"},
+                       headers={"Authorization": "Bearer " + bkey}).status_code == 403    # passwords never go through Claude
+    # a client's own Claude key does not see or reach the console
+    lg = other["login"]
+    tok = client.post("/api/auth/login", json={"email": lg["email"], "password": lg["password"]}).json()["token"]
+    ckey = client.post("/api/claude-keys", json={}, headers={"Authorization": "Bearer " + tok}).json()["key"]
+    assert "list_clients" not in {t["name"] for t in _mcp(ckey, "tools/list")["result"]["tools"]}
+    res = _mcp(ckey, "tools/call", {"name": "list_clients", "arguments": {}})
+    assert "error" in res

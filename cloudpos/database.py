@@ -53,7 +53,15 @@ def init_db() -> None:
 
 
 # Columns added after the first release: (table, column, SQL type and default). create_all never alters a table.
-NEW_COLUMNS = [("cp_cash_move", "category", "VARCHAR(12) DEFAULT ''")]
+NEW_COLUMNS = [("cp_cash_move", "category", "VARCHAR(12) DEFAULT ''"),
+               ("cp_business", "status", "VARCHAR(12) DEFAULT 'active'"),
+               ("cp_business", "plan", "VARCHAR(60) DEFAULT ''"),
+               ("cp_business", "monthly_fee", "INTEGER DEFAULT 0"),
+               ("cp_business", "max_outlets", "INTEGER"),
+               ("cp_business", "paid_until", "VARCHAR(10) DEFAULT ''"),
+               ("cp_business", "phone", "VARCHAR(40) DEFAULT ''"),
+               ("cp_business", "note", "VARCHAR(500) DEFAULT ''"),
+               ("cp_user", "must_change", "BOOLEAN DEFAULT FALSE")]
 
 
 def _add_missing_columns() -> None:

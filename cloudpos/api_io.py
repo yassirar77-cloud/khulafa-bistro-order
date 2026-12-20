@@ -13,7 +13,7 @@ from . import models as m
 from . import orders as svc
 from . import printing
 from .database import get_db, now
-from .security import client_ip, limiter, new_token, sha
+from .security import PAUSED, business_paused, client_ip, limiter, new_token, sha
 
 router = APIRouter()
 KOT_MAX_AGE_MIN = 20       # an older kitchen ticket is not printed any more (staff were warned on screen long before)
@@ -165,6 +165,8 @@ def _qr_table(db: Session, token: str) -> tuple[m.DiningTable, m.Outlet]:
     outlet = db.get(m.Outlet, t.outlet_id) if t else None
     if not t or not outlet or not outlet.active:
         raise HTTPException(404, "This QR code is no longer valid. Please ask the staff.")
+    if business_paused(db, outlet.business_id):
+        raise HTTPException(403, "Ordering from the table is not available right now. Please order with the staff.")
     return t, outlet
 
 
@@ -201,6 +203,8 @@ def api_outlet(x_api_key: str | None = Header(None), db: Session = Depends(get_d
     outlet = db.scalar(select(m.Outlet).where(m.Outlet.api_key_hash == sha(key), m.Outlet.active.is_(True))) if key.startswith("mp_") else None
     if not outlet:
         raise HTTPException(401, "API key is missing or wrong")
+    if business_paused(db, outlet.business_id):
+        raise HTTPException(403, PAUSED)
     return outlet
 
 

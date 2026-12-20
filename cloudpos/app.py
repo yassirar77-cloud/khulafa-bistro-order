@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import aisha, api_admin, api_io, api_till, mcp_server
+from . import aisha, api_admin, api_io, api_till, console, mcp_server
 from .database import init_db
 
 HERE = Path(__file__).parent
@@ -28,6 +28,7 @@ app.include_router(api_io.router)
 app.include_router(api_till.router)
 app.include_router(aisha.router)
 app.include_router(mcp_server.router)
+app.include_router(console.router)
 app.include_router(api_admin.router)        # last: it has the catch-all /api/admin/{list}
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

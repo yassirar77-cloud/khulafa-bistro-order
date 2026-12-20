@@ -3,6 +3,11 @@ const app = document.getElementById('app');
 let ME = null, page = 'dashboard', timer = null;
 const cache = {};
 Auth.onExpired = () => { ME = null; renderAuth(); };
+if (location.hash.startsWith('#support=')) {          // opened from the Owner console: this tab only
+  sessionStorage.setItem(Auth.key, location.hash.slice(9));
+  sessionStorage.removeItem('mejapos.outlet');
+  history.replaceState(null, '', location.pathname);
+}
 
 const NAV = [
   ['', [['dashboard', 'Dashboard']]],
@@ -12,7 +17,7 @@ const NAV = [
   ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['monthreport', 'Monthly report'], ['accounts', 'Accounts for auditor'], ['shiftclose', 'Shift closing report'],
     ['dayclose', 'Day close report'], ['platformrep', 'Delivery platforms'], ['activity', 'Activity log']]],
   ['Settings', [['till', 'Till settings'], ['printers', 'Printer settings'], ['payment-methods', 'Payment methods'],
-    ['payees', 'Suppliers & payees'], ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders'], ['claude', 'Connect Claude']]],
+    ['payees', 'Suppliers & payees'], ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders'], ['claude', 'Connect Claude'], ['password', 'My password']]],
   ['People', [['staff', 'Staff'], ['roles', 'Roles & rights']]],
   ['Help', [['manual', 'User manual'], ['download', 'Download the app']]],
 ];
@@ -82,6 +87,7 @@ function renderAuth(mode) {
         el('p', {class: 'mut', text: 'Next: add your menu (Menu > Items), then connect printers (Settings > Printer settings). The User manual under Help shows every step.'})));
     } catch (e) { err.textContent = e.message; err.style.display = 'block'; }
   };
+  const newBtn = el('button', {class: 'btn', text: mode === 'in' ? 'New restaurant' : 'I have an account', onclick: () => renderAuth(mode === 'in' ? 'up' : 'in')});
   const card = el('div', {class: 'card'},
     el('h1', {text: mode === 'in' ? 'Sign in' : 'Create your restaurant'}),
     el('p', {class: 'mut', text: mode === 'in' ? 'Cloud dashboard for owners and managers.' : 'Takes one minute. You can add more outlets later.'}),
@@ -93,7 +99,9 @@ function renderAuth(mode) {
       field('invite_code', 'Invite code (if your supplier gave you one)')] : null,
     el('div', {class: 'row', style: 'margin-top:16px'},
       el('button', {class: 'btn pri grow', text: mode === 'in' ? 'Sign in' : 'Create', onclick: go}),
-      el('button', {class: 'btn', text: mode === 'in' ? 'New restaurant' : 'I have an account', onclick: () => renderAuth(mode === 'in' ? 'up' : 'in')})));
+      newBtn));
+  const closedNote = el('p', {class: 'mut small', style: 'margin-top:12px', text: 'New restaurant? Ask your MejaPOS supplier for an account.'});
+  if (mode === 'in') { newBtn.style.display = 'none'; fetch('/api/auth/config').then(r => r.json()).then(c => { if (c.signup_open) newBtn.style.display = ''; else card.append(closedNote); }).catch(() => { newBtn.style.display = ''; }); }
   card.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   app.replaceChildren(el('div', {class: 'auth'}, el('p', {style: 'font-weight:800;font-size:22px;color:var(--brand2)', text: 'MejaPOS'}), card,
     el('p', {class: 'mut small', style: 'margin-top:14px'}, 'Cashier or waiter? ', el('a', {href: '/till', text: 'Open the till'}))));
@@ -102,13 +110,13 @@ function renderAuth(mode) {
 // ------------------------------------------------------------ shell
 async function start() {
   if (!Auth.token) return renderAuth();
-  try { ME = await api('GET', '/api/me'); } catch (e) { return renderAuth(); }
+  try { ME = await api('GET', '/api/me'); } catch (e) { return e.status === 403 ? pausedScreen(e.message) : renderAuth(); }
   if (ME.kind !== 'user' && !ME.rights.includes('reports.view') && !ME.rights.includes('settings.edit') && !ME.rights.includes('menu.edit')) {
     location.href = '/till'; return;
   }
   Auth.outlet = String(ME.outlet.id);
   const side = el('nav', {id: 'side', 'aria-label': 'Main menu'}, el('div', {class: 'brand'}, el('span', {class: 'logo', text: 'M'}), 'MejaPOS'));
-  for (const [grp, links] of NAV) {
+  for (const [grp, links] of (ME.platform ? [['MejaPOS owner', [['clients', 'Owner console']]]] : []).concat(NAV)) {
     if (grp) side.append(el('div', {class: 'grp', text: grp}));
     for (const [id, label] of links) side.append(el('button', {class: 'nav', 'data-page': id, text: label, onclick: () => { side.classList.remove('open'); go(id); }}));
   }
@@ -123,8 +131,36 @@ async function start() {
     el('span', {class: 'pill', text: 'Code ' + ME.outlet.code}),
     el('a', {class: 'btn sm right', href: '/till', text: 'Open till'}),
     el('button', {class: 'btn sm', text: 'Sign out', onclick: async () => { try { await api('POST', '/api/auth/logout'); } catch (e) { /* ignore */ } Auth.token = ''; renderAuth(); }}));
-  app.replaceChildren(el('div', {id: 'shell'}, side, el('div', {}, top, el('main', {id: 'main'}))));
+  const banner = ME.support ? el('div', {class: 'note warn', style: 'margin:0;border-radius:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap'},
+    el('b', {text: 'Support view: '}), `you are inside ${ME.outlet.name}'s dashboard. Changes are logged as "MejaPOS support".`,
+    el('button', {class: 'btn sm', text: 'Close support view', onclick: () => { sessionStorage.removeItem(Auth.key); sessionStorage.removeItem('mejapos.outlet'); window.close(); location.href = '/'; }})) : null;
+  app.replaceChildren(el('div', {id: 'shell'}, side, el('div', {}, banner, top, el('main', {id: 'main'}))));
   go(page);
+  if (ME.must_change) askNewPassword();
+}
+function pausedScreen(msg) {
+  clearInterval(timer);
+  app.replaceChildren(el('div', {class: 'auth'}, el('p', {style: 'font-weight:800;font-size:22px;color:var(--brand2)', text: 'MejaPOS'}),
+    el('div', {class: 'card'}, el('h1', {text: 'Account paused'}), el('p', {text: msg}),
+      el('button', {class: 'btn', text: 'Sign out', onclick: () => { Auth.token = ''; renderAuth(); }}))));
+}
+function passwordForm(first) {
+  const old = el('input', {type: 'password', autocomplete: 'current-password'}), nw = el('input', {type: 'password', autocomplete: 'new-password'}),
+    again = el('input', {type: 'password', autocomplete: 'new-password'});
+  const save = async () => {
+    if (nw.value !== again.value) throw new Error('The two new passwords are not the same');
+    await api('POST', '/api/auth/password', {old: old.value, new: nw.value});
+    ME.must_change = false; toast('Password changed');
+  };
+  return {save, body: el('div', {},
+    first ? el('p', {text: 'Welcome to MejaPOS! Choose your own password now. Nobody else, not even your supplier, will know it.'}) : null,
+    el('label', {text: first ? 'Password you were given' : 'Current password'}), old,
+    el('label', {text: 'New password (at least 8 characters)'}), nw, el('label', {text: 'New password again'}), again)};
+}
+function askNewPassword() {
+  const f = passwordForm(true);
+  const close = modal('Choose your password', f.body, [{label: 'Save my password', cls: 'pri', run: f.save}]);
+  return close;
 }
 function addOutlet() {
   const name = el('input', {type: 'text'}), pin = el('input', {type: 'password', inputmode: 'numeric', maxlength: 6});
@@ -799,6 +835,94 @@ window.dashBack = () => {
   if (ME && page !== 'dashboard') { go('dashboard'); return true; }
   return false;
 };
+PAGES.password = main => {
+  if (ME.kind !== 'user' || ME.support) { main.replaceChildren(head('My password', 'Only the owner, signed in with their own e-mail, can change the password here.')); return; }
+  const f = passwordForm(false);
+  main.replaceChildren(head('My password', 'Change the password you sign in to the dashboard with.'),
+    el('div', {class: 'card', style: 'max-width:420px'}, f.body, el('button', {class: 'btn pri', style: 'margin-top:12px', text: 'Change password',
+      onclick: async () => { try { await f.save(); go('password'); } catch (e) { toast(e.message, true); } }})));
+};
+
+// ------------------------------------------------------------ Owner console (only for the person who sells MejaPOS)
+const isoDay = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const dmy = d => d ? d.split('-').reverse().join('/') : '-';
+function clientForm(c) {
+  const f = {}, inp = (k, label, attrs, val) => [el('label', {text: label}), f[k] = el('input', {type: 'text', ...(attrs || {}), value: val === undefined || val === null ? '' : val})];
+  const next = new Date(); next.setMonth(next.getMonth() + 1);
+  const body = el('div', {},
+    c ? inp('name', 'Client (company / restaurant) name', {}, c.name) : [inp('restaurant', 'Restaurant name'), inp('owner_name', "Owner's name"),
+      inp('email', "Owner's e-mail (they sign in with it)", {type: 'email', autocomplete: 'off'})],
+    inp('phone', 'Phone / WhatsApp', {type: 'tel'}, c ? c.phone : ''),
+    inp('plan', 'Plan name', {placeholder: 'e.g. Basic, Pro'}, c ? c.plan : 'Standard'),
+    inp('monthly_fee', 'Monthly fee (RM)', {type: 'number', step: '0.01', min: 0, inputmode: 'decimal'}, c ? (c.monthly_fee / 100).toFixed(2) : ''),
+    inp('max_outlets', 'Shops allowed (empty = no limit)', {type: 'number', min: 1, inputmode: 'numeric'}, c ? c.max_outlets : 1),
+    inp('paid_until', 'Paid until', {type: 'date'}, c ? c.paid_until : isoDay(next)),
+    inp('note', 'Note (only you see it)', {}, c ? c.note : ''),
+    c ? null : el('label', {class: 'row', style: 'gap:8px;margin-top:10px'}, f.send_email = el('input', {type: 'checkbox', checked: true}), 'Also e-mail the login to the owner'));
+  const values = () => Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.type === 'checkbox' ? i.checked : i.value]));
+  return {body, values};
+}
+function loginDetails(title, lg, mail) {
+  const text = `MejaPOS - your account\n\nDashboard (owner): ${lg.site}\nE-mail: ${lg.email}\nPassword: ${lg.password}\n(You will choose your own password the first time you sign in.)\n` +
+    (lg.outlet_code ? `\nTill for cashiers: ${lg.till}\nOutlet code: ${lg.outlet_code}\nManager PIN: ${lg.pin}\n` : '');
+  const box = el('textarea', {readonly: true, rows: 9, style: 'width:100%;font-family:monospace;font-size:13px', text});
+  modal(title, el('div', {},
+    el('p', {text: 'Give these to the client (shown only now). Send them privately, for example by WhatsApp to the owner only.'}), box,
+    mail ? el('p', {class: 'note ' + (mail.status === 'sent' ? '' : 'warn'), text: mail.status === 'sent' ? 'Also e-mailed to ' + lg.email + '.' :
+      mail.status === 'not_sent' ? 'Not e-mailed (you chose not to).' : 'Not e-mailed: ' + (mail.error || mail.status) + ' Send the text above yourself.'}) : null),
+    [{label: 'Copy', run: async () => { box.select(); try { await navigator.clipboard.writeText(text); } catch (e) { document.execCommand('copy'); } toast('Copied'); return false; }},
+      {label: 'Done', cls: 'pri', run: () => go('clients')}]);
+}
+PAGES.clients = async main => {
+  if (!ME.platform) { main.replaceChildren(head('Owner console', 'Only the MejaPOS owner can open this.')); return; }
+  const d = await api('GET', '/api/console/clients'), cur = 'RM ';
+  const find = el('input', {type: 'search', placeholder: 'Find a client: name, code, e-mail', 'aria-label': 'Find a client', style: 'max-width:340px'});
+  const list = el('div', {class: 'grid g2'});
+  const act = (label, fn, cls) => el('button', {class: 'btn sm ' + (cls || ''), text: label, onclick: async () => { try { await fn(); } catch (e) { toast(e.message, true); } }});
+  const card = c => {
+    const paused = c.status === 'suspended';
+    const pill = c.mine ? el('span', {class: 'pill ok', text: 'You'}) : paused ? el('span', {class: 'pill bad', text: 'Paused'}) :
+      c.overdue ? el('span', {class: 'pill warn', text: 'Payment overdue'}) : el('span', {class: 'pill ok', text: 'Active'});
+    const row = (l, v, st) => el('tr', {}, el('td', {class: 'mut', text: l}), el('td', {style: st || '', text: v}));
+    return el('div', {class: 'card'},
+      el('div', {class: 'row'}, el('h2', {class: 'grow', style: 'margin:0', text: c.name}), pill),
+      el('table', {style: 'margin-top:8px'},
+        c.mine ? null : row('Plan', `${c.plan || '-'} - ${cur}${money(c.monthly_fee)} / month`),
+        c.mine ? null : row('Paid until', dmy(c.paid_until), c.overdue ? 'color:var(--bad);font-weight:700' : ''),
+        row('Shops', `${c.outlets.length}${c.max_outlets ? ' of ' + c.max_outlets : ''}: ` + c.outlets.map(o => `${o.name} (${o.code})`).join(', ')),
+        row('Owner', c.owners.map(u => u.email + (u.must_change ? ' (not signed in yet)' : '')).join(', ') + (c.phone ? ' - ' + c.phone : '')),
+        row('Sales, last 30 days', `${cur}${money(c.sales_30d)} (${c.bills_30d} bills)`),
+        row('Last order', c.last_order ? dmy(c.last_order) : 'never'),
+        c.note ? row('Note', c.note) : null),
+      c.mine ? null : el('div', {class: 'row', style: 'margin-top:10px;flex-wrap:wrap;gap:6px'},
+        act('Paid 1 month', async () => { const r = await api('POST', `/api/console/clients/${c.id}/paid`, {months: 1}); toast('Paid until ' + dmy(r.paid_until)); go('clients'); }, 'pri'),
+        act('Edit', () => { const f = clientForm(c); modal('Edit ' + c.name, f.body, [{label: 'Back'}, {label: 'Save', cls: 'pri', run: async () => { await api('PUT', `/api/console/clients/${c.id}`, f.values()); toast('Saved'); go('clients'); }}]); }),
+        act('Open dashboard', async () => { const w = window.open('', '_blank'); const r = await api('POST', `/api/console/clients/${c.id}/open`); if (w) w.location = r.url; else location.href = r.url; }),
+        act('New password', () => confirmBox('Give ' + c.name + ' a new password?', 'Use this when the owner forgot it. They are signed out and must choose their own password again.', 'New password', async () => {
+          const r = await api('POST', `/api/console/clients/${c.id}/password`); loginDetails('New password for ' + c.name, {site: location.origin, email: r.email, password: r.password}); })),
+        paused ? act('Switch on again', async () => { await api('POST', `/api/console/clients/${c.id}/resume`); toast(c.name + ' is on again'); go('clients'); }, 'pri') :
+          act('Pause', () => confirmBox('Pause ' + c.name + '?', 'Their tills, dashboard, QR and voice orders stop and show "contact your MejaPOS supplier". Nothing is deleted; switch them on again any time.', 'Pause',
+            async () => { await api('POST', `/api/console/clients/${c.id}/pause`); toast(c.name + ' is paused'); go('clients'); }, true))));
+  };
+  const fill = () => {
+    const q = find.value.trim().toLowerCase();
+    const rows = d.clients.filter(c => !q || [c.name, c.phone, ...c.outlets.map(o => o.name + ' ' + o.code), ...c.owners.map(u => u.email)].join(' ').toLowerCase().includes(q));
+    list.replaceChildren(rows.length ? rows.map(card) : el('p', {class: 'mut', text: 'No client found.'}));
+  };
+  find.oninput = fill;
+  const newClient = () => { const f = clientForm(null); modal('New client', f.body, [{label: 'Back'}, {label: 'Make account', cls: 'pri', run: async () => {
+    const r = await api('POST', '/api/console/clients', f.values()); loginDetails('Account ready', r.login, r.email); }}]); };
+  const signup = el('div', {class: 'card', style: 'margin-bottom:14px'}, el('div', {class: 'row'},
+    el('div', {class: 'grow'}, el('b', {text: 'Anyone can sign up: ' + (d.signup_open ? 'ON' : 'OFF')}),
+      el('div', {class: 'mut small', text: d.signup_open ? 'The sign-in page shows "New restaurant", so anyone can make an account.' : 'Only you make new accounts here. The sign-in page tells others to contact you.'})),
+    act(d.signup_open ? 'Switch off' : 'Switch on', async () => { await api('PUT', '/api/console/settings', {signup_open: !d.signup_open}); go('clients'); })));
+  main.replaceChildren(head('Owner console', 'Your MejaPOS clients: their plans, payments and shops. Only you can see this page.', el('button', {class: 'btn pri', text: '+ New client', onclick: newClient})),
+    el('div', {class: 'grid g4 tiles', style: 'margin-bottom:14px'}, tile('Active clients', String(d.active)), tile('Paused', String(d.paused)),
+      tile('Payment overdue', String(d.overdue), d.overdue ? 'bad' : ''), tile('Monthly income', cur + money(d.monthly_income)), tile("Clients' sales, 30 days", cur + money(d.sales_30d))),
+    signup, el('div', {style: 'margin-bottom:10px'}, find), list);
+  fill();
+};
+
 if (window.MejaAdmin) window.print = () => MejaAdmin.print();
 
 start();

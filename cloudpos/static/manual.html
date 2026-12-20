@@ -150,6 +150,17 @@ kbd{background:#eef2f1;border:1px solid var(--line);border-radius:6px;padding:1p
 <li>The key works for one year. Keep it secret; if it leaks, press <b>Remove</b> on the same page and make a new one.</li>
 </ul>
 
+<h2 id="owner">Owner console (for the MejaPOS seller only)</h2>
+<ul>
+<li><kbd>MejaPOS owner &gt; Owner console</kbd> appears only for the MejaPOS owner. Clients never see it.</li>
+<li><b>+ New client</b>: type the restaurant, the owner's name and e-mail, the plan, monthly fee, shops allowed and paid-until date. MejaPOS makes the account with 10 tables, payment methods and a manager PIN, and shows the login (dashboard password, outlet code, PIN) to send to the owner privately. The owner must choose their own password the first time they sign in.</li>
+<li><b>Paid 1 month</b> moves the paid-until date forward. Clients past their date show <b>Payment overdue</b>.</li>
+<li><b>Pause</b> stops a client's tills, dashboard, QR and voice orders with "contact your MejaPOS supplier". Nothing is deleted. <b>Switch on again</b> brings everything back at once.</li>
+<li><b>Open dashboard</b> opens the client's dashboard in a new tab for 2 hours so you can help them. It is written in their Activity log as "MejaPOS support".</li>
+<li><b>New password</b> when an owner forgets theirs. <b>Anyone can sign up</b> is OFF: only you make accounts.</li>
+<li>With the MejaPOS connector in Claude you can also say: "list my clients", "Maju Jaya paid 3 months", "pause Maju Jaya". New accounts and passwords are made only in the dashboard.</li>
+</ul>
+
 <h2 id="mail">10. Automatic e-mail (for the POS supplier)</h2>
 <p>E-mail is sent by the server, so it works even when the tablet is switched off right after closing. The server needs one of these, set once as environment variables:</p>
 <ul>

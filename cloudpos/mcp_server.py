@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from . import models as m
 from . import printing
 from .database import SessionLocal, get_db, now
-from .security import Ctx, ctx, issue_token, sha
+from .security import Ctx, ctx, is_platform_owner, issue_token, sha
 
 router = APIRouter()
 
@@ -60,8 +60,9 @@ class ToolError(Exception):
 # ------------------------------------------------------------ talking to the MejaPOS API
 
 class Api:
-    def __init__(self, token: str):
+    def __init__(self, token: str, owner: bool = False):
         self.token = token
+        self.owner = owner
         self._outlets = None
 
     async def call(self, method: str, path: str, outlet: dict | None = None, body=None, params=None):
@@ -433,12 +434,90 @@ async def t_audit(api: Api, a: dict):
     return {"outlet": o["name"], "log": [{**r, "amount": rm(r["amount"]) if isinstance(r.get("amount"), int) else r.get("amount")} for r in rows[:80]]}
 
 
+# ------------------------------------------------------------ Owner console (only listed for the MejaPOS owner)
+
+OWNER_TOOLS = {"list_clients", "update_client", "pause_client", "resume_client", "client_paid"}
+
+
+async def _find_client(api: Api, who) -> dict:
+    rows = [r for r in (await api.call("GET", "/api/console/clients"))["clients"] if not r["mine"]]
+    s = str(who or "").strip().lower()
+    for r in rows:
+        if str(r["id"]) == s or r["name"].lower() == s or any(o["code"].lower() == s for o in r["outlets"]) \
+                or any(u["email"] == s for u in r["owners"]):
+            return r
+    hits = [r for r in rows if s and s in r["name"].lower()]
+    if len(hits) == 1:
+        return hits[0]
+    raise ToolError(f'"{who}" matches {"more than one client" if hits else "no client"}. Clients: ' + ", ".join(r["name"] for r in rows))
+
+
+def _client_view(r: dict) -> dict:
+    return {"id": r["id"], "name": r["name"], "status": "PAUSED" if r["status"] == "suspended" else "active",
+            "plan": r["plan"], "monthly_fee_rm": rm(r["monthly_fee"]), "paid_until": r["paid_until"] or "-",
+            "overdue": r["overdue"], "shops": f"{len(r['outlets'])}/{r['max_outlets'] or 'no limit'}",
+            "outlets": [f"{o['name']} ({o['code']})" for o in r["outlets"]], "owner_emails": [u["email"] for u in r["owners"]],
+            "phone": r["phone"], "sales_30_days_rm": rm(r["sales_30d"]), "bills_30_days": r["bills_30d"],
+            "last_order": r["last_order"] or "never", "client_since": r["since"], "note": r["note"]}
+
+
+CLIENT = {"type": "string", "description": "Client name, part of it, one of its outlet codes, or the owner's e-mail"}
+
+
+@tool("list_clients", "Owner console: every restaurant client using MejaPOS with status, plan, fee, paid-until, shops, "
+      "sales of the last 30 days and last order. Also totals: active, paused, overdue, monthly income.", S({}))
+async def t_clients(api: Api, a: dict):
+    d = await api.call("GET", "/api/console/clients")
+    return {"clients": [_client_view(r) for r in d["clients"] if not r["mine"]], "active": d["active"], "paused": d["paused"],
+            "overdue": d["overdue"], "monthly_income_rm": rm(d["monthly_income"]), "clients_sales_30_days_rm": rm(d["sales_30d"]),
+            "self_signup_open": d["signup_open"]}
+
+
+@tool("update_client", "Owner console: change a client's plan name, monthly fee (RM), paid-until date, shops allowed, phone or note.",
+      S({"client": CLIENT, "plan": {"type": "string"}, "monthly_fee_rm": {"type": "number"}, "paid_until": {"type": "string", "description": "2027-01-31"},
+         "max_shops": {"type": ["integer", "null"], "description": "null = no limit"}, "phone": {"type": "string"}, "note": {"type": "string"}},
+        ["client"]), write=True)
+async def t_update_client(api: Api, a: dict):
+    r = await _find_client(api, a["client"])
+    body = {k: a[k] for k in ("plan", "paid_until", "phone", "note") if k in a}
+    if "monthly_fee_rm" in a:
+        body["monthly_fee"] = a["monthly_fee_rm"]
+    if "max_shops" in a:
+        body["max_outlets"] = a["max_shops"]
+    if not body:
+        raise ToolError("Nothing to change")
+    return _client_view(await api.call("PUT", f"/api/console/clients/{r['id']}", body=body))
+
+
+@tool("pause_client", "Owner console: pause a client (e.g. not paid). Their tills, dashboard, QR and voice orders stop with "
+      "'contact your MejaPOS supplier'. Nothing is deleted.", S({"client": CLIENT}, ["client"]), write=True)
+async def t_pause(api: Api, a: dict):
+    r = await _find_client(api, a["client"])
+    return _client_view(await api.call("POST", f"/api/console/clients/{r['id']}/pause"))
+
+
+@tool("resume_client", "Owner console: switch a paused client on again.", S({"client": CLIENT}, ["client"]), write=True)
+async def t_resume(api: Api, a: dict):
+    r = await _find_client(api, a["client"])
+    return _client_view(await api.call("POST", f"/api/console/clients/{r['id']}/resume"))
+
+
+@tool("client_paid", "Owner console: record that a client paid; moves their paid-until date forward by the months paid.",
+      S({"client": CLIENT, "months": {"type": "integer", "description": "Default 1"}}, ["client"]), write=True)
+async def t_paid(api: Api, a: dict):
+    r = await _find_client(api, a["client"])
+    return _client_view(await api.call("POST", f"/api/console/clients/{r['id']}/paid", body={"months": int(a.get("months") or 1)}))
+
+
 # ------------------------------------------------------------ the MCP endpoint (JSON-RPC over HTTP POST)
 
-def _key_ok(token: str) -> bool:
+def _key(token: str) -> tuple[bool, bool]:
+    """(key is good, key belongs to the MejaPOS owner)"""
     with SessionLocal() as db:
         row = db.scalar(select(m.AuthToken).where(m.AuthToken.token_hash == sha(token)))
-        return bool(row and row.kind == KEY_KIND and row.expires_at > now())
+        if not (row and row.kind == KEY_KIND and row.expires_at > now()):
+            return False, False
+        return True, is_platform_owner(db, db.get(m.User, row.user_id))
 
 
 def _err(id_, code: int, msg: str) -> dict:
@@ -461,10 +540,10 @@ async def _handle(msg: dict, api: Api) -> dict | None:
     if method == "ping":
         return {"jsonrpc": "2.0", "id": id_, "result": {}}
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": id_, "result": {"tools": [t["def"] for t in TOOLS.values()]}}
+        return {"jsonrpc": "2.0", "id": id_, "result": {"tools": [t["def"] for n, t in TOOLS.items() if api.owner or n not in OWNER_TOOLS]}}
     if method == "tools/call":
         t = TOOLS.get(params.get("name"))
-        if not t:
+        if not t or (params.get("name") in OWNER_TOOLS and not api.owner):
             return _err(id_, -32602, f"Unknown tool: {params.get('name')}")
         args = params.get("arguments") or {}
         try:
@@ -493,13 +572,14 @@ async def mcp_link(key: str, request: Request):
 
 
 async def _serve(request: Request, token: str):
-    if not token or not _key_ok(token):
+    good, is_owner = _key(token) if token else (False, False)
+    if not good:
         return JSONResponse({"error": "Use a Claude key from the MejaPOS dashboard (Settings > Connect Claude)"}, 401)
     try:
         body = await request.json()
     except Exception:
         return JSONResponse(_err(None, -32700, "Parse error"), 400)
-    api = Api(token)
+    api = Api(token, is_owner)
     if isinstance(body, list):
         out = [r for r in [await _handle(x, api) for x in body] if r]
         return JSONResponse(out) if out else Response(status_code=202)
@@ -520,7 +600,7 @@ def mcp_other():
 def _owner(request: Request, c: Ctx, db: Session) -> m.User:
     auth = request.headers.get("authorization", "")
     row = db.scalar(select(m.AuthToken).where(m.AuthToken.token_hash == sha(auth[7:].strip())))
-    if not c.user or not row or row.kind == KEY_KIND:
+    if not c.user or not row or row.kind != "user":
         raise HTTPException(403, "Only the owner, signed in to the dashboard, can manage Claude keys")
     return c.user
 

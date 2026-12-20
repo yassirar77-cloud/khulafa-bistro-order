@@ -41,12 +41,18 @@ function toast(msg, bad) {
 }
 const Auth = {
   key: 'mejapos.token',
-  get token() { return localStorage.getItem(this.key) || ''; },
-  set token(v) { v ? localStorage.setItem(this.key, v) : localStorage.removeItem(this.key); },
+  // A support sign-in (MejaPOS owner helping a client) lives only in its own tab, so it never replaces the owner's own sign-in.
+  get support() { return !!sessionStorage.getItem(this.key); },
+  get token() { return sessionStorage.getItem(this.key) || localStorage.getItem(this.key) || ''; },
+  set token(v) {
+    const st = this.support ? sessionStorage : localStorage;
+    v ? st.setItem(this.key, v) : st.removeItem(this.key);
+  },
   // Each browser tab keeps its own outlet, so switching outlet in one tab never changes another tab.
-  get outlet() { return sessionStorage.getItem('mejapos.outlet') || localStorage.getItem('mejapos.outlet') || ''; },
+  // (a support tab never reads or writes the owner's own outlet)
+  get outlet() { return sessionStorage.getItem('mejapos.outlet') || (this.support ? '' : localStorage.getItem('mejapos.outlet')) || ''; },
   set outlet(v) {
-    for (const st of [sessionStorage, localStorage]) v ? st.setItem('mejapos.outlet', v) : st.removeItem('mejapos.outlet');
+    for (const st of this.support ? [sessionStorage] : [sessionStorage, localStorage]) v ? st.setItem('mejapos.outlet', v) : st.removeItem('mejapos.outlet');
   },
   onExpired: null,
 };
@@ -70,7 +76,9 @@ async function api(method, url, body) {
   if (!r.ok) {
     let msg = data && data.detail;
     if (Array.isArray(msg)) msg = msg.map(x => x.msg).join('; ');
-    throw new Error(msg || `Server error (${r.status})`);
+    const err = new Error(msg || `Server error (${r.status})`);
+    err.status = r.status;
+    throw err;
   }
   return data;
 }
