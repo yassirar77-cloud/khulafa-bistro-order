@@ -76,3 +76,12 @@ def test_nasi_kosong_is_plain_rice_and_ais_kosong_is_still_ais_kosong(shop):
     r, _ = turn(shop, "nancy kosong satu", add("nasi putih"))
     assert got(r) == [("nasi putih", 1, [])]
     assert fix(shop, "ais kosong satu") == "ais kosong satu"
+
+
+# 19 Dec 07:19 - "nescafe of kosong panas": the phone wrote "of" for "O", and the milk Nescafe was written
+@pytest.mark.parametrize("shop", SHOPS)
+def test_nescafe_of_is_nescafe_o(shop):
+    assert fix(shop, "nescafe of kosong panas") == "nescafe o kosong panas"
+    assert fix(shop, "teh of ais") == "teh o ais"
+    r, _ = turn(shop, "nescafe of kosong panas", {"ops": [{"op": "add", "item": "nescafe o", "qty": 1, "notes": ["kosong", "panas"]}]})
+    assert [n for n, _, _ in got(r)] == ["nescafe o"]
