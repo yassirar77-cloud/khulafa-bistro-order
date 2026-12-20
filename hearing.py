@@ -73,14 +73,16 @@ _PHRASES = [
     # from the real tables of 19 Dec
     (r"\b(tak|x)\s+maju\b", r"\1 mahu", ("maju",)),                     # Bistro T29: "tak maju" = tak mahu, the order was never sent
     (r"\b0([1-9])\b", r"kosong \1", ("01", "02")),                       # "ais 01", "roti 01": the phone writes kosong as 0
-    (r"\bkentang\s+goreng\b", "french fries", ("kentang goreng",)),        # Bistro T78: kentang goreng is French Fries
+    (r"\bkentang\s+goreng\b", "french fries", ("kentang goreng",)),
+    (r"\b(?:saiz|size|sais)\s+kosong\b", "ais kosong", ("saiz kosong",)),          # Bistro T85, 20 Dec: "saiz kosong"
+    (r"\b((?:teh|kopi|milo|nescafe|neskafe|sirap|limau|roti|nasi|ais|air|maggi|mee|tosai)[a-z]?)([1-9])\b(?!/)", r"\1 \2", ("tehy1",)),                     # Sek 6 T18: "tehy1" is "teh ais 1"        # Bistro T78: kentang goreng is French Fries
     (r"\btak\s+nak\s+saya\s*$", "tak nak sayur", ("tak nak saya",)),     # Bistro T15: said at the end, it is sayur
     (r"\b(?:nan|non)\s+(?=(?:nasi|roti|teh|kopi|milo|mee|maggi|ais|air|limau|sirap)\b)", "dan ", ("nan",)),   # "ais kosong nan nasi bujang"
     (r"\b(teh|kopi|nescafe|neskafe|milo)\s+(?:of|oh)\b", r"\1 o", ("of",)),      # 19 Dec 07:19: "nescafe of kosong panas" is Nescafe O
     # from the real tables of 18 Dec, afternoon and night
     (r"\b(?:laici|leci|lici|laichi|laichee|lychi)\b", "lychee", ("laici", "leci")),                 # "teh o ais laici"
     (r"\banggur\b", "angur", ("anggur",)),                                                        # the menu writes "angur"
-    (r"\b(?:extra|ekstra)\s+(?:jersey|jos|jose|josh)\b", "extra joss", ("jersey", "josh")),         # "extra jersey anggur"
+    (r"\b(?:extra|ekstra)\s+(?:jersey|jos|jose|josh|george|jorge|joe|jaws)\b", "extra joss", ("jersey", "josh", "george")),  # "extra jersey anggur", "extra george ori" (Bistro T46)
     (r"\bstruggles\s+(?=(?:anggur|angur|mangga|ori|orange)\b)", "extra joss ", ("struggles",)),
     (r"\b(?:tamu|tamur)\s+(?=(?:pedas|sayur|ayam|telur|nasi|ais|gula|bawang|manis|cili|kuah|susu|daging|ikan)\b)",
      "tak mahu ", ("tamu", "tamur")),                                                              # "tamu ayam" = tak mahu ayam

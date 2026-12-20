@@ -285,6 +285,18 @@ def temperature_kept(data, speech):
 # asked for with a dish, never ordered on their own: "kuah kari campur dal", "sambal lebih", "sos cili"
 _SIDE = {"kuah", "sambal", "kicap", "sos", "sauce", "cili", "chili", "chilli", "gravy", "mayo", "mayonis",
          "mayonnaise", "garam", "gula", "bawang", "timun", "straw", "ais", "lada"}
+# "roti kosong tiga bungkus kari ikan" (Bistro T15, 20 Dec): a curry said with a roti, tosai or rice is the gravy
+# poured on it, never "not on the menu" - but only when it goes with such a dish
+_CURRY = {"kari", "kare", "curry", "dal", "dhal", "dhall", "kurma"}
+_BREAD = {"roti", "tosai", "thosai", "capati", "chapati", "chappathi", "appam", "naan", "nan", "nasi", "putu",
+          "idiappam", "uthappam", "uttapam", "murtabak", "puri", "poori", "chanai", "canai"}
+
+
+def _gravy_misplaced(words, target):
+    if words[0] not in _CURRY or words[0] in _SIDE:
+        return False
+    name = str(target.get("with") if target.get("op") == "replace" else target.get("item") or "").lower()
+    return not set(name.split()) & _BREAD
 
 
 def sides_are_notes(data, speech, order):
@@ -298,7 +310,7 @@ def sides_are_notes(data, speech, order):
     hints_by_item = {name: heard for heard, name in hearing.hints(speech)}
     for u in data.get("unmatched") or []:
         w = hearing.words(u)
-        if not w or w[0] not in _SIDE or len(w) > 6 or " ".join(hearing.as_menu_words(w)) in MENU:
+        if not w or (w[0] not in _SIDE and w[0] not in _CURRY) or len(w) > 6 or " ".join(hearing.as_menu_words(w)) in MENU:
             left.append(u)
             continue
         text = " ".join(w)
@@ -314,8 +326,11 @@ def sides_are_notes(data, speech, order):
             target = max(before, key=lambda x: x[0])[1] if before else item_ops[-1]
         elif order:
             target = {"op": "note", "item": str(order[-1].get("name", "")).lower(), "notes": []}
-            ops.append(target)
-            item_ops.append(target)
+            if not _gravy_misplaced(w, target):
+                ops.append(target)
+                item_ops.append(target)
+        if target is not None and _gravy_misplaced(w, target):
+            target = None                             # "kari ayam" alone, or with a drink: not a gravy
         if target is None:
             left.append(u)
             continue

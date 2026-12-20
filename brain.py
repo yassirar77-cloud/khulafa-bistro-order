@@ -280,6 +280,11 @@ def no_stand_ins(data, speech, alternatives=None):
         if o.get("op") == "add" and name and name not in hinted:
             words = name.split()
             unsaid = [w for w in words if w not in heard]
+            toks = hearing.as_menu_words(hearing.words(speech))
+            at = _span(toks, words)
+            u_spans = [_span(toks, hearing.as_menu_words(u)) for u in unmatched]
+            if at and not any(sp and sp[0] <= at[0] and at[1] <= sp[1] for sp in u_spans):
+                unsaid = []                           # "english maggi" + Maggi Goreng Ayam said in full after it
             if unsaid and any(set(words) & set(u) for u in unmatched):
                 print(f"[Brain] '{name}' was not asked for (stand-in for {data['unmatched']}): dropped")
                 continue
@@ -1073,20 +1078,33 @@ def what_the_ai_could_not_place(data, speech, order):
     toks = hearing.as_menu_words(hearing.words(speech))
     for u in lost:
         ut = hearing.as_menu_words(hearing.words(u))
-        best = None
-        for n in range(len(ut), 1, -1):
-            name = " ".join(ut[:n])
-            if name in MENU and "staff" not in name:
-                best = name
+        best, start = None, 0
+        menu_words = {w for k in MENU for w in k.split()}
+        for start in range(len(ut)):                  # "english maggi goreng ayam" (Bistro T85): a word in front
+            if start and ut[start - 1] in menu_words:  # that is no menu word is only noise
+                break
+            for n in range(len(ut) - start, 1, -1):
+                name = " ".join(ut[start:start + n])
+                if name in MENU and "staff" not in name:
+                    best = name
+                    break
+            if best:
                 break
         n = len(best.split()) if best else 0
         if not best or best in chosen or not any(toks[i:i + n] == best.split() for i in range(len(toks))):
             continue
-        rest = ut[n:]
+        rest = ut[start + n:]
         if any(w not in _PLAIN_REQUESTS and not w.isdigit() and w not in _NUM for w in rest):
             continue                                  # "nasi ayam penyet": a dish we do not have, not Nasi Ayam
         print(f"[Brain] '{best}' was said word for word but the AI set it aside: written")
-        ops.append({"op": "add", "item": best, "qty": 1, "notes": [w for w in rest if w in _PLAIN_REQUESTS]})
+        new = {"op": "add", "item": best, "qty": 1, "notes": [w for w in rest if w in _PLAIN_REQUESTS]}
+        on_order = {_key(o.get("name")) for o in order or []}
+        added = {_key(x.get("item")) for x in ops if x.get("op") == "add"}
+        stray = [o for o in ops if o.get("op") == "note" and _key(o.get("item")) not in on_order | added]
+        for o in stray:                               # its request, put by the AI on a dish nobody ordered
+            print(f"[Brain] the note {o.get('notes')} meant for '{o.get('item')}' goes on '{best}'")
+            new["notes"] += [x for x in o.get("notes") or [] if x not in new["notes"]]
+        ops = [o for o in ops if not any(o is x for x in stray)] + [new]
         chosen.add(best)
         data["unmatched"] = [x for x in data.get("unmatched") or [] if hearing.fix(str(x)).lower().replace("maggie", "maggi") != u]
         data["noise"] = [x for x in data.get("noise") or [] if hearing.fix(str(x)).lower().replace("maggie", "maggi") != u]
@@ -1557,6 +1575,63 @@ def a_dish_asked_for_is_an_order(data, speech):
     return data
 
 
+def a_dish_alone_is_an_order(data, speech):
+    """"maggi goreng" said alone while Aisha's offer was waiting (Bistro T85, 20 Dec): the AI took it as a "no"
+    to the offer and wrote nothing. A sentence that is only a dish named word for word (with a number or a plain
+    request) is an order for that dish - the offer is simply passed over."""
+    if data.get("ops") or data.get("intent") in ("question", "order", "change") or "?" in str(speech):
+        return data
+    toks = hearing.as_menu_words(hearing.words(hearing.fix(str(speech))))
+    named = [y for y in hearing.said_items(speech) if len(y.split()) >= 2 and y in MENU and "staff" not in y]
+    if len(named) != 1:
+        return data
+    y = named[0]
+    n = y.split()
+    at = next((i for i in range(len(toks) - len(n) + 1) if toks[i:i + len(n)] == n), None)
+    if at is None:
+        return data
+    rest = toks[:at] + toks[at + len(n):]
+    if any(w not in _FILLER and w not in _NUM and not w.isdigit() and w not in _PLAIN_REQUESTS for w in rest):
+        return data
+    qty = _number(rest) or 1
+    print(f"[Brain] '{speech}' is only the dish '{y}': written as an order")
+    data["ops"] = [{"op": "add", "item": y, "qty": qty, "notes": [w for w in rest if w in _PLAIN_REQUESTS]}]
+    data["intent"], data["answer_to_aisha"], data["answer"] = "order", None, None
+    return data
+
+
+def _span(toks, words):
+    n = len(words)
+    return next(((i, i + n) for i in range(len(toks) - n + 1) if toks[i:i + n] == words), None)
+
+
+def no_sorry_for_what_was_written(data, speech):
+    """"english maggi goreng ayam" (Bistro T85, 20 Dec): Maggi Goreng Ayam was written, and Aisha also said
+    "Maaf, english maggi tak ada dalam menu". A "not on the menu" phrase that runs into a dish written this turn
+    is only the start of that dish, said with a stray word. ("nasi ayam penyet" goes further than Nasi Ayam,
+    so it is still told.)"""
+    lost = data.get("unmatched") or []
+    if not lost:
+        return data
+    toks = hearing.as_menu_words(hearing.words(hearing.fix(str(speech))))
+    spans = []
+    for o in data.get("ops") or []:
+        name = _key(o.get("with") if o.get("op") == "replace" else o.get("item"))
+        sp = _span(toks, name.split()) if name else None
+        if o.get("op") in ("add", "replace") and sp:
+            spans.append((sp, name))
+    keep = []
+    for u in lost:
+        sp = _span(toks, hearing.as_menu_words(hearing.words(hearing.fix(str(u)))))
+        inside = sp and next((nm for (a, b), nm in spans if sp[0] < b and a < sp[1] and sp[1] <= b), None)
+        if inside:
+            print(f"[Brain] '{u}' is part of '{inside}', which was written: not 'not on the menu'")
+        else:
+            keep.append(u)
+    data["unmatched"] = keep
+    return data
+
+
 _EGGS = {"telur goreng", "telur mata"}
 
 
@@ -1670,6 +1745,7 @@ def check(data, speech, alternatives, order, asked=None):
     data = tarik_is_a_note(data)                                   # "nescafe tarik" is Nescafe, tarik
     data = nasi_kandar_guess(data, speech, alternatives)           # no Nasi Ayam for a nasi kandar with no ayam said
     data = a_dish_asked_for_is_an_order(data, speech)              # "... nak roti canai" is never chit-chat
+    data = a_dish_alone_is_an_order(data, speech)                  # "maggi goreng" alone is never a "no"
     data = one_egg_on_top(data, speech, order)                     # "telur atas, telur goreng atas" is one egg
     data = menu_alone(data, speech)                                # "menu" alone: how to order, not "tak pasti"
     data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
@@ -1692,6 +1768,7 @@ def check(data, speech, alternatives, order, asked=None):
     data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
     data = side_asked_for_is_an_item(data, speech)                 # "tambah telur dadar satu" is on the bill
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
+    data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
     return no_jumbo_here(data, speech)
 
 
