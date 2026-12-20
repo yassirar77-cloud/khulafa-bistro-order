@@ -569,6 +569,10 @@ def _did_you_mean(base, speech, state, unmatched=(), done=lambda r: r):
     text = hearing.fix(" ".join(unmatched) if unmatched else speech)
     if set(hearing.words(text)) & hearing.OFF_MENU_FOODS:
         return None                                   # "burger", "nasi kerabu": a real food we do not sell
+    if not unmatched and re.search(r"\b(tak\s*nak|taknak|tak\s*mahu|tak\s*payah|jangan\w*)\b", text):
+        menu_words = {w for k in _mod("brain").MENU for w in k.split() if len(w) >= 4}
+        if not set(hearing.words(text)) & menu_words:
+            return None                               # "tak nak pantang tak nak" (Bistro T46): a refusal, not a dish
     near = hearing.closest(text)
     if not near:
         return None
