@@ -151,7 +151,8 @@ def ctx(authorization: str | None = Header(None), x_outlet: str | None = Header(
     outlet = db.scalars(q.order_by(m.Outlet.id)).first()
     if not outlet:
         raise HTTPException(404, "Outlet not found")
-    return Ctx(outlet=outlet, who=user.name or user.email, kind="user", rights=set(ALL_RIGHTS), user=user)
+    who = (user.name or user.email) + (" (Claude)" if row.kind == "claude" else "")   # Claude-made changes show in the audit log
+    return Ctx(outlet=outlet, who=who, kind="user", rights=set(ALL_RIGHTS), user=user)
 
 
 def audit(db: Session, c: Ctx | None, outlet_id: int, action: str, detail: str = "", amount: int = 0, who: str = ""):

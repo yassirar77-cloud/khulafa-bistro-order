@@ -142,6 +142,14 @@ kbd{background:#eef2f1;border:1px solid var(--line);border-radius:6px;padding:1p
 <li><b>Expenses:</b> at the till press <kbd>Shift &gt; Pay out</kbd>. Choose <b>Cash from drawer</b> or <b>Online transfer</b>, the kind (Supplier, Staff, Other), who was paid and the amount. Cash pay-outs come off the drawer cash; online transfers do not. Both show on the shift report and the monthly report as "Expenses against sales", so you see sales, expenses and what is left.</li>
 </ul>
 
+<h2 id="claude">Ask Claude to change things for you</h2>
+<ul>
+<li><kbd>Settings &gt; Connect Claude</kbd> (owner only): press <b>Make a Claude key</b>, copy the line it shows and run it once in a terminal on the computer where Claude Code is installed.</li>
+<li>Then just ask Claude Code, in Malay or English: "naikkan harga teh tarik semua kedai ke RM2.80", "tambah Milo Ais RM3.50 dalam Drinks", "roti telur habis", "sales semua kedai semalam", "monthly report Vista Alam November", "add supplier AYAM BERLIAN account 5-10000".</li>
+<li>Claude uses the same rules as the dashboard. Every change is in <kbd>Reports &gt; Activity log</kbd> with "(Claude)" after your name. Claude cannot see or change staff PINs, and only removes a menu item when you give its exact name.</li>
+<li>The key works for one year. Keep it secret; if it leaks, press <b>Remove</b> on the same page and make a new one.</li>
+</ul>
+
 <h2 id="mail">10. Automatic e-mail (for the POS supplier)</h2>
 <p>E-mail is sent by the server, so it works even when the tablet is switched off right after closing. The server needs one of these, set once as environment variables:</p>
 <ul>

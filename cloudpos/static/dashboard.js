@@ -12,7 +12,7 @@ const NAV = [
   ['Reports', [['running', 'Running shifts'], ['sales', 'Sales report'], ['monthly', 'Monthly summary'], ['monthreport', 'Monthly report'], ['accounts', 'Accounts for auditor'], ['shiftclose', 'Shift closing report'],
     ['dayclose', 'Day close report'], ['platformrep', 'Delivery platforms'], ['activity', 'Activity log']]],
   ['Settings', [['till', 'Till settings'], ['printers', 'Printer settings'], ['payment-methods', 'Payment methods'],
-    ['payees', 'Suppliers & payees'], ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders']]],
+    ['payees', 'Suppliers & payees'], ['report-emails', 'Report e-mails'], ['platforms', 'Delivery platforms'], ['orderapi', 'Voice & online orders'], ['claude', 'Connect Claude']]],
   ['People', [['staff', 'Staff'], ['roles', 'Roles & rights']]],
   ['Help', [['manual', 'User manual'], ['download', 'Download the app']]],
 ];
@@ -694,6 +694,30 @@ PAGES.roles = async main => {
         r.rights.length ? el('ul', {style: 'margin:0;padding-left:18px'}, r.rights.map(k => el('li', {text: ME.all_rights[k] || k}))) : el('p', {class: 'mut', text: 'No rights.'})))));
   };
   await draw();
+};
+
+PAGES.claude = async main => {
+  if (ME.kind !== 'user') { main.replaceChildren(head('Connect Claude', 'Only the owner can do this.')); return; }
+  const keys = await api('GET', '/api/claude-keys');
+  const make = async () => {
+    const r = await api('POST', '/api/claude-keys', {days: 365});
+    const box = el('textarea', {readonly: true, rows: 5, style: 'width:100%;font-family:monospace;font-size:12px', text: r.command});
+    modal('Your Claude key', el('div', {},
+      el('p', {text: 'Copy this whole line and run it once in a terminal on your computer (where Claude Code is installed). It is shown only now.'}), box,
+      el('p', {class: 'note warn', text: 'This key can change menus, prices and settings in all your shops. Do not send it in a chat, e-mail or WhatsApp. If it leaks, press Remove here.'})),
+      [{label: 'Copy', cls: 'pri', run: async () => { box.select(); try { await navigator.clipboard.writeText(r.command); } catch (e) { document.execCommand('copy'); } toast('Copied'); return false; }}, {label: 'Done', run: () => go('claude')}]);
+  };
+  main.replaceChildren(head('Connect Claude', 'Let Claude Code read your sales and change menus, prices and settings for you, just by asking: "naikkan harga teh tarik semua kedai ke RM2.80", "sales semua kedai semalam", "tambah Milo Ais RM3.50 dalam Drinks".'),
+    el('div', {class: 'card', style: 'margin-bottom:14px'}, el('h2', {text: 'How to connect'}),
+      el('ol', {}, el('li', {text: 'Press "Make a Claude key" below.'}), el('li', {text: 'Copy the line it shows and run it in a terminal on your computer.'}),
+        el('li', {text: 'Open Claude Code and ask, for example: "show the menu of Khulafa Bistro". Claude says what it will change before it changes it.'})),
+      el('p', {class: 'mut', text: 'Every change Claude makes is in Reports > Activity log with "(Claude)" after your name. Claude cannot see or change staff PINs.'}),
+      el('button', {class: 'btn pri', text: 'Make a Claude key', onclick: make})),
+    el('div', {class: 'card tablewrap', style: 'padding:4px 8px'}, keys.length ? el('table', {},
+      el('thead', {}, el('tr', {}, ['Key', 'Made', 'Works until', ''].map(t => el('th', {text: t})))),
+      el('tbody', {}, keys.map(k => el('tr', {}, el('td', {text: 'Claude key ' + k.id}), el('td', {text: k.made}), el('td', {text: k.until}),
+        el('td', {class: 'num'}, el('button', {class: 'btn sm', text: 'Remove', onclick: () => confirmBox('Remove this Claude key?', 'Claude Code using it stops working at once.', 'Remove', async () => { await api('DELETE', '/api/claude-keys/' + k.id); toast('Removed'); go('claude'); })})))))) :
+      el('p', {class: 'mut', style: 'padding:10px', text: 'No Claude key yet.'})));
 };
 
 PAGES.orderapi = async main => {

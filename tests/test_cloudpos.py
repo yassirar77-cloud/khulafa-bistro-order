@@ -865,3 +865,84 @@ def test_accounts_book_turns_payouts_into_vouchers_for_the_auditor():
     assert wb.sheetnames == ["Bank Payment", "Daily Sales", "Cash Over-Short", "Summary"]
     rows = list(wb["Bank Payment"].iter_rows(values_only=True))
     assert rows[0][:5] == ("Voucher No", "Date", "Account", "Account Name", "Pay To") and rows[1][4] == "AYAM BERLIAN" and rows[1][7] == 1254.62
+
+
+# ------------------------------------------------------------ Claude (MCP) connection
+
+def _mcp(key, method, params=None, id_=1, ok=200):
+    r = client.post("/mcp", json={"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}},
+                    headers={"Authorization": "Bearer " + key})
+    assert r.status_code == ok, r.text
+    return r.json() if r.content else None
+
+
+def _tool(key, name, args=None):
+    res = _mcp(key, "tools/call", {"name": name, "arguments": args or {}})["result"]
+    return res["content"][0]["text"], res["isError"]
+
+
+def test_claude_key_lets_claude_change_the_menu_and_shows_in_the_audit_log():
+    s = Shop(with_printers=False)
+    k = s.post("/api/claude-keys", {})
+    key = k["key"]
+    assert k["command"].startswith("claude mcp add --transport http mejapos ") and key in k["command"]
+    assert len(s.get("/api/claude-keys")) == 1
+
+    init = _mcp(key, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+    assert init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"]
+    r = client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"}, headers={"Authorization": "Bearer " + key})
+    assert r.status_code == 202
+    names = {t["name"] for t in _mcp(key, "tools/list")["result"]["tools"]}
+    assert {"list_menu", "add_item", "update_item", "sales_report", "monthly_report", "update_settings"} <= names
+
+    text, bad = _tool(key, "update_item", {"item": "teh tarik", "price_rm": 2.8})
+    assert not bad and "RM 2.80" in text
+    assert next(i for i in s.get("/api/admin/items") if i["id"] == s.teh)["price"] == 280
+    text, bad = _tool(key, "add_item", {"name": "Milo Ais", "price_rm": 3.5, "category": "Minuman Sejuk"})
+    assert not bad and "Milo Ais" in text
+    milo = next(i for i in s.get("/api/admin/items") if i["name"] == "Milo Ais")
+    assert milo["price"] == 350 and any(c["name"] == "Minuman Sejuk" and c["id"] == milo["category_id"] for c in s.get("/api/admin/categories"))
+    text, bad = _tool(key, "list_menu", {"search": "milo"})
+    assert '"price_rm": "3.50"' in text
+    text, bad = _tool(key, "delete_item", {"item": "milo"})     # not exact: never deletes a guess
+    assert bad
+    text, bad = _tool(key, "update_item", {"item": "nasi", "sold_out": True})
+    assert not bad and "SOLD OUT" in text
+    text, bad = _tool(key, "save_record", {"list": "payees", "fields": {"name": "AYAM BERLIAN", "kind": "purchase", "account_code": "5-10000"}})
+    assert not bad and "AYAM BERLIAN" in text
+    text, bad = _tool(key, "update_settings", {"settings": {"shift_times": "8:00,20:00"}})
+    assert not bad
+    text, bad = _tool(key, "get_settings")
+    assert "08:00,20:00" in text
+    text, bad = _tool(key, "sales_report")
+    assert not bad and "total_rm" in text
+    text, bad = _tool(key, "update_item", {"item": "kopi o", "price_rm": 2})
+    assert bad and "No item" in text
+    assert any("(Claude)" in a["who"] and "Teh Tarik" in a["detail"] for a in s.get("/api/reports/audit"))
+
+
+def test_claude_key_is_needed_and_cannot_make_more_keys_or_reach_other_restaurants():
+    a, b = Shop(with_printers=False), Shop(with_printers=False)
+    key = a.post("/api/claude-keys", {})["key"]
+    assert client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=a.h).status_code == 401  # a dashboard sign-in is not a Claude key
+    assert client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code == 401
+    assert client.post("/api/claude-keys", json={}, headers={"Authorization": "Bearer " + key}).status_code == 403
+    text, bad = _tool(key, "list_menu", {"outlet": b.code})
+    assert bad and "no shop" in text
+    kid = a.get("/api/claude-keys")[0]["id"]
+    client.delete(f"/api/claude-keys/{kid}", headers=a.h)
+    assert client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Authorization": "Bearer " + key}).status_code == 401
+
+
+def test_claude_can_change_every_shop_at_once():
+    s = Shop(with_printers=False)
+    second = s.post("/api/admin/outlets", {"name": "Kedai Dua", "pin": "5931"})
+    key = s.post("/api/claude-keys", {})["key"]
+    text, bad = _tool(key, "list_menu")
+    assert bad and "which shop" in text.lower()
+    text, bad = _tool(key, "add_item", {"outlet": "all", "name": "Teh O Ais Limau", "price_rm": 3, "category": "Minuman"})
+    assert not bad and "Kedai Dua" in text
+    h2 = {**s.h, "X-Outlet": str(second["id"])}
+    assert any(i["name"] == "Teh O Ais Limau" and i["price"] == 300 for i in client.get("/api/admin/items", headers=h2).json())
+    text, bad = _tool(key, "update_item", {"outlet": "all", "item": "Teh O Ais Limau", "price_rm": 3.2})
+    assert not bad and text.count("RM 3.20") == 2
