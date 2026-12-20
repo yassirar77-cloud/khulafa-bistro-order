@@ -37,7 +37,7 @@ ITEM_CLIP = _M["items"]
 SUGGESTIONS = _M["suggestions"]
 
 YES = r"\b(ya|yup|yes|ok|okay|okey|boleh|nak|mau|mahu|betul|confirm|jom|can|try|tambah|upgrade|tukar|hantar|setuju)\b"
-NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan)\b"
+NO = r"\b(tak\s*payah|tak\s*nak|tak\s*mahu|tak\s*maju|x\s*maju|tak\s*apa|tak|x|tidak|takpe|taknak|takyah|no|skip|pass|jangan)\b"
 WRONG = r"\b(tak\s*betul|x\s*betul|bukan\s*(tu|itu|ni|ini|macam\s*tu)?|salah|silap|wrong|not\s*right|eh)\b"
 DONE = r"\b(tu\s*je|itu\s*je|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
 # "confirm", "hantar": the customer wants the order sent. Said to a suggestion ("nak upgrade?") it is not a yes to it.

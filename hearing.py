@@ -62,6 +62,13 @@ HOT_WORDS = {"panas", "hot", "suam"}
 # real tables). They are put right in the sentence itself, before the AI and every check read it:
 # (pattern, what was really said, the words that must not be menu words for the rule to apply)
 _PHRASES = [
+    # from the real tables of 19 Dec
+    (r"\b(tak|x)\s+maju\b", r"\1 mahu", ("maju",)),                     # Bistro T29: "tak maju" = tak mahu, the order was never sent
+    (r"\b0([1-9])\b", r"kosong \1", ("01", "02")),                       # "ais 01", "roti 01": the phone writes kosong as 0
+    (r"\bkentang\s+goreng\b", "french fries", ("kentang goreng",)),        # Bistro T78: kentang goreng is French Fries
+    (r"\btak\s+nak\s+saya\s*$", "tak nak sayur", ("tak nak saya",)),     # Bistro T15: said at the end, it is sayur
+    (r"\b(?:nan|non)\s+(?=(?:nasi|roti|teh|kopi|milo|mee|maggi|ais|air|limau|sirap)\b)", "dan ", ("nan",)),   # "ais kosong nan nasi bujang"
+    (r"\b(teh|kopi|nescafe|neskafe|milo)\s+(?:of|oh)\b", r"\1 o", ("of",)),      # 19 Dec 07:19: "nescafe of kosong panas" is Nescafe O
     # from the real tables of 18 Dec, afternoon and night
     (r"\b(?:laici|leci|lici|laichi|laichee|lychi)\b", "lychee", ("laici", "leci")),                 # "teh o ais laici"
     (r"\banggur\b", "angur", ("anggur",)),                                                        # the menu writes "angur"
