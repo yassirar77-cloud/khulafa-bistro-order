@@ -21,7 +21,7 @@ _EDGE = (NUMBER_WORDS - {"lima"}) | {
     "saya", "aku", "kami", "nak", "mahu", "mau", "bagi", "kasi", "minta", "order", "tambah", "lagi",
     "dengan", "dan", "sama", "and", "with", "pastu", "lepas", "tu", "itu", "ni", "ini", "ya", "je", "la",
     "lah", "tak", "kurang", "lebih", "please", "tolong", "boleh", "untuk", "yang", "ada", "kak", "bang",
-    "boss", "bos", "dik", "eh", "ok", "okay", "tapi", "juga", "pun", "dulu", "sekali",
+    "boss", "bos", "dik", "eh", "ok", "okay", "tapi", "juga", "pun", "dulu", "sekali", "ha", "hah", "haa",
 }
 # words that mark a phrase as an instruction about an item, not an item itself
 _INSTRUCTION = {
@@ -126,7 +126,7 @@ _PHRASES = [
     (r"(?<!kuey )(?<!kue )(?<!koay )\bteow\s+(?=(?:ais|ice|panas|limau|o)\b)", "teh o ", ("teowx",)),   # "teow aiz" (Sek 7 T10)
     (r"\blima(?:iz|is|aiz|ays)\b", "limau ais", ("limaiz",)),                                         # "limaiz" (Bistro T01)
     (r"\bescape\s+(?=tar)", "nescafe ", ("escape",)),                                                # "escape tari 1" (Sek 7 T16)
-    (r"\b(teh|nescafe|kopi|milo|neslo|horlicks)\s+(?:tari|taring|tarek|tarikh)\b", r"\1 tarik", ("taring", "tarek")),
+    (r"\b(teh|nescafe|kopi|milo|neslo|horlicks)\s+(?:tari|taring|tarek|tarikh|tereh|tere|terik|tarih)\b", r"\1 tarik", ("taring", "tarek", "tereh")),   # "teh tereh" (Jakel T11)
     (r"\bkua\s+(asing|asingkan|banjir|campur|lebih|sikit)\b", r"kuah \1", ("kua",)),
     (r"\bkua(?:h)?(asing|banjir|campur)\b", r"kuah \1", ("kuaasing",)),            # "ku asing" = kuah asing (Bistro T01)
 ]
