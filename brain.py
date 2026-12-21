@@ -1543,6 +1543,29 @@ WAITING_SENT = ("Maaf tunggu lama ya. Pesanan awak dah masuk dapur dan sedang di
 WAITING_UNSENT = "Pesanan awak belum dihantar lagi. Sebut 'confirm' untuk hantar ke dapur."
 
 
+_HALF_A_NOTE = {"kurang", "lebih", "extra", "ekstra", "tak", "tanpa", "no", "less", "more", "banyak", "sikit"}
+
+
+def notes_split_apart(data, speech):
+    """"kurang manis ais kosong" (Sek 6 T18, 21 Dec): the AI wrote the notes "kurang" and "manis" apart, and the
+    kitchen read "kurang, manis". Notes said together as one phrase are kept as one note."""
+    said = " " + " ".join(hearing.words(speech)) + " "
+    for op in data.get("ops") or []:
+        notes = op.get("notes")
+        if not isinstance(notes, list) or len(notes) < 2:
+            continue
+        out = []
+        for n in notes:
+            n = str(n)
+            if out and out[-1].strip().lower() in _HALF_A_NOTE and " " not in n.strip() \
+                    and " " + out[-1].lower() + " " + n.lower() + " " in said:
+                out[-1] = out[-1] + " " + n
+            else:
+                out.append(n)
+        op["notes"] = out
+    return data
+
+
 def where_is_my_order(data, speech, order):
     """"tadi aku order air kosong dua, mana?" (Bistro T29, 20 Dec): Aisha answered with the price of air
     kosong, twice. A customer asking where their order is gets told it is in the kitchen - or, when it was never
@@ -1837,6 +1860,7 @@ def check(data, speech, alternatives, order, asked=None):
     # what was said but could not be read: kept for the record, and Aisha says that she missed something
     data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
     data = side_asked_for_is_an_item(data, speech)                 # "tambah telur dadar satu" is on the bill
+    data = notes_split_apart(data, speech)                         # "kurang", "manis" -> "kurang manis"
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
     data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
