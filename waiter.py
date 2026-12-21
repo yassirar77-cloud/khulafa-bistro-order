@@ -42,6 +42,11 @@ WRONG = r"\b(tak\s*betul|x\s*betul|bukan\s*(tu|itu|ni|ini|macam\s*tu)?|salah|sil
 DONE = r"\b((?:i?tu)\s*(?:je|jer|jah|ja|jek)|itu\s*sahaja|itu\s*saja|tu\s*saja|cukup|sudah|dah|siap|habis|that\s*s\s*all|thats\s*all|tak\s*ada\s*(dah|lagi)?|takde\s*(dah|lagi)?|tiada\s*(dah|lagi)?)\b"
 # "confirm", "hantar": the customer wants the order sent. Said to a suggestion ("nak upgrade?") it is not a yes to it.
 SEND = r"\b(confirm(ed)?|hantar(kan)?|submit)(\s+(order|pesanan|oder))?(\s+ke\s+dapur)?\b"
+# "nak tengok order", "apa ulang semula", "order saya apa": the customer wants to hear what is written down
+SHOW_ORDER = (r"\b(tengok|lihat|semak|check|cek|baca|bacakan|ulang|ulangi|repeat|senarai|list)\w*\s+(balik\s+|semula\s+|"
+              r"sekali\s+)?(order|pesanan|oder|odar)\b|\b(ulang|ulangi|repeat)\s*(semula|balik|lagi|sekali|please)\b|"
+              r"\b(order|pesanan|oder)\s+(saya|aku|kami|kita)\s+(apa|mana|berapa)\b|\bapa\s+(yang\s+)?(saya|aku|kami|kita)"
+              r"\s+(dah\s+|sudah\s+)?(order|pesan|oder)\b")
 
 
 _BOUND = {}          # a branch's own copies of the menu modules (see branches.py); empty = the usual ones
@@ -677,6 +682,12 @@ def respond(understood, order, state, speech):
         if awaiting == "drink" and ans == "yes":
             state["awaiting"] = "drink"
             return done(_reply(base, ["ask_drink"], _txt("ask_drink"), state, action="ask_drink"))
+        if intent not in ("order", "change") and re.search(SHOW_ORDER, _key(speech)):
+            # never "maaf, saya tak pasti" or silence (Sek 6 T51, Bistro T60, 21 Dec): she reads the order back
+            if not order:
+                return done(_reply(base, ["ask_order"], "Belum ada pesanan lagi. " + _txt("ask_order"), state,
+                                   action="sync"))
+            return done(_readback(order, state))
         if moved_on:
             # they answered her suggestion with something that was not a yes: the suggestion is dropped and she
             # asks what else they want - in her own voice, so the customer is not left with silence

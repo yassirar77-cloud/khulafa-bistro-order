@@ -389,7 +389,10 @@ def no_unsaid_words(data, speech, alternatives=None):
     if not said:
         return data
     heard = _heard_words(speech, alternatives)
-    hinted = {name for _, name in hearing.hints(speech)}
+    # a sound-alike that takes a word away from a dish said word for word is no sound-alike: "maggi goreng ayam
+    # telur" is Maggi Goreng Ayam and an egg, never Mee Goreng Ayam Telur Mata (Jakel T11, 21 Dec)
+    hinted = {name for phrase, name in hearing.hints(speech)
+              if not any(_span(phrase.split(), m.split()) and not set(m.split()) <= set(name.split()) for m in said)}
     for o in data.get("ops") or []:
         if o.get("op") not in ("add", "replace"):
             continue
@@ -414,6 +417,27 @@ def no_unsaid_words(data, speech, alternatives=None):
         if len(fits) == 1:
             print(f"[Brain] AI wrote '{x}' but the customer said '{fits[0]}': using '{fits[0]}'")
             o[field] = fits[0]
+            continue
+        # "maggi goreng ayam telur separuh masak" written as "mee goreng ayam telur mata" (Jakel T11, 21 Dec): the
+        # dish said word for word is written, and what was said after it is its request
+        toks = hearing.as_menu_words(hearing.words(speech))
+        fits = []
+        for m in said:
+            sp = _span(toks, m.split())
+            if m in chosen or len(m.split()) < 2 or not sp or len(said_of_x & set(m.split())) < 2:
+                continue
+            tail = toks[sp[1]:]
+            if (said_of_x - set(m.split())) <= set(tail):
+                fits.append((m, tail))
+        if len(fits) == 1:
+            m, tail = fits[0]
+            tail = [w for w in tail if w not in _FILLER]
+            print(f"[Brain] AI wrote '{x}' but the customer said '{m}' then '{' '.join(tail)}': using '{m}'")
+            o[field] = m
+            if tail and all(w in heard for w in tail) and not any(w in _NUM or w.isdigit() for w in tail):
+                said_after = " ".join(tail)
+                o["notes"] = [said_after] + [str(n) for n in o.get("notes") or []
+                                             if not set(hearing.words(str(n))) <= set(tail)]
     return data
 
 
@@ -1616,8 +1640,12 @@ def a_dish_alone_is_an_order(data, speech):
     if at is None:
         return data
     rest = toks[:at] + toks[at + len(n):]
-    if any(w not in _FILLER and w not in _NUM and not w.isdigit() and w not in _PLAIN_REQUESTS for w in rest):
+    # "high school song roti canai" (Bistro T02, 21 Dec): words the AI itself set aside as noise do not count
+    noise = {w for u in data.get("noise") or [] for w in hearing.as_menu_words(hearing.words(str(u)))}
+    if any(w not in _FILLER and w not in _NUM and not w.isdigit() and w not in _PLAIN_REQUESTS and w not in noise
+           for w in rest):
         return data
+    rest = [w for w in rest if w not in noise]
     qty = _number(rest) or 1
     print(f"[Brain] '{speech}' is only the dish '{y}': written as an order")
     data["ops"] = [{"op": "add", "item": y, "qty": qty, "notes": [w for w in rest if w in _PLAIN_REQUESTS]}]
@@ -1697,6 +1725,22 @@ def menu_alone(data, speech):
     return data
 
 
+_ABOUT_THE_FOOD = {"makanan", "makan", "minuman", "minum", "sedap", "best", "special", "spesel", "istimewa",
+                   "signature", "singgi", "popular", "famous", "terkenal", "recommend", "cadang", "cadangkan", "laku",
+                   "favourite", "favorite", "bestseller", "power", "padu"}
+
+
+def food_question_is_a_recommendation(data, speech):
+    """"makanan apa yang singgi" (signature, Bistro T88, 21 Dec) answered "maaf, saya tak pasti": a question about
+    the food that the AI could not answer is answered with the shop's bestsellers, never "I don't know"."""
+    if data.get("intent") != "question" or data.get("ops") or "tak pasti" not in str(data.get("answer") or "").lower():
+        return data
+    if set(hearing.words(speech)) & _ABOUT_THE_FOOD:
+        print(f"[Brain] '{speech}' asks about the food: the bestsellers, not 'tak pasti'")
+        data["intent"], data["answer"] = "recommend", None
+    return data
+
+
 def tarik_is_a_note(data):
     """"nescafe tarik" where the menu has Nescafe but no Nescafe Tarik: the drink, pulled - never "tak ada dalam menu"."""
     keep = []
@@ -1773,6 +1817,7 @@ def check(data, speech, alternatives, order, asked=None):
     data = a_dish_alone_is_an_order(data, speech)                  # "maggi goreng" alone is never a "no"
     data = one_egg_on_top(data, speech, order)                     # "telur atas, telur goreng atas" is one egg
     data = menu_alone(data, speech)                                # "menu" alone: how to order, not "tak pasti"
+    data = food_question_is_a_recommendation(data, speech)         # "makanan apa yang best": the bestsellers
     data = notes_guard.cancel_kept(data, speech, order)            # "tak jadi teh ais" removes it
     data = notes_guard.keep_requests(data, speech, order)          # a request that was said is written down
     data = notes_guard.sides_are_notes(data, speech, order)        # "kuah kari campur dal" is a note
