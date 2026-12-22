@@ -1532,6 +1532,54 @@ def side_asked_for_is_an_item(data, speech):
     return data
 
 
+_NOT_HERE = re.compile(
+    r"\b(?:tak|belum|tidak|x)\s+(?:sampai|datang|siap)\b"
+    r"|\b(?:order|pesan|pesanan|oder)\b.*\btadi\b.*\bmana\b|\btadi\b.*\b(?:order|pesan|oder)\b.*\bmana\b"
+    r"|\bmana\s+(?:order|pesanan|makanan|minuman|air)\s+(?:aku|saya|kami)\b"
+    r"|\blambat(?:nya)?\s+(?:sangat|gila|betul|nya)?\s*(?:order|pesanan|makanan|minuman|air)?\b.*\b(?:sampai|datang)\b"
+    r"|\bkesampai\b", re.I)
+WAITING_SENT = ("Maaf tunggu lama ya. Pesanan awak dah masuk dapur dan sedang disediakan. "
+                "Kalau lama sangat, boleh panggil staf kami.")
+WAITING_UNSENT = "Pesanan awak belum dihantar lagi. Sebut 'confirm' untuk hantar ke dapur."
+
+
+_HALF_A_NOTE = {"kurang", "lebih", "extra", "ekstra", "tak", "tanpa", "no", "less", "more", "banyak", "sikit"}
+
+
+def notes_split_apart(data, speech):
+    """"kurang manis ais kosong" (Sek 6 T18, 21 Dec): the AI wrote the notes "kurang" and "manis" apart, and the
+    kitchen read "kurang, manis". Notes said together as one phrase are kept as one note."""
+    said = " " + " ".join(hearing.words(speech)) + " "
+    for op in data.get("ops") or []:
+        notes = op.get("notes")
+        if not isinstance(notes, list) or len(notes) < 2:
+            continue
+        out = []
+        for n in notes:
+            n = str(n)
+            if out and out[-1].strip().lower() in _HALF_A_NOTE and " " not in n.strip() \
+                    and " " + out[-1].lower() + " " + n.lower() + " " in said:
+                out[-1] = out[-1] + " " + n
+            else:
+                out.append(n)
+        op["notes"] = out
+    return data
+
+
+def where_is_my_order(data, speech, order):
+    """"tadi aku order air kosong dua, mana?" (Bistro T29, 20 Dec): Aisha answered with the price of air
+    kosong, twice. A customer asking where their order is gets told it is in the kitchen - or, when it was never
+    sent, how to send it. Nothing is added to the order for it."""
+    if not _NOT_HERE.search(" ".join(hearing.words(speech))):
+        return data
+    if any(o.get("op") == "add" and not str(o.get("item") or "").strip() == "" for o in data.get("ops") or []) \
+            and data.get("intent") not in ("question", "other", "unclear", None):
+        return data
+    print("[Brain] the customer asks where their order is")
+    data.update(ops=[], unmatched=[], intent="question", answer=WAITING_UNSENT if order else WAITING_SENT)
+    return data
+
+
 def ais_or_panas_left_out(data):
     """"air sirap bandung" where the menu has only Sirap Bandung Ais: said without ais or panas, and the menu has the
     drink only one way - that is the drink, not "tak ada dalam menu"."""
@@ -1812,7 +1860,9 @@ def check(data, speech, alternatives, order, asked=None):
     # what was said but could not be read: kept for the record, and Aisha says that she missed something
     data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
     data = side_asked_for_is_an_item(data, speech)                 # "tambah telur dadar satu" is on the bill
+    data = notes_split_apart(data, speech)                         # "kurang", "manis" -> "kurang manis"
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
+    data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
     data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
     return no_jumbo_here(data, speech)
 

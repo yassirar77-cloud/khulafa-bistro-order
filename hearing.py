@@ -94,11 +94,14 @@ _PHRASES = [
     (r"\bsignature\s+(?=(?:ais|ice|limau|o)\b)", "saya nak teh o ", ("signature",)),              # "signature ais limau"
     (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
     (r"\bsanak\b", "saya nak", ("sanak",)),
-    (r"\btelur\s+dada\b", "telur dadar", ("dada",)),                                              # Bistro T88, 19 Dec
+    (r"\btelur\s+dada\b", "telur dadar", ("dada",)),                                             # Bistro T88, 19 Dec
+    (r"\bkurang\s+mandi\b", "kurang manis", ("mandi",)),                                         # Bistro T01, 20 Dec
+    (r"\bmilo(?:i|\s?oi)\b", "milo ais", ("miloi", "oi")),                                              # Sek 7 T16, 20 Dec
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
      r"\1 \2 sayur", ("sayu", "sayor")),
     (r"\bteh\s?oi\b", "teh o ais", ("tehoi", "oi")),                                              # Bistro T83, Vista T31
+    (r"\bteh\s?oi(?=\d)", "teh o ais ", ("tehoi", "oi")),                                         # "teh oi1", Bistro T80, 21 Dec
     # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"
     (r"\broti\s+canai\s+telur\b(?!\s+(?:mata|dadar|separuh|setengah|goreng|rebus|masak|1/2|3/4|\d))", "roti telur", ()),
     (r"\broti\s+canai\s+(?=telur\s+(?:mata|dadar|separuh|setengah|1/2|3/4)\b)", "roti canai dengan ", ()),   # two things
