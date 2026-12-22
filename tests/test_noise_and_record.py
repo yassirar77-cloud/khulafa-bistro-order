@@ -15,7 +15,7 @@ import db
 import record
 from tests.test_real_tables_16dec import got, hear, line, turn
 
-SHOPS = ["bistro", "vista", "sek6", "jakel"]
+SHOPS = ["bistro", "vista", "sek6", "jakel", "signature"]
 NOISE = ["sublu devil", "kereta hari", "di wis", "meja sublu saya tengok", "dia kata esok", "jom balik",
          "apa khabar", "hello hello", "siapa tu", "terima kasih banyak", "hari ini hujan"]
 

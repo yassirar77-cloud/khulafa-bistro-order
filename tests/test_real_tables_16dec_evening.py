@@ -8,7 +8,7 @@ import pytest
 
 import branches
 
-SHOPS = ["bistro", "vista", "sek6", "jakel"]
+SHOPS = ["bistro", "vista", "sek6", "jakel", "signature"]
 
 
 def ai(answer):

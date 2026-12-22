@@ -96,7 +96,7 @@ def test_branch_pages_and_qr(client):
     assert client.get("/b/nope/table/T05").status_code == 404
     assert client.get("/b/vista/table/T99").status_code == 404
     assert client.get("/pilih").status_code == 200
-    assert [b["id"] for b in client.get("/api/branches").json()["branches"]] == ["bistro", "vista", "sek6", "jakel"]
+    assert [b["id"] for b in client.get("/api/branches").json()["branches"]] == ["bistro", "vista", "sek6", "jakel", "signature"]
     assert client.get("/api/kds/config?branch=jakel").json()["branch_name"] == "Nasi Kandar Khulafa Sek 7"
     for page in ["cashier", "dashboard", "board", "manager", "qr", "staff"]:
         assert "/static/branch.js" in open(f"static/{page}.html").read()

@@ -22,6 +22,9 @@ BRANCHES = {
     "vista": {"name": "Khulafa Vista Alam", "pos": "VISTA", "menu": "menus/vista.json", "tables": (13, 37)},
     "sek6": {"name": "Restoran Hj Sharfuddin Sek 6", "pos": "SEK6", "menu": "menus/sek6.json", "tables": (17, 51)},
     "jakel": {"name": "Nasi Kandar Khulafa Sek 7", "pos": "JAKEL", "menu": "menus/jakel.json", "tables": (1, 23)},
+    # Khulafa Signature, Plaza Azalea Sek 14 (myPos "SEK14"): its own prices; its tables are 25-32 and 36-71
+    "signature": {"name": "Khulafa Signature", "pos": "SEK14", "menu": "menus/signature.json", "tables": (25, 71),
+                  "table_ranges": ((25, 32), (36, 43), (44, 71))},
 }
 
 
@@ -44,6 +47,24 @@ def name(branch) -> str:
 def tables(branch) -> tuple:
     """(first, last) table number this branch uses: the default range on its QR print page."""
     return BRANCHES[pick(branch)]["tables"]
+
+
+def table_list(branch) -> list:
+    """Every table number this branch uses, in order (a shop whose tables are not one run lists its runs)."""
+    b = BRANCHES[pick(branch)]
+    runs = b.get("table_ranges") or (b["tables"],)
+    return sorted({n for lo, hi in runs for n in range(lo, hi + 1)})
+
+
+def table_runs(branch) -> str:
+    """The branch's tables as people write them: "25-32, 36-71"."""
+    nums, runs = table_list(branch), []
+    for n in nums:
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ", ".join(f"{a}-{b}" if a != b else f"{a}" for a, b in runs)
 
 
 def public_list():

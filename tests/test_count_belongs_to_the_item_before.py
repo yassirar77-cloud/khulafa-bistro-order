@@ -5,7 +5,7 @@ import pytest
 from tests.test_real_tables_17dec_owner import ai, lines, run
 
 
-@pytest.mark.parametrize("shop", ["bistro", "vista", "sek6", "jakel"])
+@pytest.mark.parametrize("shop", ["bistro", "vista", "sek6", "jakel", "signature"])
 def test_roti_canai_dua_teh_tarik_satu_bungkus(shop):
     new, _, _ = run(shop, "roti canai dua, teh tarik satu bungkus",
                     ai({"op": "add", "item": "roti canai", "qty": 2, "notes": []},
