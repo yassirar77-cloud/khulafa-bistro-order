@@ -28,8 +28,7 @@
 <body>
 <div class="bar">
   <b>Kod QR meja</b>
-  <label>dari <input id="from" type="number" min="1" style="width:4.5em"></label>
-  <label>hingga <input id="to" type="number" min="1" style="width:4.5em"></label>
+  <label>Meja <input id="meja" type="text" inputmode="numeric" placeholder="cth. 25-32, 36-71" style="width:11em"></label>
   <select id="cols"><option value="2">Besar (4 sehelai A4)</option><option value="3">Sederhana (9 sehelai)</option><option value="4">Kecil (16 sehelai)</option></select>
   <button onclick="print()">🖨 Cetak</button>
 </div>
@@ -41,16 +40,26 @@
   const shop = (cfg.branch_name || 'Khulafa Bistro').toUpperCase();      // each shop prints its own name and tables
   const sheet = document.getElementById('sheet'), base = location.origin;
   const tablePath = t => (window.BRANCH && window.BRANCH !== 'bistro' ? `/b/${window.BRANCH}` : '') + `/table/${t}`;
-  const q = new URLSearchParams(location.search), fromEl = document.getElementById('from'), toEl = document.getElementById('to');
+  const q = new URLSearchParams(location.search), mejaEl = document.getElementById('meja');
   const clamp = v => Math.min(count, Math.max(1, parseInt(v, 10) || 1));
-  fromEl.max = toEl.max = count;
-  fromEl.value = clamp(q.get('from') || cfg.table_from || 1);
-  toEl.value = clamp(q.get('to') || cfg.table_to || count);
+  // "25-32, 36-71" -> [25..32, 36..71]; each shop starts at its own tables (old links with from/to still work)
+  const parse = txt => {
+   const out = new Set();
+   for (const part of String(txt).split(/[,\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) continue;
+    const a = clamp(m[1]), b = m[2] ? clamp(m[2]) : a;
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) out.add(i);
+   }
+   return [...out].sort((x, y) => x - y);
+  };
+  mejaEl.value = q.get('meja') || (q.get('from') ? `${clamp(q.get('from'))}-${clamp(q.get('to') || count)}`
+                 : (cfg.table_runs || `${cfg.table_from || 1}-${cfg.table_to || count}`));
   const draw = () => {
    sheet.innerHTML = '';
-   const a = clamp(fromEl.value), b = Math.max(a, clamp(toEl.value));
-   history.replaceState(null, '', `?branch=${window.BRANCH || 'bistro'}&from=${a}&to=${b}`);      // the link remembers the range
-   for (let i = a; i <= b; i++) {
+   const nums = parse(mejaEl.value);
+   history.replaceState(null, '', `?branch=${window.BRANCH || 'bistro'}&meja=${encodeURIComponent(mejaEl.value)}`);      // the link remembers the tables
+   for (const i of nums) {
     const t = 'T' + String(i).padStart(2, '0');
     sheet.insertAdjacentHTML('beforeend', `<div class="card">
       <div class="brand">${shop}</div>
@@ -60,7 +69,7 @@
       <div class="url">${base}${tablePath(t)}</div></div>`);
    }
   };
-  fromEl.onchange = toEl.onchange = draw;
+  mejaEl.onchange = draw;
   draw();
   const cols = document.getElementById('cols');
   cols.onchange = () => sheet.style.setProperty('--cols', cols.value);

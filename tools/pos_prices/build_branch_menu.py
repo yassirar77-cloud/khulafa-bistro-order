@@ -1,6 +1,6 @@
 """Build menus/<branch>.json from a branch's myPos daily reports (ITEMWISE SALES).
 
-usage: python tools/pos_prices/build_branch_menu.py <branch> <POS code> <folder of .TXT reports>
+usage: python tools/pos_prices/build_branch_menu.py <branch> <POS code> <folder of .TXT reports> [--takeaway]
 e.g.   python tools/pos_prices/build_branch_menu.py vista VISTA ~/reports
 
 Same rules as the Khulafa Bistro menu (parse.py + build_menu.py): price = the price the
@@ -19,6 +19,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 branch, code, folder = sys.argv[1], sys.argv[2], sys.argv[3]
+TAKEAWAY = "--takeaway" in sys.argv[4:]      # a drink sold on both buttons: table price + its own "( T )" takeaway price
 
 # ── read the reports ───────────────────────────────────────────────────
 MON = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
@@ -111,6 +112,24 @@ for p in P:
     if k not in best or p["qty"] > best[k]["qty"]:
         best[k] = dict(p, key=k)                          # the variant the branch actually sells most
 
+# A drink rung on both its table button and its "( T )" button gets the table button's price, and the "( T )"
+# price as its takeaway price - both from this shop's own reports (Khulafa Signature, 22 Dec).
+takeaway = {}
+if TAKEAWAY:
+    T = re.compile(r"\(\s*t\s*\)", re.I)
+    plain, packed = {}, {}
+    for p in P:
+        if (SKIP.search(p["name"]) and p["name"].lower() not in KEEP) or p["price"] <= 0:
+            continue
+        side = packed if T.search(p["name"]) else plain
+        k = friendly(p["name"])
+        if k not in side or p["qty"] > side[k]["qty"]:
+            side[k] = p
+    for k in list(best):
+        if k in plain and k in packed and category(plain[k]["cat"], k) == "drink" and packed[k]["price"] > plain[k]["price"]:
+            best[k] = dict(plain[k], key=k, qty=plain[k]["qty"] + packed[k]["qty"])
+            takeaway[k] = packed[k]
+
 # Spoken names customers use for the POS's short ones ("Teh" is teh tarik)
 ALIAS = {"teh tarik": "teh", "kopi panas": "kopi", "milo panas": "milo", "air kosong": "ais kosong",
          "bandung": "sirap bandung ais", "bandung ais": "sirap bandung ais", "bandung panas": "sirap bandung panas",
@@ -126,6 +145,12 @@ anchor = best.get("roti canai", {}).get("qty") or top
 out = {k: {"price": p["price"], "pos_name": p["name"], "category": category(p["cat"], k),
            "popularity": min(100, round(60 * p["qty"] / anchor))}
        for k, p in sorted(best.items())}
+for k, v in out.items():
+    t = takeaway.get(k) or takeaway.get(best[k].get("key"))
+    if t is None and k in ALIAS and ALIAS[k] in takeaway and best[k]["name"] == best[ALIAS[k]]["name"]:
+        t = takeaway[ALIAS[k]]
+    if t:
+        v["takeaway_price"], v["takeaway_pos_name"] = t["price"], t["name"]
 d0, d1 = min(days), max(days)
 fmt = lambda d: f"{d[2]:02d} {list(MON)[d[1]]} {d[0]}"
 os.makedirs(os.path.join(ROOT, "menus"), exist_ok=True)

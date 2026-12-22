@@ -34,3 +34,10 @@ no plain button in any shop's reports is left at its one price.
 The owner (17 Dec): "Make all shops same price follow Bistro". Anything a shop sells under the same menu name as
 Bistro is charged Bistro's price (and Bistro's takeaway price). Names Bistro does not sell keep the shop's own price.
 One exception: Bistro's "nasi goreng ayam mamak" is 10.55, an average, so the other shops stay at 10.50.
+
+## Khulafa Signature keeps its own prices
+
+The owner (22 Dec): Khulafa Signature (Plaza Azalea Sek 14, myPos "D-SEK14") has different food and drink prices -
+follow exactly its own reports. `menus/signature.json` is built from its daily reports 4-18 Dec with
+`build_branch_menu.py signature SEK14 <folder> --takeaway`: a drink rung on both buttons gets its table button's
+price and its own "( T )" price as the takeaway price. It does not follow Bistro.

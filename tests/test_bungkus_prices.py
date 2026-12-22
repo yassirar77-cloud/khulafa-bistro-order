@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 import branches
 
-SHOPS = ["bistro", "vista", "sek6", "jakel"]
+SHOPS = ["bistro", "vista", "sek6", "jakel"]          # Khulafa Signature keeps its own prices (owner, 22 Dec)
 FILES = {"bistro": "menu_pos.json", "vista": "menus/vista.json", "sek6": "menus/sek6.json", "jakel": "menus/jakel.json"}
 
 

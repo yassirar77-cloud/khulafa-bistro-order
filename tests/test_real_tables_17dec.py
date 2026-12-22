@@ -16,7 +16,7 @@ def fix(shop, speech):
 # ── "teh o ais jumbo" as an iPhone wrote it ──
 
 def test_the_shops_that_sell_jumbo_drinks():
-    assert JUMBO_SHOPS == ["bistro", "vista", "jakel"]
+    assert JUMBO_SHOPS == ["bistro", "vista", "jakel", "signature"]
 
 
 @pytest.mark.parametrize("shop", JUMBO_SHOPS)

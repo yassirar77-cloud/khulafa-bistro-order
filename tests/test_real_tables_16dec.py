@@ -227,7 +227,7 @@ def test_kurang_kurang_manis_is_one_note():
     assert got(r) == [("roti canai", 1, ["garing", "tak nak minyak"]), ("teh tarik", 1, ["kurang manis"])]
 
 
-@pytest.mark.parametrize("branch", ["bistro", "vista", "sek6", "jakel"])
+@pytest.mark.parametrize("branch", ["bistro", "vista", "sek6", "jakel", "signature"])
 def test_tak_nak_sayur_is_kept_at_every_shop(branch):
     """Three of the shops sell "sayur" as a dish of its own; "maggi goreng tak nak sayur" is still a remark."""
     r = turn(branch, "maggi goreng tak nak sayur kurang pedas", {"ops": [{"op": "add", "item": "maggi goreng", "qty": 1, "notes": []}]})

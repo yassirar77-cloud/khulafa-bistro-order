@@ -131,7 +131,8 @@ def kds_config(branch: Optional[str] = None):
     b = branches.pick(branch)
     return {"tables": TABLE_COUNT, "pin_required": bool(branch_pin(b)),
             "branch": b, "branch_name": branches.name(b),
-            "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1], "branches": branches.public_list()}
+            "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1],
+            "table_runs": branches.table_runs(b), "branches": branches.public_list()}
 
 
 # When each shop's cashier screen (or the cashier phone app) last asked for its orders. The screens ask every
