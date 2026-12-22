@@ -95,7 +95,11 @@ _PHRASES = [
     (r"\b(?:90|ninety)\s+voice\b", "nak teh o ais", ("voice",)),                                   # "90 voice" = nak teh o ais
     (r"\bsanak\b", "saya nak", ("sanak",)),
     (r"\btelur\s+dada\b", "telur dadar", ("dada",)),                                             # Bistro T88, 19 Dec
-    (r"\bkurang\s+mandi\b", "kurang manis", ("mandi",)),                                         # Bistro T01, 20 Dec
+    (r"\bkurang\s+mandi\b", "kurang manis", ("mandi",)),
+    (r"\bplantas\b", "planta", ("plantas",)),                                                      # Bistro T01, 22 Dec
+    (r"\bgaya\b(?=\s+planta\b)", "kaya", ("gaya",)),                                               # "tak nak gaya planta saja", T16
+    (r"\b(?:extra|estra|ekstra)\s?(?:jones|jos|joes)\b|\b(?:estrajus|extrajus|ekstrajus)\b", "extra joss",
+     ("jones", "jos", "joes", "estrajus", "extrajus", "ekstrajus")),                                 # Bistro T88, 22 Dec                                         # Bistro T01, 20 Dec
     (r"\bmilo(?:i|\s?oi)\b", "milo ais", ("miloi", "oi")),                                              # Sek 7 T16, 20 Dec
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",

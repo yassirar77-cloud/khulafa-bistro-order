@@ -1443,9 +1443,15 @@ def dish_with_a_request(data, speech):
         if other in MENU and other != name:
             print(f"[Brain] '{u}' is '{name}' and '{other}'")
             new = [{"op": "add", "item": name, "qty": 1, "notes": []}, {"op": "add", "item": other, "qty": 1, "notes": []}]
-        elif all(x in _HOW for x in rest):
-            print(f"[Brain] '{u}' is '{name}' with '{' '.join(rest)}'")
-            new = [{"op": "add", "item": name, "qty": 1, "notes": [" ".join(rest)]}]
+        elif all(x in _HOW or x in _SPREADS for x in rest):
+            # "roti bakar kaya", "roti bakar planta" (22 Dec): the spread is how they want it. Every word said
+            # after the dish about it goes to the kitchen ("tak nak kaya planta saja").
+            after = said.split(f" {name} ", 1)[1].split()
+            after = [x for x in after if x not in hearing.NUMBER_WORDS and not x.isdigit()]
+            note = " ".join(after) if after and all(x in _HOW or x in _SPREADS or x in ("saja", "sahaja", "je", "jer")
+                                                    for x in after) else " ".join(rest)
+            print(f"[Brain] '{u}' is '{name}' with '{note}'")
+            new = [{"op": "add", "item": name, "qty": 1, "notes": [note]}]
         else:
             keep.append(u)
             continue
@@ -1562,7 +1568,47 @@ def notes_split_apart(data, speech):
                 out[-1] = out[-1] + " " + n
             else:
                 out.append(n)
-        op["notes"] = out
+        # "tak nak kaya planta saja" and "tak kaya" (Bistro T16, 22 Dec): a note that only repeats words of a
+        # longer note on the same line is said once
+        ws = [set(hearing.words(n)) for n in out]
+        op["notes"] = [n for i, n in enumerate(out)
+                       if not (ws[i] and any(j != i and ws[i] < ws[j] and len(ws[i]) > 1 for j in range(len(out))))]
+    return data
+
+
+_JOSS_WORDS = {"extra", "ekstra", "estra", "jones", "jus", "joss", "jos", "joes", "estrajus", "extrajus"}
+
+
+def drink_name_as_a_note(data):
+    """"extra jones mangga tak nak susu" (Bistro T88, 22 Dec): the kitchen got Extra Joss Mangga with the note
+    "extra jones" - the drink's own name, misheard. A note that is only the name of an Extra Joss is dropped."""
+    for op in data.get("ops") or []:
+        if not str(op.get("item") or "").lower().startswith("extra joss") or not isinstance(op.get("notes"), list):
+            continue
+        keep = [n for n in op["notes"] if not set(hearing.words(n)) <= _JOSS_WORDS]
+        if keep != op["notes"]:
+            print(f"[Brain] '{op['item']}': its own name was written as a note: dropped")
+            op["notes"] = keep
+    return data
+
+
+_SPREADS = {"planta", "butter", "kaya", "mentega", "marjerin", "margarine", "jem", "jam", "madu", "srikaya"}
+
+
+def request_said_alone(data, speech):
+    """"roti bakar 1 ... mahu plantas" (Bistro T01, 22 Dec): "plantas" was told it is not on the menu and the
+    request was lost. With one bread ordered, a left-over phrase that is a spread for it is its note."""
+    ops = [o for o in data.get("ops") or [] if o.get("op") == "add"]
+    left = [(k, u) for k in ("unmatched", "noise", "_unheard") for u in data.get(k) or [] if u]
+    if len(ops) != 1 or not left:
+        return data
+    for k, u in left:
+        w = [t for t in hearing.words(hearing.fix(u)) if t not in ("mahu", "nak", "saja", "sahaja", "je", "jer", "sejak")]
+        if w and set(w) & _SPREADS and all(t in _SPREADS or t in _HOW for t in w) and " ".join(w) not in MENU \
+                and MENU.get(_key(ops[0].get("item")) or "", {}).get("category") == "bread":
+            print(f"[Brain] '{u}' is a request for '{ops[0].get('item')}': written on it")
+            ops[0]["notes"] = list(ops[0].get("notes") or []) + [" ".join(w)]
+            data[k] = [x for x in data[k] if x != u]
     return data
 
 
@@ -1855,11 +1901,13 @@ def check(data, speech, alternatives, order, asked=None):
     data = part_of_a_line(data, speech, order)                     # "tukar satu jadi bungkus": one of the two
     data = here_notes_plain(data)                                  # "untuk makan di kedai" -> "minum sini"
     data = asing_kept(data, speech)                                # "kuah kari asing" keeps "asing"
+    data = request_said_alone(data, speech)                        # "roti bakar ... mahu plantas"
     heard_nothing = [str(u) for u in data.get("unmatched") or []]
     data["unmatched"] = notes_guard.real_unmatched(data.get("unmatched"), speech)
     # what was said but could not be read: kept for the record, and Aisha says that she missed something
     data["noise"] = [u for u in heard_nothing if u not in data["unmatched"]] + data.pop("_unheard", [])
     data = side_asked_for_is_an_item(data, speech)                 # "tambah telur dadar satu" is on the bill
+    data = drink_name_as_a_note(data)                              # "Extra Joss Mangga (extra jones)"
     data = notes_split_apart(data, speech)                         # "kurang", "manis" -> "kurang manis"
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
