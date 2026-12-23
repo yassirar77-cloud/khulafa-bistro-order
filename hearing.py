@@ -104,6 +104,11 @@ _PHRASES = [
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
      r"\1 \2 sayur", ("sayu", "sayor")),
+    (r"\bnescafe\s?oi\b", "nescafe o ais", ("oi",)),                                                # Sek 6 T20, 23 Dec
+    (r"(?<!ali )\b(?:mas\s+)?cafe\s?(?:oi|o\s+ais)\b", "nescafe o ais", ("oi",)),                 # "cafe oi", "mas cafe o ais"
+    (r"\bkopi\s?oi\b", "kopi o ais", ("oi",)),
+    (r"\bextras?\s+anggo\b", "extra joss angur", ("anggo", "extras")),                              # Sek 6 T36, 23 Dec
+    (r"\btehyi\b", "teh ais", ("tehyi",)),                                                        # Vista T27, 23 Dec
     (r"\bteh\s?oi\b", "teh o ais", ("tehoi", "oi")),                                              # Bistro T83, Vista T31
     (r"\bteh\s?oi(?=\d)", "teh o ais ", ("tehoi", "oi")),                                         # "teh oi1", Bistro T80, 21 Dec
     # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"

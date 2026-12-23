@@ -1416,7 +1416,7 @@ def no_swapped_word(data, speech):
 _HOW = {"pedas", "kurang", "lebih", "sikit", "tak", "nak", "tidak", "mahu", "no", "extra", "garing", "basah", "lembik",
         "banjir", "kosong", "kering", "sayur", "bawang", "cili", "kuah", "asing", "manis", "gula", "masin", "telur",
         "keju", "cheese", "double", "letak", "tambah", "atas", "dengan", "sambal", "kicap", "masak", "separuh",
-        "setengah", "rangup", "panas", "suam", "jangan"}
+        "setengah", "rangup", "panas", "suam", "jangan", "mangkuk"}
 
 
 def dish_with_a_request(data, speech):
@@ -1563,7 +1563,7 @@ def notes_split_apart(data, speech):
         out = []
         for n in notes:
             n = str(n)
-            if out and out[-1].strip().lower() in _HALF_A_NOTE and " " not in n.strip() \
+            if out and (out[-1].strip().lower() in _HALF_A_NOTE or n.strip().lower() == "potong") and " " not in n.strip() \
                     and " " + out[-1].lower() + " " + n.lower() + " " in said:
                 out[-1] = out[-1] + " " + n
             else:
@@ -1576,7 +1576,7 @@ def notes_split_apart(data, speech):
     return data
 
 
-_JOSS_WORDS = {"extra", "ekstra", "estra", "jones", "jus", "joss", "jos", "joes", "estrajus", "extrajus"}
+_JOSS_WORDS = {"tambah", "lagi", "extras", "extra", "ekstra", "estra", "jones", "jus", "joss", "jos", "joes", "estrajus", "extrajus"}
 
 
 def drink_name_as_a_note(data):
@@ -1623,6 +1623,45 @@ def where_is_my_order(data, speech, order):
         return data
     print("[Brain] the customer asks where their order is")
     data.update(ops=[], unmatched=[], intent="question", answer=WAITING_UNSENT if order else WAITING_SENT)
+    return data
+
+
+_WANTS_MENU = re.compile(
+    r"\b(?:nak|boleh|minta|mintak|bagi|bagilah|tengok|lihat|tunjuk|ada|mana|hantar)\b(?:\s+(?:tengok|lihat|bagi|kad|buku))?\s+menu\b"
+    r"|\bmenu\s+(?:mana|ada)\b", re.I)
+_PROMISES_MENU = re.compile(r"\b(?:hantar|bawa|bawakan|bagi|beri|tunjuk)(?:kan)?\b.{0,20}\bmenu\b|\bmenu (?:fizikal|penuh)\b", re.I)
+_WANTS_TO_PAY = re.compile(r"\b(?:bayar|bayaran|payment|bil|bill)\b", re.I)
+MENU_ANSWER = "Untuk tengok menu, boleh minta dengan staf kami ya. Kalau dah tahu nak apa, sebut je nama makanan atau minuman."
+PAY_ANSWER = "Bayar di kaunter ya. Kalau perlu bantuan, panggil je staf kami."
+
+
+def menu_and_paying(data, speech):
+    """"nak tengok menu" was promised "saya hantar menu penuh ke meja" (Bistro T72, 23 Dec) and "ada menu ke" was told
+    how to order (Signature T41): Aisha cannot bring anything. "nak bayar" was ignored, then told "boleh bayar dekat
+    sini, tunai atau kad" (Signature T25): the AI made that up. Both get one fixed, true answer."""
+    if data.get("ops") or data.get("unmatched"):
+        return data
+    said = " ".join(hearing.words(speech))
+    if _WANTS_TO_PAY.search(said) and said not in ("bil", "bill"):      # "bil" alone may be half of "bihun"
+        answer = PAY_ANSWER
+    elif _PROMISES_MENU.search(str(data.get("answer") or "")) or (
+            _WANTS_MENU.search(said) and not re.search(r"\bmenu\s+(?:yang|lain|special|best|baru)\b", said)):
+        answer = MENU_ANSWER
+    else:
+        return data
+    print(f"[Brain] '{speech}': a fixed answer about the menu or paying")
+    data.update(intent="question", answer=answer, noise=[])
+    return data
+
+
+_TABLE_SAID = re.compile(r"^(?:meja|table)(?:\s+(?:nombor|no|number))?\s+\w+$", re.I)
+
+
+def table_number_is_not_missed(data):
+    """"... telur mata satu meja 62" (Bistro T62, 23 Dec): the table was written as a note, and Aisha still asked to
+    hear "yang lain tu" again. A table number is not something she missed."""
+    if data.get("noise"):
+        data["noise"] = [n for n in data["noise"] if not _TABLE_SAID.match(str(n).strip())]
     return data
 
 
@@ -1804,7 +1843,8 @@ def food_question_is_a_recommendation(data, speech):
     the food that the AI could not answer is answered with the shop's bestsellers, never "I don't know"."""
     if data.get("intent") != "question" or data.get("ops") or "tak pasti" not in str(data.get("answer") or "").lower():
         return data
-    if set(hearing.words(speech)) & _ABOUT_THE_FOOD:
+    toks = hearing.words(speech)
+    if set(toks) & _ABOUT_THE_FOOD or ({"apa", "ada"} <= set(toks) <= {"apa", "ada", "kau", "yang", "awak", "je", "kat", "sini"}):
         print(f"[Brain] '{speech}' asks about the food: the bestsellers, not 'tak pasti'")
         data["intent"], data["answer"] = "recommend", None
     return data
@@ -1910,6 +1950,8 @@ def check(data, speech, alternatives, order, asked=None):
     data = drink_name_as_a_note(data)                              # "Extra Joss Mangga (extra jones)"
     data = notes_split_apart(data, speech)                         # "kurang", "manis" -> "kurang manis"
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
+    data = table_number_is_not_missed(data)                        # "... meja 62"
+    data = menu_and_paying(data, speech)                           # "nak tengok menu", "nak bayar"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
     data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
     return no_jumbo_here(data, speech)
