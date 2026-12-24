@@ -1665,6 +1665,45 @@ def table_number_is_not_missed(data):
     return data
 
 
+_TURNS_DOWN_BEST = re.compile(r"\b(?:tak\s*nak|tak\s*mahu|taknak|bukan|jangan)\b.*\b(?:popular|best\s*sell?er|mainstream)\b", re.I)
+_SOMETHING_ELSE = re.compile(r"\b(?:nak|ada|bagi|cadang|cadangkan|apa|tengok)\b(?:\s+(?:yang|menu|makanan|benda|apa|lagi)){0,3}\s+lain\b", re.I)
+_KNOWS_IT = re.compile(r"\b(?:pun|dah|memang)\s+tahu\b", re.I)
+_OTHER_IDEAS = ("nasi goreng kampung", "mee goreng mamak", "nasi goreng ayam", "roti telur", "roti sardin", "tosai masala a",
+                "kuey teow goreng", "maggi sup", "nasi lemak")
+
+
+def something_else_than_the_bestsellers(data, speech, asked=None):
+    """Signature T41, 23 Dec: "tak nak yang best seller" got the same bestsellers again and "boleh cakap sekali lagi?",
+    then "alah ayam bawang ... maggi goreng tu saya pun tahu, yang lain" was written as an order for the two dishes
+    being turned down; the customer cancelled it all. They hear other dishes of this shop, and nothing is written."""
+    said = " ".join(hearing.words(speech))
+    ops = data.get("ops") or []
+    remark = _KNOWS_IT.search(said) and re.search(r"\blain\b", said) and all(o.get("op") == "add" for o in ops)
+    if ops and not remark:
+        return data
+    if not remark and (asked or data.get("intent") in ("done", "order", "thanks")
+                       or not (_TURNS_DOWN_BEST.search(said) or _SOMETHING_ELSE.search(said))):
+        return data
+    ideas = [n for n in _OTHER_IDEAS if n in MENU][:4]
+    if not ideas:
+        return data
+    print(f"[Brain] '{speech}': wants something else than the bestsellers")
+    names = [n[:-2].title() if n.endswith(" a") else n.title() for n in ideas]
+    data.update(ops=[], unmatched=[], noise=[], intent="question", answer_to_aisha=None,
+                answer="Kami ada juga " + ", ".join(names[:-1]) + " dan " + names[-1] + ". Nak yang mana?")
+    return data
+
+
+def order_note_repeats_a_dish(data):
+    """"hantarkan air suam" (Bistro T81, 22 Dec): Air Suam was written, and "hantarkan air suam" again as a note for
+    the whole order. A note that only says to bring a dish written this turn is no note."""
+    note = set(hearing.words(str(data.get("order_note") or ""))) - {"hantar", "hantarkan", "bagi", "bawa", "bawakan", "nak", "saya"}
+    if note and any(o.get("op") == "add" and note <= set(_key(o.get("item")).split()) for o in data.get("ops") or []):
+        print(f"[Brain] order note '{data['order_note']}' only names the dish: dropped")
+        data["order_note"] = None
+    return data
+
+
 def ais_or_panas_left_out(data):
     """"air sirap bandung" where the menu has only Sirap Bandung Ais: said without ais or panas, and the menu has the
     drink only one way - that is the drink, not "tak ada dalam menu"."""
@@ -1952,6 +1991,8 @@ def check(data, speech, alternatives, order, asked=None):
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
     data = table_number_is_not_missed(data)                        # "... meja 62"
     data = menu_and_paying(data, speech)                           # "nak tengok menu", "nak bayar"
+    data = something_else_than_the_bestsellers(data, speech, asked)  # "tak nak yang best seller"
+    data = order_note_repeats_a_dish(data)                         # "hantarkan air suam"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
     data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
     return no_jumbo_here(data, speech)
