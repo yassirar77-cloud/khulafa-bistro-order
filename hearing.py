@@ -111,6 +111,23 @@ _PHRASES = [
     (r"\btehyi\b", "teh ais", ("tehyi",)),                                                        # Vista T27, 23 Dec
     (r"\bteh\s?oi\b", "teh o ais", ("tehoi", "oi")),                                              # Bistro T83, Vista T31
     (r"\bteh\s?oi(?=\d)", "teh o ais ", ("tehoi", "oi")),                                         # "teh oi1", Bistro T80, 21 Dec
+    # from the real tables of 24 Dec
+    (r"\b(\d)0\s+ekor\b", r"\1 sup ekor", ()),                                                    # Sek 6 T32: "nasi putih 20 ekor 2" is nasi putih 2, sup ekor 2
+    (r"\b(roti|maggi|mee|goreng)\s+tolong\s+mata\b", r"\1 telur mata", ()),                       # Signature T62
+    (r"\broti\s+tolong\b(?=\s*(?:$|satu\b|dua\b|tiga\b|\d))", "roti telur", ()),
+    (r"\bao\s+ais\b", "teh o ais", ("ao",)),                                                      # Signature T38
+    (r"(\bteh\s+o\s+)(?:i|ais)\s+story\s+bawang\b", r"\1ais roti bawang", ("story",)),
+    (r"\bais\s+tersebawang\b", "ais roti bawang", ("tersebawang",)),
+    (r"\bdeoi\b", "teh o ais", ("deoi",)),                                                        # Sek 6 T27
+    (r"\btewas\s+satu\s+ais\b(?:\s+1\b)?", "teh o ais satu", ("tewas",)),                          # Bistro T02
+    (r"\btehy\b", "teh ais", ("tehy",)),
+    (r"\bmagistup\b|\bmeg\s+is\s+sup\b", "maggi sup", ("magistup", "meg")),
+    (r"\b(?:kopi\s+)?(?:bruce(?:\s+lee)?|buuk)\b|\b(?:blue|bro)\s+(?:coffee|kopi)\b|\border\s+bro(?=\s+(?:kurang|satu|panas|ais)\b)",
+     "bru coffee", ("bruce", "blue", "buuk")),                                                  # Bistro T26
+    (r"\bbanjir\s+keluar\b", "banjir kuah", ("keluar",)),                                         # Signature T43
+    (r"\bkeluar\s+(?=(?:kari|asing|dhal|dal|campur|banjir|tak\s+nak\s+banjir)\b)", "kuah ", ("keluar",)),
+    (r"\blambat\s+belacan\b", "sambal belacan", ("lambat",)),                                     # Sek 6 T27
+    (r"\bindom(?:ie|ee)\s+(?=telur\s+mata\b)", "indomee goreng dengan ", ()),                     # Signature T62: the Indomee was lost
     # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"
     (r"\broti\s+canai\s+telur\b(?!\s+(?:mata|dadar|separuh|setengah|goreng|rebus|masak|1/2|3/4|\d))", "roti telur", ()),
     (r"\broti\s+canai\s+(?=telur\s+(?:mata|dadar|separuh|setengah|1/2|3/4)\b)", "roti canai dengan ", ()),   # two things

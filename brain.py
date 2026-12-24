@@ -1662,9 +1662,10 @@ def menu_and_paying(data, speech):
     if data.get("ops") or data.get("unmatched"):
         return data
     said = " ".join(hearing.words(speech))
+    only_menu = re.fullmatch(r"(?:(?:tunjuk|tunjukkan|tengok)\s+)?(?:menu\s*)+|(?:tunjuk|tunjukkan)\s+(?:minum|minuman|makanan)", said)
     if _WANTS_TO_PAY.search(said) and said not in ("bil", "bill"):      # "bil" alone may be half of "bihun"
         answer = PAY_ANSWER
-    elif _PROMISES_MENU.search(str(data.get("answer") or "")) or (
+    elif only_menu or _PROMISES_MENU.search(str(data.get("answer") or "")) or (
             _WANTS_MENU.search(said) and not re.search(r"\bmenu\s+(?:yang|lain|special|best|baru)\b", said)):
         answer = MENU_ANSWER
     else:
@@ -1720,6 +1721,90 @@ def order_note_repeats_a_dish(data):
     note = set(hearing.words(str(data.get("order_note") or ""))) - {"hantar", "hantarkan", "bagi", "bawa", "bawakan", "nak", "saya"}
     if note and any(o.get("op") == "add" and note <= set((_key(o.get("item")) or "").split()) for o in data.get("ops") or []):
         print(f"[Brain] order note '{data['order_note']}' only names the dish: dropped")
+        data["order_note"] = None
+    return data
+
+
+def one_dish_said_twice(data, speech):
+    """"nescafe tarik nescafe tarik kurang manis" (Signature T36, 24 Dec) was written as two; the customer cancelled,
+    said "nescafe tarik kurang manis 1 dy 1", got two again and left. A name said twice running, with no number, is
+    one. "ais kosong dengan ais kosong 2" (T62) is two, not three."""
+    ops = data.get("ops") or []
+    toks = hearing.as_menu_words(hearing.words(speech))
+    if any(t in {"lagi", "tambah", "another", "more", "extra"} for t in toks):
+        return data
+    for o in [o for o in ops if o.get("op") == "add"]:
+        w = (_key(o.get("item")) or "").split()
+        if not w or o not in ops:
+            continue
+        at = [i for i in range(len(toks) - len(w) + 1) if toks[i:i + len(w)] == w]
+        same = [x for x in ops if x.get("op") == "add" and (_key(x.get("item")) or "").split() == w]
+        nums = [n for n in (_number([t]) for t in toks) if n]
+        if len(same) == 1 and int(o.get("qty") or 1) == 2:
+            running = len(at) == 2 and at[1] == at[0] + len(w)
+            if (running and not nums) or (len(at) == 1 and nums == [1, 1] and len(ops) == 1):
+                print(f"[Brain] '{speech}': '{o.get('item')}' said twice over is one")
+                o["qty"] = 1
+        elif len(same) == 2 and len(at) == 2 and at[1] - at[0] - len(w) <= 1 \
+                and set(toks[at[0] + len(w):at[1]]) <= {"dengan", "dan", "eh"} \
+                and int(same[0].get("qty") or 1) == 1 and int(same[1].get("qty") or 1) >= 2 \
+                and not clean_notes(same[0].get("notes")) and not clean_notes(same[1].get("notes")):
+            print(f"[Brain] '{speech}': '{o.get('item')}' said twice, the number is {same[1].get('qty')}")
+            ops = [x for x in ops if x is not same[0]]
+    data["ops"] = ops
+    return data
+
+
+_KOSONG_FIRST = re.compile(r"^kosong\s+(\S+)\s+(?!lagi\b)(.+)$", re.I)
+
+
+def kosong_cut_off_at_the_start(data, speech, order):
+    """"[ais] kosong dua maggi goreng ..." (Signature T62, 24 Dec): the phone missed the first word, and the AI wrote
+    two Maggi Goreng "kosong". The number belongs to the ais kosong, which is written unless it is already there."""
+    toks = hearing.as_menu_words(hearing.words(speech))
+    m = _KOSONG_FIRST.match(" ".join(toks))
+    n = _number([m.group(1)]) if m else None
+    if not n:
+        return data
+    rest = m.group(2).split()
+    for o in data.get("ops") or []:
+        w = (_key(o.get("item")) or "").split() if o.get("op") == "add" else []
+        if w and rest[:len(w)] == w and int(o.get("qty") or 1) == n and "kosong" not in w:
+            after = _number(rest[len(w):len(w) + 1])
+            print(f"[Brain] '{speech}': 'kosong {m.group(1)}' is not about {o.get('item')}")
+            o["qty"] = after or 1
+            o["notes"] = [x for x in clean_notes(o.get("notes")) if x != "kosong"]
+            there = {str(l.get("name", "")).lower() for l in order or []} | {_key(x.get("item")) for x in data["ops"]}
+            if not there & {"ais kosong", "air kosong"} and "ais kosong" in MENU:
+                data["ops"].insert(0, {"op": "add", "item": "ais kosong", "qty": n, "notes": []})
+            break
+    return data
+
+
+def food_request_on_a_drink(data):
+    """"sambal belacan satu, telur dadar satu, ... " (Sek 6 T27, 24 Dec): the sambal was written on the juice. It goes
+    on the food ordered in the same sentence."""
+    adds = [o for o in data.get("ops") or [] if o.get("op") == "add"]
+    drink = lambda o: str((MENU.get(_key(o.get("item"))) or {}).get("category")) == "drink"
+    food = [o for o in adds if _key(o.get("item")) and not drink(o)]
+    for o in adds if food else []:
+        if not drink(o):
+            continue
+        wrong = [n for n in clean_notes(o.get("notes")) if set(n.split()) & {"sambal", "belacan", "kuah", "kari", "sayur"}]
+        if wrong:
+            print(f"[Brain] {wrong} is about food: moved from '{o.get('item')}' to '{food[0].get('item')}'")
+            o["notes"] = [n for n in clean_notes(o.get("notes")) if n not in wrong]
+            food[0]["notes"] = clean_notes(food[0].get("notes")) + wrong
+    return data
+
+
+def talk_that_is_no_dish(data, speech):
+    """"teh ais satu, mummy nak air apa" (Bistro, 24 Dec) got "maaf, air apa tak ada dalam menu": they were asking each
+    other. "... semua" was written as a note for the whole order. Neither is said or written."""
+    talk = re.compile(r"^(?:.*\s)?(?:air|minum|makan|nak|order)\s+apa$", re.I)
+    data["unmatched"] = [u for u in data.get("unmatched") or [] if not talk.match(str(u).strip())
+                         and not (str(u).strip().lower() == "air" and re.search(r"\bair\s+apa\b", speech, re.I))]
+    if str(data.get("order_note") or "").strip().lower() in {"semua", "semuanya", "satu", "itu", "ini"}:
         data["order_note"] = None
     return data
 
@@ -2045,6 +2130,10 @@ def check(data, speech, alternatives, order, asked=None):
     data = table_number_is_not_missed(data)                        # "... meja 62"
     data = menu_and_paying(data, speech)                           # "nak tengok menu", "nak bayar"
     data = something_else_than_the_bestsellers(data, speech, asked)  # "tak nak yang best seller"
+    data = one_dish_said_twice(data, speech)                       # "nescafe tarik nescafe tarik kurang manis"
+    data = kosong_cut_off_at_the_start(data, speech, order)        # "[ais] kosong dua maggi goreng"
+    data = food_request_on_a_drink(data)                           # "sambal belacan" on a juice
+    data = talk_that_is_no_dish(data, speech)                              # "mummy nak air apa"
     data = eggs_counted_one_by_one(data, speech)                   # "telur separuh masak dua biji" is one plate of two
     data = order_note_repeats_a_dish(data)                         # "hantarkan air suam"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"

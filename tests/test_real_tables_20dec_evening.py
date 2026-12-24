@@ -11,7 +11,7 @@ def fix(shop, speech):
 
 @pytest.mark.parametrize("shop", SHOPS)
 @pytest.mark.parametrize("heard,really", [
-    ("tehy1", "tehy 1"),                                    # Sek 6 T18: the number glued to the drink
+    ("tehy1", "teh ais 1"),                                    # Sek 6 T18: the number glued to the drink
     ("milo2", "milo 2"),
     ("bukan saya extra george ori kosong", "bukan saya extra joss ori kosong"),   # Bistro T46
     ("saiz kosong", "ais kosong"),                          # Bistro T85

@@ -73,8 +73,14 @@ def test_nescafe_tarik_is_nescafe_pulled():
     assert got == [("Nescafe", 1, ("tarik",))] and data["unmatched"] == []
 
 
-@pytest.mark.parametrize("said", ["menu", "apa"])
-def test_menu_alone_is_told_how_to_order(said):
+def test_menu_alone_is_told_who_has_it_and_how_to_order():
+    # since 24 Dec: customers kept saying "menu menu", so the answer also says who to ask for it
+    _, data = run("jakel", "menu", ai(intent="question"))
+    assert "staf" in data["answer"] and "sebut je nama makanan" in data["answer"]
+
+
+@pytest.mark.parametrize("said", ["apa"])
+def test_a_question_word_alone_is_told_how_to_order(said):
     _, data = run("jakel", said, ai(intent="question"))
     assert data["intent"] == "other" and not data.get("answer")
 
