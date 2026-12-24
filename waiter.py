@@ -640,6 +640,8 @@ def respond(understood, order, state, speech):
     ops, said_again = understood.get("ops"), []
     if last_said and not (awaiting or fixing):
         ops, said_again = brain.said_again(ops, speech, last_said, order)
+        if said_again:                               # still going through the same order, one dish at a time
+            state["last_said"] = " ".join((last_said + " " + speech).split()[-40:])
     order, ch, unmatched = brain.apply(ops, order)
     changes += ch
     unmatched += [u for u in understood.get("unmatched", []) if u not in unmatched]

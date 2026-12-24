@@ -370,7 +370,7 @@ def _keep_as_request(op, word, data):
     as the customer's request - unless it belongs to another dish in the same sentence."""
     if not word or word not in hearing.FOOD_WORDS:
         return False
-    mine = _key(op.get("with") if op.get("op") == "replace" else op.get("item")).split()
+    mine = (_key(op.get("with") if op.get("op") == "replace" else op.get("item")) or "").split()
     if word in mine:
         return False
     for other in data.get("ops") or []:
@@ -1001,8 +1001,15 @@ def said_again(ops, speech, last_said, order):
     mine = [t for t in toks if t not in _FILLER and t not in _JOINERS]
     if not order or not mine or not before or any(t in _MORE_WORDS or t.isdigit() for t in toks):
         return ops, []
-    if not all(t in before for t in mine):
+    # "roti canai dua", then "roti canai double" (Signature T38, 24 Dec): "double" is the same two, said again
+    twice = "double" in mine and "double" not in before and bool(before & {"dua", "two", "2"})
+    if not all(t in before or (twice and t == "double") for t in mine):
         return ops, []
+    if twice:
+        two = {str(l.get("name", "")).lower() for l in order if int(l.get("qty") or 1) == 2}
+        if not all(_key(o.get("item")) in two and _key(o.get("item")) + " double" not in MENU
+                   for o in ops or [] if o.get("op") == "add" and "double" in clean_notes(o.get("notes"))):
+            return ops, []
     on = {str(l.get("name", "")).lower(): l.get("name") for l in order}
     keep, again = [], []
     for o in ops or []:
@@ -1012,6 +1019,19 @@ def said_again(ops, speech, last_said, order):
             if on[x] not in again:
                 again.append(on[x])
             continue
+        y = _key(o.get("item")) if o.get("op") in ("note", "set_qty") else None
+        line = next((l for l in order if str(l.get("name", "")).lower() == y), None) if y else None
+        if line and (o["op"] == "note" or int(o.get("qty") or 0) == int(line.get("qty") or 1)):
+            # pointing at the line again: nothing new unless a request is not on it yet. A word of another dish's
+            # own name ("kosong" of Ais Kosong) is no request.
+            others = {w for n in on if n != y for w in n.split()}
+            new = [n for n in clean_notes(o.get("notes")) if n not in (line.get("modifiers") or [])
+                   and not set(hearing.words(n)) <= others and not (twice and n == "double")]
+            if not new:
+                print(f"[Brain] '{speech}' was said just before too: '{y}' stays as it is")
+                if on[y] not in again:
+                    again.append(on[y])
+                continue
         keep.append(o)
     return keep, again
 
@@ -1076,8 +1096,8 @@ def never_a_staff_item(data):
     staff's own meals at the till, never for a customer at a table."""
     keep = []
     for o in data.get("ops") or []:
-        x = _key(o.get("item")) if o.get("op") in ("add", "replace") else ""
-        w = _key(o.get("with")) if o.get("op") == "replace" else ""
+        x = (_key(o.get("item")) if o.get("op") in ("add", "replace") else "") or ""      # None: not on the menu
+        w = (_key(o.get("with")) if o.get("op") == "replace" else "") or ""
         if "staff" in x.split() and o.get("op") == "add" or "staff" in w.split():
             print(f"[Brain] '{x or w}' is a staff item: not written for a customer")
             data.setdefault("unmatched", []).append((w or x).replace(" staff", ""))
@@ -1698,9 +1718,42 @@ def order_note_repeats_a_dish(data):
     """"hantarkan air suam" (Bistro T81, 22 Dec): Air Suam was written, and "hantarkan air suam" again as a note for
     the whole order. A note that only says to bring a dish written this turn is no note."""
     note = set(hearing.words(str(data.get("order_note") or ""))) - {"hantar", "hantarkan", "bagi", "bawa", "bawakan", "nak", "saya"}
-    if note and any(o.get("op") == "add" and note <= set(_key(o.get("item")).split()) for o in data.get("ops") or []):
+    if note and any(o.get("op") == "add" and note <= set((_key(o.get("item")) or "").split()) for o in data.get("ops") or []):
         print(f"[Brain] order note '{data['order_note']}' only names the dish: dropped")
         data["order_note"] = None
+    return data
+
+
+_EGG_PAIRS = ("telur 1/2 masak", "telur 3/4 masak")       # one of these on the menu is two eggs
+_ONE_EGG = ("telur 1/2 masak 1biji", "telur1/2masak1biji")
+_EGG_COUNT = re.compile(r"\btelur\b(?:\s+(?:ayam|separuh|setengah|suku|half|tiga|1/2|3/4|masak|boil(?:ed)?))+\s+(\S+)\s+biji\b", re.I)
+
+
+def eggs_counted_one_by_one(data, speech):
+    """"telur separuh masak dua biji" (Signature T27, 24 Dec) was written as two of Telur 1/2 Masak: four eggs, and
+    twice the price. The menu's Telur 1/2 Masak is two eggs (one egg is its own item at half the price), so
+    "dua biji" is one of it. The dish's own words ("telur separuh") are not a note on it either."""
+    eggs = [o for o in data.get("ops") or [] if o.get("op") in ("add", "set_qty") and _key(o.get("item")) in _EGG_PAIRS]
+    for o in eggs:
+        o["notes"] = [n for n in o.get("notes") or []
+                      if not set(hearing.words(str(n))) <= {"telur", "separuh", "setengah", "half", "1/2", "3/4", "masak"}]
+    counts = _EGG_COUNT.findall(" ".join(hearing.words(speech)))
+    n = _number([counts[0]]) if len(counts) == 1 else None
+    if len(eggs) != 1 or not n:
+        return data
+    o, one = eggs[0], next((k for k in _ONE_EGG if k in MENU), None)
+    half = _key(o.get("item")) == _EGG_PAIRS[0]
+    if int(o.get("qty") or 1) != n or (n % 2 and not (one and half and o.get("op") == "add")):
+        return data
+    print(f"[Brain] '{speech}': {n} eggs, and one {o.get('item')} is two eggs")
+    if n == 1:
+        o["item"] = one
+        return data
+    o["qty"] = n // 2
+    if n in (2, 3) and o.get("op") == "add":
+        o["notes"] = o["notes"] + ["2 biji"]
+    if n % 2:
+        data["ops"].append({"op": "add", "item": one, "qty": 1, "notes": []})
     return data
 
 
@@ -1992,6 +2045,7 @@ def check(data, speech, alternatives, order, asked=None):
     data = table_number_is_not_missed(data)                        # "... meja 62"
     data = menu_and_paying(data, speech)                           # "nak tengok menu", "nak bayar"
     data = something_else_than_the_bestsellers(data, speech, asked)  # "tak nak yang best seller"
+    data = eggs_counted_one_by_one(data, speech)                   # "telur separuh masak dua biji" is one plate of two
     data = order_note_repeats_a_dish(data)                         # "hantarkan air suam"
     data = where_is_my_order(data, speech, order)                  # "tadi aku order air kosong dua, mana?"
     data = no_sorry_for_what_was_written(data, speech)             # "english maggi" is part of Maggi Goreng Ayam
