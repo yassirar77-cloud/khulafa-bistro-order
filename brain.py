@@ -1436,7 +1436,7 @@ def no_swapped_word(data, speech):
 _HOW = {"pedas", "kurang", "lebih", "sikit", "tak", "nak", "tidak", "mahu", "no", "extra", "garing", "basah", "lembik",
         "banjir", "kosong", "kering", "sayur", "bawang", "cili", "kuah", "asing", "manis", "gula", "masin", "telur",
         "keju", "cheese", "double", "letak", "tambah", "atas", "dengan", "sambal", "kicap", "masak", "separuh",
-        "setengah", "rangup", "panas", "suam", "jangan", "mangkuk"}
+        "setengah", "rangup", "panas", "suam", "jangan", "mangkuk", "cutting", "kaw"}
 
 
 def dish_with_a_request(data, speech):
@@ -1665,12 +1665,98 @@ def menu_and_paying(data, speech):
     if _WANTS_TO_PAY.search(said) and said not in ("bil", "bill"):      # "bil" alone may be half of "bihun"
         answer = PAY_ANSWER
     elif _PROMISES_MENU.search(str(data.get("answer") or "")) or (
+            len(said.split()) > 1 and set(said.split()) == {"menu"}) or (       # "menu menu" (Signature T26, T28)
             _WANTS_MENU.search(said) and not re.search(r"\bmenu\s+(?:yang|lain|special|best|baru)\b", said)):
         answer = MENU_ANSWER
     else:
         return data
     print(f"[Brain] '{speech}': a fixed answer about the menu or paying")
     data.update(intent="question", answer=answer, noise=[])
+    return data
+
+
+def asking_is_not_a_dish(data):
+    """"Teh ais satu mummy nak air apa" (Bistro T83, 24 Dec): "air apa tak ada dalam menu". People asking each other
+    what to have are not naming a dish."""
+    ask = {"apa", "air", "nak", "makan", "minum", "makanan", "minuman", "mana", "yang", "satu"}
+    if data.get("unmatched"):
+        data["unmatched"] = [u for u in data["unmatched"]
+                             if not ("apa" in hearing.words(str(u)) and set(hearing.words(str(u))) <= ask)]
+    return data
+
+
+def teh_panas(data):
+    """"teh panas" was told "tak ada dalam menu" (Sek 6 T32, 24 Dec). Where the shop sells a plain Teh it is that one;
+    where it does not, Aisha asks which hot tea: she does not guess, and never says there is none."""
+    left = [u for u in data.get("unmatched") or [] if " ".join(hearing.as_menu_words(hearing.words(str(u)))) == "teh panas"]
+    if not left or "teh panas" in MENU:
+        return data
+    if "teh" in MENU:
+        data["ops"] = list(data.get("ops") or []) + [{"op": "add", "item": "teh", "qty": 1, "notes": ["panas"]}]
+        data["intent"] = "order"
+    elif not data.get("ops") and "teh tarik" in MENU and "teh o" in MENU:
+        data["intent"], data["answer"] = "question", "Teh panas ada Teh Tarik dan Teh O. Nak yang mana?"
+    else:
+        return data
+    print("[Brain] 'teh panas' is a drink we have")
+    data["unmatched"] = [u for u in data["unmatched"] if u not in left]
+    return data
+
+
+def this_not_that(data, speech, order):
+    """"nescafe bukan coffee" (Signature T25, 24 Dec), said when Aisha wrote Kopi Tarik, was told "nescafe bukan coffee
+    tak ada dalam menu". The one line that was wrong is changed for the one they named."""
+    m = re.fullmatch(r"(.+?)\s+bukan\s+(.+)", " ".join(hearing.as_menu_words(hearing.words(speech))))
+    if not m or data.get("ops") or m.group(1) not in MENU:
+        return data
+    wrong = set(m.group(2).split())
+    lines = [o for o in order or [] if wrong <= set(hearing.as_menu_words(hearing.words(str(o.get("name", "")))))]
+    if len(lines) != 1:
+        return data
+    print(f"[Brain] '{speech}': {lines[0]['name']} was wrong, it is {m.group(1)}")
+    data.update(ops=[{"op": "remove", "item": lines[0]["name"].lower()},
+                     {"op": "add", "item": m.group(1), "qty": lines[0].get("qty") or 1, "notes": []}],
+                unmatched=[], noise=[], intent="order", answer=None)
+    return data
+
+
+def note_meant_for_the_other_drink(data, speech):
+    """"kurang manis teh o ais limau kurang manis satu lagi" (Bistro T62, 24 Dec): the new Teh O Limau Ais got its
+    note, and so did the Teh O Ais "kosong" already ordered - the kitchen read "kosong, kurang manis"."""
+    ops = data.get("ops") or []
+    said = " ".join(hearing.words(speech))
+    if re.search(r"\b(?:semua|dua-dua|dua dua|jugak?|pun)\b", said):
+        return data
+    adds = [o for o in ops if o.get("op") == "add"]
+
+    def same_words(o):
+        name, notes = set(str(o.get("item") or "").lower().split()), set(o.get("notes") or [])
+        return notes and any(name < set(str(a.get("item") or "").lower().split()) and notes <= set(a.get("notes") or [])
+                             for a in adds)
+    keep = [o for o in ops if not (o.get("op") == "note" and same_words(o))]
+    if len(keep) != len(ops):
+        print("[Brain] the note was for the drink just ordered, not for the one before it")
+        data["ops"] = keep
+    return data
+
+
+def note_that_names_its_dish(data):
+    """"ayam ada ayam" (Signature T41, 24 Dec) wrote Nasi Ayam with the note "ada ayam"."""
+    for op in data.get("ops") or []:
+        if op.get("op") == "add" and isinstance(op.get("notes"), list):
+            name = set(str(op.get("item") or "").lower().split())
+            op["notes"] = [n for n in op["notes"] if not (
+                str(n).lower().startswith("ada ") and set(hearing.words(str(n))) - {"ada"} <= name)]
+    return data
+
+
+def indomie_not_dropped(data, speech):
+    """"ais kosong 2 dengan Indomie telur mata satu" (Signature T62, 24 Dec): only the egg was written and the Indomie
+    was lost without a word. Aisha says that she missed something."""
+    if re.search(r"\bindom(?:ie|ee|i)\b", " ".join(hearing.words(speech))) and data.get("ops") \
+            and "indom" not in " ".join(str(o.get("item")) for o in data["ops"]).lower() \
+            and "indom" not in str([data.get("unmatched"), data.get("noise")]).lower():
+        data["noise"] = list(data.get("noise") or []) + ["indomie"]
     return data
 
 
@@ -2042,6 +2128,12 @@ def check(data, speech, alternatives, order, asked=None):
     data = drink_name_as_a_note(data)                              # "Extra Joss Mangga (extra jones)"
     data = notes_split_apart(data, speech)                         # "kurang", "manis" -> "kurang manis"
     data = requests_left_out(data, speech)                         # "roti sardin bawang cili telur"
+    data = asking_is_not_a_dish(data)                              # "mummy nak air apa"
+    data = teh_panas(data)                                         # never "tak ada dalam menu"
+    data = this_not_that(data, speech, order)                      # "nescafe bukan coffee"
+    data = note_meant_for_the_other_drink(data, speech)
+    data = note_that_names_its_dish(data)                          # "Nasi Ayam (ada ayam)"
+    data = indomie_not_dropped(data, speech)
     data = table_number_is_not_missed(data)                        # "... meja 62"
     data = menu_and_paying(data, speech)                           # "nak tengok menu", "nak bayar"
     data = something_else_than_the_bestsellers(data, speech, asked)  # "tak nak yang best seller"

@@ -104,6 +104,21 @@ _PHRASES = [
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
      r"\1 \2 sayur", ("sayu", "sayor")),
+    # from the real tables of 24 Dec
+    (r"\b(?:bro|blue|bruce|buuk)\s+(?:coffee|kopi)\b|\bkopi\s+(?:bruce|buuk|blue|bro|bru)\b", "bru coffee", ("bruce", "buuk")),   # Bistro T26
+    (r"\bkurang\s+mana\b(?=\s+(?:satu|dua|tiga|[1-9])\b|$)", "kurang manis", ("mana",)),            # "bro coffee kurang mana satu"
+    (r"\bteh\s+o\s+i\b|^ao\s+ais\b", "teh o ais", ("ao",)),                                       # Bistro T37
+    (r"\b(?:tersebawang|story\s+bawang)\b", "tosai bawang", ("tersebawang", "story")),
+    (r"\bmeg\s+is\s+sup\b|\bmagistup\b", "maggi sup", ("meg", "magistup")),                       # Bistro T02
+    (r"\bnasi\s+putih\s+([1-9])0\s+ekor\b", r"nasi putih \1 sup ekor", ("20",)),                  # "nasi putih 2, sup ekor", Sek 6 T32
+    (r"\bteho\s+(?=limau\b)", "teh o ", ("teho",)),                                                             # "teho limau panas", Sek 6 T32
+    (r"\blambat\s+belacan\b", "sambal belacan", ("lambat",)),                                      # Sek 6 T27
+    (r"\bdeoi\b", "teh o ais", ("deoi",)),
+    (r"\b(tarik|milo|nescafe|kopi)\s+kau\b(?!\s+(?:ada|nak|punya|orang))", r"\1 kaw", ("kau",)),    # Signature T28
+    (r"\bkeluar\s+(?=(?:kari|dal|asing|campur|banjir|tak\s+nak\s+banjir)\b)", "kuah ", ("keluar",)),   # Signature T41, T43
+    (r"\broti\s+tolong\b", "roti telur", ("tolong",)),                                             # Signature T64
+    (r"\bkarek\b", "tarik", ("karek",)),                                                           # Signature T26
+    (r"\btunjuk\s+manii?\b", "tunjuk menu", ("manii",)),
     (r"\bnescafe\s?oi\b", "nescafe o ais", ("oi",)),                                                # Sek 6 T20, 23 Dec
     (r"(?<!ali )\b(?:mas\s+)?cafe\s?(?:oi|o\s+ais)\b", "nescafe o ais", ("oi",)),                 # "cafe oi", "mas cafe o ais"
     (r"\bkopi\s?oi\b", "kopi o ais", ("oi",)),
