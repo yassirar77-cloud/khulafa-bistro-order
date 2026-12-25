@@ -104,6 +104,16 @@ _PHRASES = [
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
      r"\1 \2 sayur", ("sayu", "sayor")),
+    # from the real tables of 25 Dec
+    (r"\bteh\s*o?\s*(?:ois|oic|o\s+ic)\b", "teh o ais", ("ois", "oic")),                          # Bistro T83, T80: "teh ois", "teh o ic lemon"
+    (r"\b(?:roti|k|kis)\s+ais(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),                       # Sek 6 T41: "roti ais kurang manis" = teh ais
+    (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
+    (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
+    (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    (r"\bmancis\b(?=\s+(?:ayam|satu|dua|garlic|double|[1-9])\b)", "naan cheese", ("mancis",)),      # Signature T38: "mancis ayam kenduri"
+    (r"\bayam\s+(?:kenduri|tanduri|tandori|kanduri)\b", "ayam tandoori", ("kenduri", "tanduri")),
+    (r"\b(?:orly|harley|horley|horli|horly)\s+(?=(?:ais|ice|panas)\b)", "horlicks ", ("orly", "harley")),   # Bistro T27: all three were one Horlicks
+    (r"\bgroup\s+(?:coffee|kopi)\b", "bru coffee", ("group",)),                                   # Bistro T26
     # from the real tables of 24 Dec
     (r"\b(?:bro|blue|bruce|buuk)\s+(?:coffee|kopi)\b|\bkopi\s+(?:bruce|buuk|blue|bro|bru)\b", "bru coffee", ("bruce", "buuk")),   # Bistro T26
     (r"\bkurang\s+mana\b(?=\s+(?:satu|dua|tiga|[1-9])\b|$)", "kurang manis", ("mana",)),            # "bro coffee kurang mana satu"

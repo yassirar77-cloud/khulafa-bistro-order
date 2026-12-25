@@ -580,6 +580,8 @@ def _did_you_mean(base, speech, state, unmatched=(), done=lambda r: r):
         menu_words = {w for k in _mod("brain").MENU for w in k.split() if len(w) >= 4}
         if not set(hearing.words(text)) & menu_words:
             return None                               # "tak nak pantang tak nak" (Bistro T46): a refusal, not a dish
+    # "tak nak gula" (Bistro T14, 25 Dec) was asked back as "Tosai Gula?": what they do not want is not a dish
+    text = re.sub(r"\b(?:tak\s*nak|taknak|tak\s*mahu|jangan|kurang)\s+\w+", " ", text)
     near = hearing.closest(text)
     if not near:
         return None
