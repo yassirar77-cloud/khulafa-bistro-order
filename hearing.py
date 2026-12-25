@@ -110,6 +110,10 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 25 Dec: "roti nancy dua" (Bistro T44) was told "roti naan cheese tak ada dalam menu"
+    (r"\broti\s+(?:nancy|nancis|naan\s+cheese)\b", "naan cheese", ("nancy", "nancis")),
+    (r"\baislimat\b", "ais", ("aislimat",)),
+    (r"\bair\s+(?=(?:lychee|laici|leci)\s+ais)", "", ("laici",)),                             # Bistro T84: "air laici aislimat"
     (r"\bmancis\b(?=\s+(?:ayam|satu|dua|garlic|double|[1-9])\b)", "naan cheese", ("mancis",)),      # Signature T38: "mancis ayam kenduri"
     (r"\bayam\s+(?:kenduri|tanduri|tandori|kanduri)\b(?!\s+staff)", "ayam tandoori", ("kenduri", "tanduri")),
     (r"\b(?:orly|harley|horley|horli|horly)\s+(?=(?:ais|ice|panas)\b)", "horlicks ", ("orly", "harley")),   # Bistro T27: all three were one Horlicks
