@@ -543,6 +543,8 @@ def says_yes(speech, offer):
     words = re.findall(r"[a-z0-9]+", str(speech or "").lower())
     if not words:
         return True                                 # nothing to judge by: the AI's reading stands
+    if offer.get("mode") == "swap" and not offer.get("guess") and keeps_the_first(words, offer):
+        return False
     start = [w for w in words if w not in ("saya", "aku", "kami", "ha", "eh", "em", "hmm")]
     if start and start[0] in _YES_FIRST:
         return True
@@ -550,6 +552,19 @@ def says_yes(speech, offer):
     if set(words) & {"lagi", "tambah"} and not set(words) & (about - {"ais", "panas"}) and not set(words) & _YES_FIRST:
         return False                                # "satu lagi": one more of what they have, not the suggestion
     return all(w in _YES_WORDS or w in about for w in words)
+
+
+def keeps_the_first(words, offer):
+    """"Nak teh ais satu" (Bistro T74, 25 Dec) after "teh ais jumbo lagi puas, nak upgrade?" was written as the
+    jumbo, and "satu" alone (T27) too; both customers had to take it off again. Naming the drink they already have,
+    or only how many, is no yes to a dearer one."""
+    brain = _mod("brain")
+    trig, new = str(offer.get("trigger") or "").split(), set(str(offer.get("offer") or "").split())
+    said = brain.hearing.as_menu_words(words)
+    if set(said) & ((new - set(trig)) | {"upgrade", "tukar", "besar", "ya", "ye", "yes", "ok", "okay", "okey", "boleh", "jom"}):
+        return False
+    number = lambda w: w.isdigit() or w in brain._NUM
+    return all(number(w) for w in said) or (bool(trig) and any(said[i:i + len(trig)] == trig for i in range(len(said))))
 
 
 def _accept_offer(order, offer):
@@ -742,6 +757,9 @@ def respond(understood, order, state, speech):
             told = "Dah ada dalam pesanan: " + ", ".join(again) + "." + (" " + ONE_MORE_TEXT if said_again else "")
             return done(_reply(base, [more], told + " " + _txt(more), state, action="sync",
                                **({"speak": told} if said_again else {})))
+        if awaiting == "confirm" and brain.already_ordered(speech, order):
+            # "bru coffee satu" after "betul ke pesanan ni?" (Bistro T26, 25 Dec): it is there; she still waits for "betul"
+            return done(_reply(base, [], CONFIRM_HINT_TEXT, state, action="sync", speak=CONFIRM_HINT_TEXT))
         if intent in ("order", None) and not (offer or awaiting or fixing) and _only_wants_to_order(speech):
             # "saya nak order": she asks what they would like, not "boleh ulang?"
             c = "ask_order" if not order else _more(state)

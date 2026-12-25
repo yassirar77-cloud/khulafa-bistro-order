@@ -604,7 +604,8 @@ def already_ordered(speech, order):
     other = [x for x in hearing.said_items(hearing.fix(speech))]
     out = []
     for l in order or []:
-        name = str(l.get("name", "")).lower().split()
+        # "coffee" is read as "kopi", in the menu's Bru Coffee too (Bistro T26, 25 Dec)
+        name = hearing.as_menu_words(str(l.get("name", "")).lower().split())
         if not name:
             continue
         for k in range(len(name), min(len(name), 3) - 1, -1):
@@ -1143,7 +1144,9 @@ def what_the_ai_could_not_place(data, speech, order):
         if any(w not in _PLAIN_REQUESTS and not w.isdigit() and w not in _NUM for w in rest):
             continue                                  # "nasi ayam penyet": a dish we do not have, not Nasi Ayam
         print(f"[Brain] '{best}' was said word for word but the AI set it aside: written")
-        new = {"op": "add", "item": best, "qty": 1, "notes": [w for w in rest if w in _PLAIN_REQUESTS]}
+        at = next(i + n for i in range(len(toks)) if toks[i:i + n] == best.split())
+        new = {"op": "add", "item": best, "qty": _number(toks[at:at + 1]) or 1,      # "roti nancy dua" (Bistro T44, 25 Dec)
+               "notes": [w for w in rest if w in _PLAIN_REQUESTS]}
         on_order = {_key(o.get("name")) for o in order or []}
         added = {_key(x.get("item")) for x in ops if x.get("op") == "add"}
         stray = [o for o in ops if o.get("op") == "note" and _key(o.get("item")) not in on_order | added]
@@ -2413,6 +2416,103 @@ def what_aisha_said_is_not_an_order(speech):
     return speech
 
 
+def _more_said(speech):
+    return any(w in _MORE_WORDS or w.isdigit() for w in hearing.words(speech))
+
+
+def the_order_read_out_again(data, speech, order):
+    """Bistro T70, 25 Dec: with teh ais, milo ais and teh tarik ordered, the customer listed their drinks once more to
+    add the one that was missed ("air teh tarik teh ais milo ais teh khulafa") and got two of each. Three or more
+    dishes already on the order, named again with no number and no "lagi", are the same ones."""
+    on = {str(l.get("name", "")).lower() for l in order or []}
+    ops = data.get("ops") or []
+    again = [o for o in ops if o.get("op") == "add" and _key(o.get("item")) in on and not o.get("notes")
+             and int(o.get("qty") or 1) == 1]
+    if len(again) < 3 or _more_said(speech):
+        return data
+    print(f"[Brain] '{speech}' reads the order out again: {[o['item'] for o in again]} not doubled")
+    data["ops"] = [o for o in ops if not any(o is x for x in again)]
+    return data
+
+
+def one_dish_named_at_betul(data, speech, order, asked=None):
+    """Bistro T26, 25 Dec: after "Bru Coffee (kurang manis). Betul ke pesanan ni?" the customer said "bru coffee satu"
+    to say yes, that one - and a second coffee went to the kitchen."""
+    ops = data.get("ops") or []
+    if "betul ke" not in str(asked or "").lower() or len(ops) != 1 or len(order or []) != 1:
+        return data
+    o, line = ops[0], order[0]
+    if o.get("op") == "add" and not o.get("notes") and _key(o.get("item")) == str(line.get("name", "")).lower() \
+            and int(o.get("qty") or 1) == int(line.get("qty") or 1) \
+            and not set(hearing.words(speech)) & {"lagi", "tambah", "another", "more", "extra"}:
+        print(f"[Brain] '{speech}' names the only dish read back: not ordered twice")
+        data["ops"] = []
+    return data
+
+
+def a_general_word_in_front(data, speech):
+    """"air laici ais" (Bistro T84, 25 Dec) got "air lychee ais tak ada dalam menu" while Lychee Ais is sold. "air",
+    "roti" or "minuman" in front of a full menu name is no other dish."""
+    left, ops = [], list(data.get("ops") or [])
+    for u in data.get("unmatched") or []:
+        w = hearing.as_menu_words(hearing.words(hearing.fix(str(u))))
+        if len(w) > 2 and w[0] in ("air", "roti", "minuman") and " ".join(w) not in MENU:
+            w = w[1:]
+        name = " ".join(w)
+        if len(w) < 2 or name not in MENU or "staff" in name:
+            left.append(u)
+            continue
+        if not any(_key(o.get(f)) == name for o in ops for f in ("item", "with") if o.get(f)):
+            toks, n = hearing.as_menu_words(hearing.words(speech)), len(w)
+            at = next((i + n for i in range(len(toks)) if toks[i:i + n] == w), None)
+            if at is None:                            # not said like that: the AI's own words, so nothing is written
+                left.append(u)
+                continue
+            qty = _number(toks[at:at + 1])
+            print(f"[Brain] '{u}' is '{name}' on the menu: written")
+            ops.append({"op": "add", "item": name, "qty": qty or 1, "notes": []})
+    data["ops"], data["unmatched"] = ops, left
+    return data
+
+
+def nipis_kept(data, speech, order):
+    """"Nescafe O nipis kurang manis" (Bistro T09, 25 Dec): "nipis" (thin) was lost, and saying it again got "dah ada
+    dalam pesanan". After "limau" it is the lime, not a request. "gula nipis" alone is no dish we lack."""
+    said = hearing.words(speech)
+    data["unmatched"] = [u for u in data.get("unmatched") or [] if hearing.words(str(u)) not in (["gula", "nipis"], ["nipis"])]
+    if not any(w == "nipis" and (i == 0 or said[i - 1] != "limau") for i, w in enumerate(said)):
+        return data
+    ops = data.get("ops") or []
+    if any("nipis" in str(n).lower() for o in ops for n in o.get("notes") or []):
+        return data
+    drink = lambda k: str((MENU.get(k) or {}).get("category")) == "drink"
+    toks = hearing.as_menu_words(said)
+    named = lambda k: any(toks[i:i + len(k.split()) + 1] == k.split() + ["nipis"] for i in range(len(toks)))
+    mine = [o for o in ops if o.get("op") in ("add", "note") and drink(_key(o.get("item")))]
+    mine = [o for o in mine if named(_key(o["item"]))] or mine
+    if len(mine) == 1:
+        mine[0]["notes"] = ["nipis"] + list(mine[0].get("notes") or [])
+    elif not ops:
+        lines = [k for k in (str(l.get("name", "")).lower() for l in order or []) if named(k)]
+        if len(lines) == 1:
+            data["ops"], data["intent"] = [{"op": "note", "item": lines[0], "qty": None, "notes": ["nipis"]}], "order"
+    return data
+
+
+def asked_with_a_request(data):
+    """"Maggi goreng pedas dengan maggi goreng biasa sama harga ke" (Signature T30, 25 Dec) was answered "maggi goreng
+    pedas tidak ada dalam menu". A request on a dish we sell can be asked for, at the same price."""
+    def put_right(m):
+        dish, how = _key(m.group(1).strip()), m.group(2)
+        if not dish or " ".join(hearing.as_menu_words(hearing.words(m.group(1)))) not in MENU:
+            return m.group(0)
+        return f"{dish.capitalize()} boleh minta {how.lower()}, harga sama."
+    if data.get("answer"):
+        data["answer"] = re.sub(r"([A-Za-z ]+?)\s+((?:tak |kurang |lebih )?(?:pedas|manis))\s+(?:tidak|tak|tiada)\s+ada\s+(?:dalam|di)\s+menu(?:\s+kami)?\.?",
+                                put_right, str(data["answer"]), flags=re.I)
+    return data
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -2523,6 +2623,11 @@ def check(data, speech, alternatives, order, asked=None):
     data = maggi_is_not_mee(data, speech)                          # "maggi baby"
     data = teh_alone_is_asked(data, speech, asked)                   # "teh satu" is not Teh O
     data = read_me_the_menu(data, speech)                          # "bacakan menu boleh"
+    data = the_order_read_out_again(data, speech, order)           # "air teh tarik teh ais milo ais teh khulafa"
+    data = one_dish_named_at_betul(data, speech, order, asked)     # "bru coffee satu" after "betul ke pesanan ni?"
+    data = a_general_word_in_front(data, speech)                   # "air lychee ais", "roti naan cheese"
+    data = nipis_kept(data, speech, order)                         # "nescafe o nipis"
+    data = asked_with_a_request(data)                              # "maggi goreng pedas tidak ada dalam menu"
     return no_jumbo_here(data, speech)
 
 
@@ -2699,8 +2804,8 @@ def _with_new_notes(old, new):
         neg, core = _core(n)
         if core:
             out = [o for o in out if not (_core(o)[1] == core and _core(o)[0] != neg)]
-        if n not in out:
-            out.append(n)
+        if n not in out and not any(n in [p.strip() for p in str(o).split(",")] for o in out):
+            out.append(n)                            # "untuk budak, tak pedas" has "tak pedas" already (Bistro T83, 25 Dec)
     return out[:MAX_NOTES_PER_LINE]
 
 
