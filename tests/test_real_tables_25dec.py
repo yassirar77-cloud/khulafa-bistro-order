@@ -140,3 +140,14 @@ def test_helo_menu(shop):
 def test_tak_nak_gula_is_not_a_dish(shop):
     r, _ = turn(shop, "nanti ais tak nak gula tak nak ais", {"intent": "unclear"})
     assert "Gula" not in r["text"]
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+def test_the_right_drink_is_there_already_only_the_note_is_added(shop):
+    if "nescafe tarik" in menu(shop):
+        return
+    a = {"ops": [{"op": "replace", "item": "nescafe", "with": "nescafe ais", "notes": ["panas", "tarik"]}]}
+    order = [dict(line(shop, "nescafe"), modifiers=["tarik"]), line(shop, "ais kosong")]
+    r, _ = turn(shop, "bukan nescafe ais nescafe tarik panas", a, order)
+    assert [n for n, _, _ in got(r)] == ["nescafe", "ais kosong"]
+    assert set(got(r)[0][2]) == {"tarik", "panas"}

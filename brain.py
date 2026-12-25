@@ -2136,7 +2136,8 @@ def a_dish_alone_is_an_order(data, speech, order=None, asked=None):
     if yes_only:
         # "teh o limau ais teho limau ais" after "Maksud awak Teh O Limau?" (Bistro T87, 25 Dec) was read as a yes
         # and nothing was written. A dish she did not offer, not yet ordered, is an order; said twice it is one.
-        if re.search(rf"\b{re.escape(y)}\b", str(asked or "").lower()) or any(_key(o.get("name")) == y for o in order or []):
+        # (while she waits for "betul" a yes with no word of agreement stays noise, as the waiter has it)
+        if "betul ke" in str(asked or "").lower() or re.search(rf"\b{re.escape(y)}\b", str(asked or "").lower()) or any(_key(o.get("name")) == y for o in order or []):
             return data
         if toks == n + n:
             toks = n
@@ -2339,6 +2340,13 @@ def not_this_but_that(data, speech, order):
         got = (new, [] if new and new.endswith("panas") else ["panas"]) if new else None
     elif toks[:1] == ["bukan"] and len(toks) >= 3:
         got = old = None
+        for i in range(2, len(toks)):                 # the right drink is on the order already: only how it is wanted
+            right = _drink_said(toks[i:])
+            if right and right[1] and any(k == right[0] for k, _ in lines) and not any(
+                    k and set(toks[1:i]) <= set(k.split()) for k, _ in lines):
+                data.update(ops=[{"op": "note", "item": right[0], "notes": right[1]}], unmatched=[], noise=[],
+                            intent="order", answer=None, answer_to_aisha=None)
+                return data
         for i in range(len(toks) - 1, 1, -1):
             wrong = set(toks[1:i])
             hit = [(k, o) for k, o in lines if k and wrong <= set(k.split())]
@@ -2371,7 +2379,9 @@ def maggi_is_not_mee(data, speech):
         if o.get("op") == "add" and name.startswith("mee ") and "maggi " + name[4:] in MENU:
             print(f"[Brain] maggi was said, not '{name}'")
             o["item"] = "maggi " + name[4:]
-            data["unmatched"] = [u for u in data.get("unmatched") or [] if "maggi" not in hearing.as_menu_words(hearing.words(str(u)))]
+    if any(str(o.get("item") or "").lower().startswith("maggi ") for o in data.get("ops") or []):
+        data["unmatched"] = [u for u in data.get("unmatched") or []
+                             if hearing.as_menu_words(hearing.words(str(u))) not in (["maggi", "baby"], ["maggi", "goreng", "baby"])]
     return data
 
 

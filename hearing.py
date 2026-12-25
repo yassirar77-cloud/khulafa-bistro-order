@@ -111,8 +111,9 @@ _PHRASES = [
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
     (r"\bmancis\b(?=\s+(?:ayam|satu|dua|garlic|double|[1-9])\b)", "naan cheese", ("mancis",)),      # Signature T38: "mancis ayam kenduri"
-    (r"\bayam\s+(?:kenduri|tanduri|tandori|kanduri)\b", "ayam tandoori", ("kenduri", "tanduri")),
+    (r"\bayam\s+(?:kenduri|tanduri|tandori|kanduri)\b(?!\s+staff)", "ayam tandoori", ("kenduri", "tanduri")),
     (r"\b(?:orly|harley|horley|horli|horly)\s+(?=(?:ais|ice|panas)\b)", "horlicks ", ("orly", "harley")),   # Bistro T27: all three were one Horlicks
+    (r"\b(?:maggi|maggie|megi)\s+baby\b", "maggi goreng baby", ("baby",)),                          # Bistro T83
     (r"\bgroup\s+(?:coffee|kopi)\b", "bru coffee", ("group",)),                                   # Bistro T26
     # from the real tables of 24 Dec
     (r"\b(?:bro|blue|bruce|buuk)\s+(?:coffee|kopi)\b|\bkopi\s+(?:bruce|buuk|blue|bro|bru)\b", "bru coffee", ("bruce", "buuk")),   # Bistro T26
