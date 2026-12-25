@@ -505,6 +505,8 @@ def asked(state):
         return "Read the whole order back and asked: Betul ke pesanan ni?"
     if state.get("awaiting") == "kandar":
         return "The customer ordered nasi kandar. Asked: nasi kandar lauk apa? (they now name the dish: ayam, ikan, daging ...)"
+    if state.get("awaiting") == "lauk":
+        return state.get("lauk")
     if state.get("fixing"):
         return "The customer said the order is wrong. Asked: which item is wrong? (they now name what to correct)"
     return None
@@ -666,6 +668,12 @@ def respond(understood, order, state, speech):
     base = _base(order)
     base["pipeline"] = "brain:" + str(understood.get("_by", ""))
     ask_kandar = understood.get("_ask") == "kandar" and _kandar_question()
+    ask_text = understood.get("_ask_text")            # "Kambing ada Kambing Mysur dan Kambing Perut. Nak yang mana?"
+    state.pop("lauk", None)
+    if understood.get("_ask") == "lauk":
+        state["awaiting"], state["lauk"] = "lauk", understood.get("_ask_ctx")
+    if ask_text and not changes:
+        return done(_reply(base, [], ask_text, state, action="sync", speak=ask_text))
     if ask_kandar and not changes:
         state["awaiting"] = "kandar"
         return done(_reply(base, [], ask_kandar, state, action="sync", speak=ask_kandar))
@@ -823,6 +831,9 @@ def respond(understood, order, state, speech):
         return done(closing)
 
     own_names = any(l.get("said") for l in added)
+    if ask_text:
+        r = _reply(base, clips, " ".join(parts + [ask_text]), state, action="sync", speak=ask_text)
+        return done(r)
     if ask_kandar:
         state["awaiting"] = "kandar"
         r = _reply(base, clips, " ".join(parts + [ask_kandar]), state, action="sync", speak=ask_kandar)

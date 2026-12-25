@@ -104,6 +104,20 @@ _PHRASES = [
     # "maggi goreng ... tak nak saya" (Bistro T15, 19 Dec): sayur - not "tak nak saya punya"
     (r"(?<=[a-z] )\b(tak|tidak|x)\s+(nak|mahu|mau)\s+(?:saya|sayu|sayor)\b(?=\s*(?:$|[,.]|dengan\b|dan\b|bagi\b|satu\b|\d|pedas\b))",
      r"\1 \2 sayur", ("sayu", "sayor")),
+    # from the real tables of 24 Dec
+    (r"\b(?:bro|blue|bruce|buuk)\s+(?:coffee|kopi)\b|\bkopi\s+(?:bruce|buuk|blue|bro|bru)\b", "bru coffee", ("bruce", "buuk")),   # Bistro T26
+    (r"\bkurang\s+mana\b(?=\s+(?:satu|dua|tiga|[1-9])\b|$)", "kurang manis", ("mana",)),            # "bro coffee kurang mana satu"
+    (r"\bteh\s+o\s+i\b|^ao\s+ais\b", "teh o ais", ("ao",)),                                       # Bistro T37
+    (r"\b(?:tersebawang|story\s+bawang)\b", "tosai bawang", ("tersebawang", "story")),
+    (r"\bmeg\s+is\s+sup\b|\bmagistup\b", "maggi sup", ("meg", "magistup")),                       # Bistro T02
+    (r"\bnasi\s+putih\s+([1-9])0\s+ekor\b", r"nasi putih \1 sup ekor", ("20",)),                  # "nasi putih 2, sup ekor", Sek 6 T32
+    (r"\bteho\s+(?=limau\b)", "teh o ", ("teho",)),                                                             # "teho limau panas", Sek 6 T32
+    (r"\blambat\s+belacan\b", "sambal belacan", ("lambat",)),                                      # Sek 6 T27
+    (r"\bdeoi\b", "teh o ais", ("deoi",)),
+    (r"\b(tarik|milo|nescafe|kopi)\s+kau\b(?!\s+(?:ada|nak|punya|orang))", r"\1 kaw", ("kau",)),    # Signature T28
+    (r"\bkeluar\s+(?=(?:kari|dal|asing|campur|banjir|tak\s+nak\s+banjir)\b)", "kuah ", ("keluar",)),   # Signature T41, T43
+    (r"\bkarek\b", "tarik", ("karek",)),                                                           # Signature T26
+    (r"\btunjuk\s+manii?\b", "tunjuk menu", ("manii",)),
     (r"\bnescafe\s?oi\b", "nescafe o ais", ("oi",)),                                                # Sek 6 T20, 23 Dec
     (r"(?<!ali )\b(?:mas\s+)?cafe\s?(?:oi|o\s+ais)\b", "nescafe o ais", ("oi",)),                 # "cafe oi", "mas cafe o ais"
     (r"\bkopi\s?oi\b", "kopi o ais", ("oi",)),
@@ -111,6 +125,24 @@ _PHRASES = [
     (r"\btehyi\b", "teh ais", ("tehyi",)),                                                        # Vista T27, 23 Dec
     (r"\bteh\s?oi\b", "teh o ais", ("tehoi", "oi")),                                              # Bistro T83, Vista T31
     (r"\bteh\s?oi(?=\d)", "teh o ais ", ("tehoi", "oi")),                                         # "teh oi1", Bistro T80, 21 Dec
+    # from the real tables of 24 Dec
+    (r"\b(\d)0\s+ekor\b", r"\1 sup ekor", ()),                                                    # Sek 6 T32: "nasi putih 20 ekor 2" is nasi putih 2, sup ekor 2
+    (r"\b(roti|maggi|mee|goreng)\s+tolong\s+mata\b", r"\1 telur mata", ()),                       # Signature T62
+    (r"\broti\s+tolong\b(?=\s*(?:$|satu\b|dua\b|tiga\b|\d))", "roti telur", ()),
+    (r"\bao\s+ais\b", "teh o ais", ("ao",)),                                                      # Signature T38
+    (r"\btewas\s+satu\s+ais\b(?:\s+1\b)?", "teh o ais satu", ("tewas",)),                          # Bistro T02
+    (r"\btehy\b", "teh ais", ("tehy",)),
+    (r"\b(?:kopi\s+)?(?:bruce(?:\s+lee)?|buuk)\b|\b(?:blue|bro)\s+(?:coffee|kopi)\b|\border\s+bro(?=\s+(?:kurang|satu|panas|ais)\b)",
+     "bru coffee", ("bruce", "blue", "buuk")),                                                  # Bistro T26
+    (r"\bbanjir\s+keluar\b", "banjir kuah", ("keluar",)),                                         # Signature T43
+    (r"\bkeluar\s+(?=(?:kari|asing|dhal|dal|campur|banjir|tak\s+nak\s+banjir)\b)", "kuah ", ("keluar",)),
+    (r"\bindom(?:ie|ee)\s+(?=telur\s+mata\b)", "indomee goreng dengan ", ()),                     # Signature T62: the Indomee was lost
+    # a meat dish on its own, 25 Dec
+    (r"\blamb\b(?=\s+(?:plates?|ala)\b)|\bplate\s+(?:of\s+)?lamb\b(?!\s+(?:chop|shank))", "kambing", ()),
+    (r"\blamb\b(?=\s+(?:plates?|ala|satu|dua|one|two|mysur|mysore|curry|kari|\d)\b|$)", "kambing", ("lamb",)),
+    (r"\b(?:mysore|mysor|maisur|maisor|maysur|maisoor|my\s+sur|mai\s+sur|misur)\b", "mysur", ("mysore", "maisur", "misur")),
+    (r"\b(?:cincong|cencang|cincan|cinchang|chinchang|cin\s+cang)\b", "cincang", ("cincong", "cencang", "cincan")),
+    (r"\b(?:ala|a\s+la|alah)[\s-]*(?:carte|cart|kart|kat|cate|card|karte)\b|\b(?:alacarte|alakart|alakat)\b", "ala carte", ("carte", "alakat")),
     # Aisha's own offer "Nak try roti canai telur?" said back: Roti Telur - not "roti canai, telur mata"
     (r"\broti\s+canai\s+telur\b(?!\s+(?:mata|dadar|separuh|setengah|goreng|rebus|masak|1/2|3/4|\d))", "roti telur", ()),
     (r"\broti\s+canai\s+(?=telur\s+(?:mata|dadar|separuh|setengah|1/2|3/4)\b)", "roti canai dengan ", ()),   # two things
