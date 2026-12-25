@@ -13,7 +13,7 @@ def A(item, qty=1, *notes):
 @pytest.mark.parametrize("said,read", [
     ("nasi putih 20 ekor 2", "nasi putih 2 sup ekor 2"),
     ("roti tolong", "roti telur"), ("maggi goreng tolong mata satu", "maggi goreng telur mata satu"),
-    ("ao ais tersebawang", "teh o ais roti bawang"), ("teh o i story bawang", "teh o ais roti bawang"),
+    ("ao ais tersebawang", "teh o ais tosai bawang"), ("teh o i story bawang", "teh o ais tosai bawang"),
     ("telur dadar 1 deoi satu", "telur dadar 1 teh o ais satu"),
     ("bagi tewas satu ais 1 meg is sup tak mahu sayur", "bagi teh o ais satu maggi sup tak mahu sayur"),
     ("tehy 1 magistup tak mahu sayur 1", "teh ais 1 maggi sup tak mahu sayur 1"),
