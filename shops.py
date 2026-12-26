@@ -276,9 +276,10 @@ def _json(shop: dict, request: Request, menu: bool = False) -> dict:
         "ref": shop.get("ref") or "", "created_at": shop["created_at"],
         "links": {
             "cashier": f"{base}/cashier?branch={code}",
+            # The cashier screen with its "Pasang app" button: installs under the shop's own name.
+            "install": f"{base}/cashier?branch={code}&install=1",
             "qr_sheet": f"{base}/qr?branch={code}",
-            "apk": f"{base}/download/khulafa-cashier.apk",
-            "apps": f"{base}/apps?branch={code}",
+            "apk": f"{base}/download/aisha-cashier.apk",
             "first_table": f"{base}/b/{code}/table/T01",
         },
     }

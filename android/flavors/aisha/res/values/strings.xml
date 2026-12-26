@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aisha Cashier</string>
+    <!-- Restaurants that subscribe to Aisha: the first screen asks for the restaurant code; no shop until then -->
+    <string name="start_path">/mula</string>
+    <string name="default_branch"></string>
+    <string name="ua_tag">AishaCashierApp/1</string>
+</resources>

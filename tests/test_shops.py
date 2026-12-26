@@ -4,6 +4,8 @@ paid-until day. They work like a branch, never see each other, and never turn in
 from datetime import date, timedelta
 from unittest.mock import patch, MagicMock
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -171,3 +173,43 @@ def test_on_postgres_a_new_shop_is_not_asked_for_an_id_column():
     insert = next(line for line in inspect.getsource(shops.create).splitlines() if "INSERT INTO shops" in line)
     sql, wants_id = db.translate(insert.strip().strip('"'), True)
     assert "RETURNING" not in sql.upper() and wants_id is False
+
+
+def test_a_shops_cashier_screen_installs_under_the_shops_own_name(client):
+    """The Android file is one app for everyone ("Khulafa Cashier"); installed from the
+    browser, a shop's cashier screen is an app called by the shop's name that opens that shop."""
+    shop = client.post("/api/admin/shops", json={"name": "Restoran <Ali> & Co", "tables": 5}, headers=KEY).json()
+    code = shop["code"]
+    assert shop["links"]["install"].endswith(f"/cashier?branch={code}&install=1")
+
+    m = client.get(f"/manifest/cashier.webmanifest?branch={code}").json()
+    assert m["name"] == "Restoran <Ali> & Co" and m["short_name"] == "Restoran <Ali> & Co"
+    assert m["start_url"] == f"/cashier?branch={code}&app=cashier" and m["id"] == f"/app/cashier/{code}"
+    assert m["display"] == "standalone" and all("aisha-" in i["src"] for i in m["icons"])
+
+    page = client.get(f"/cashier?branch={code}").text
+    assert f'href="/manifest/cashier.webmanifest?branch={code}"' in page
+    assert "<title>Restoran &lt;Ali&gt; &amp; Co — Order Suara ke POS</title>" in page and "<Ali>" not in page
+    assert "icons/aisha-192.png" in page and "icons/cashier-" not in page
+
+    # Khulafa's own branches and unknown codes keep the Khulafa app.
+    for q in ("", "?branch=vista", "?branch=nosuch"):
+        assert client.get(f"/manifest/cashier.webmanifest{q}").json()["name"] == "Khulafa Cashier"
+        assert 'href="/manifest/cashier.webmanifest"' in client.get(f"/cashier{q}").text
+
+
+def test_a_subscriber_never_meets_khulafa(client):
+    """Restaurants that subscribe have their own Android app (Aisha Cashier) and their own first
+    screen, which asks for the restaurant code. Khulafa's branch picker lists Khulafa only."""
+    shop = client.post("/api/admin/shops", json={"name": "Kedai Separate", "tables": 3}, headers=KEY).json()
+    assert shop["links"]["apk"].endswith("/download/aisha-cashier.apk")
+    assert "khulafa" not in json.dumps(shop["links"]).lower()
+
+    apk = client.get("/download/aisha-cashier.apk")
+    assert apk.status_code == 200 and apk.content[:2] == b"PK"
+    assert b"Aisha Cashier" in apk.content or len(apk.content) > 10000
+
+    start = client.get("/mula")
+    assert start.status_code == 200 and "khulafa" not in start.text.lower() and "kod restoran" in start.text.lower()
+    assert "kod restoran" not in client.get("/pilih").text.lower()        # Khulafa's picker: branches only
+    assert "khulafa" not in json.dumps(client.get(f"/manifest/cashier.webmanifest?branch={shop['code']}").json()).lower()

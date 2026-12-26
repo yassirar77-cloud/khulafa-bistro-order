@@ -24,8 +24,9 @@ import android.webkit.WebViewClient;
 import java.util.Locale;
 
 /**
- * Khulafa Cashier: the voice-order cashier screen as an Android app.
- * First start: choose the branch. Then: the cashier screen, full screen, never sleeps,
+ * The voice-order cashier screen as an Android app. One source, two apps (see build.sh):
+ * "Khulafa Cashier" for Khulafa's branches and "Aisha Cashier" for restaurants that subscribe.
+ * First start: choose the branch (Khulafa) or type the restaurant code (Aisha). Then: the cashier screen, full screen, never sleeps,
  * the bell rings without a tap, and the table number is spoken with the tablet's own voice.
  */
 public class MainActivity extends Activity {
@@ -39,8 +40,10 @@ public class MainActivity extends Activity {
     static volatile boolean inFront = false;          // OrderWatchService stays quiet while the screen is showing
 
     // Tells the app which shop and PIN the cashier screen is using, so the background watcher can ask for the same orders
-    static final String CONFIG = "(function(){var f=function(){try{KhulafaApp.config(localStorage.getItem('kb_branch')||'bistro',"
+    // %s: the shop used when none was chosen (Khulafa's app: its first branch; the app for other restaurants: none)
+    static final String CONFIG = "(function(){var f=function(){try{KhulafaApp.config(localStorage.getItem('kb_branch')||'%s',"
         + "localStorage.getItem('kds_pin')||'');}catch(e){}};f();if(!window.__khulafaCfg){window.__khulafaCfg=1;setInterval(f,5000);}})();";
+    String config;
     String lastUrl = null;
 
     // The page's own speech (window.speechSynthesis) is not available inside an app, so it
@@ -55,6 +58,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        config = String.format(CONFIG, getString(R.string.default_branch));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.parseColor("#101418"));
         getWindow().setNavigationBarColor(Color.parseColor("#101418"));
@@ -76,7 +80,7 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);                 // remembers the branch and the PIN
         ws.setMediaPlaybackRequiresUserGesture(false); // the bell rings without a tap
-        ws.setUserAgentString(ws.getUserAgentString() + " KhulafaCashierApp/1");
+        ws.setUserAgentString(ws.getUserAgentString() + " " + getString(R.string.ua_tag));
         web.addJavascriptInterface(new Bridge(), "KhulafaApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -97,7 +101,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(SPEECH, null);
                 if (url != null && url.startsWith(SITE)) {
-                    v.evaluateJavascript(CONFIG, null);
+                    v.evaluateJavascript(config, null);
                     lastUrl = url;
                     if (url.contains("/cashier")) prefs().edit().putBoolean("chosen", true).apply();
                 }
@@ -115,7 +119,7 @@ public class MainActivity extends Activity {
         startWatcher();
 
         if (saved != null) web.restoreState(saved);
-        else web.loadUrl(prefs().getBoolean("chosen", false) ? SITE + "/cashier?app=android" : SITE + "/pilih?next=/cashier");
+        else web.loadUrl(prefs().getBoolean("chosen", false) ? SITE + "/cashier?app=android" : SITE + getString(R.string.start_path));
     }
 
     void startWatcher() {
