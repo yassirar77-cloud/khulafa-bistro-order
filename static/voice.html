@@ -223,7 +223,7 @@ const TABLE = new URLSearchParams(location.search).get('table')
 // /b/vista/table/T05 is a table at the Vista Alam branch; plain /table/T05 is Khulafa Bistro
 const BRANCH = (location.pathname.match(/^\/b\/([a-z0-9_-]+)\/table\//) || [])[1] || 'bistro';
 let SHOP = 'Khulafa Bistro';
-fetch('/api/branches').then(r => r.json()).then(d => {
+fetch('/api/branches?me=' + encodeURIComponent(BRANCH)).then(r => r.json()).then(d => {
   const me = d.branches.find(b => b.id === BRANCH);
   if (!me || BRANCH === 'bistro') return;
   SHOP = me.name;

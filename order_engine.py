@@ -315,8 +315,12 @@ def _load_pos_menu(menu: dict) -> dict:
     import json
     from pathlib import Path
     branch_file = globals().get("BRANCH_MENU_FILE")       # set when another branch's copy is loaded (branches.py)
+    shop_items = globals().get("BRANCH_MENU_ITEMS")       # a subscriber shop's menu, from the database (shops.py)
     try:
-        data = json.loads((Path(__file__).parent / (branch_file or "menu_pos.json")).read_text(encoding="utf-8"))["items"]
+        if shop_items is not None:
+            data, branch_file = shop_items, "(shop)"
+        else:
+            data = json.loads((Path(__file__).parent / (branch_file or "menu_pos.json")).read_text(encoding="utf-8"))["items"]
     except Exception as e:
         if branch_file:
             raise                                          # never serve one branch with another's menu
