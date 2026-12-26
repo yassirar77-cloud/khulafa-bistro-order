@@ -174,7 +174,7 @@ def _to_py(v):
 
 _INSERT_RE = re.compile(r"^\s*INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)", re.I)
 # Tables whose primary key is not an `id` column (no RETURNING id for them).
-_NO_ID_TABLES = {"settings"}
+_NO_ID_TABLES = {"settings", "shops"}
 
 
 def translate(sql: str, has_params: bool) -> tuple[str, bool]:

@@ -159,3 +159,15 @@ def test_the_khulafa_branches_are_unchanged(client):
     assert branches.pick(None) == branches.pick("nope") == "bistro"
     assert branches.open_for_orders(None) and branches.open_for_orders("nope") and branches.open_for_orders("vista")
     assert not branches.is_shop("vista") and branches.chat_ids("bistro") is None
+
+
+def test_on_postgres_a_new_shop_is_not_asked_for_an_id_column():
+    """Production runs on Postgres, where db.translate() adds "RETURNING id" to an INSERT.
+    The shops table has no id (its key is the code), so that made every new shop fail."""
+    import db
+    import inspect
+    import shops
+
+    insert = next(line for line in inspect.getsource(shops.create).splitlines() if "INSERT INTO shops" in line)
+    sql, wants_id = db.translate(insert.strip().strip('"'), True)
+    assert "RETURNING" not in sql.upper() and wants_id is False
