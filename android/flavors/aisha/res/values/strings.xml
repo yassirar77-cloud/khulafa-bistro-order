@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Aisha Cashier</string>
     <!-- Restaurants that subscribe to Aisha: the first screen asks for the restaurant code; no shop until then -->
+    <!-- Its own address: a subscriber never sees Khulafa's -->
+    <string name="site_host">aisha.binaapp.my</string>
     <string name="start_path">/mula</string>
     <string name="default_branch"></string>
     <string name="ua_tag">AishaCashierApp/1</string>

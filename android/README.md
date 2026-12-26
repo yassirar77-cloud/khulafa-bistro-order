@@ -27,7 +27,8 @@ Keep the same signing key for every new version, or tablets must uninstall the o
 The same source builds a second, separate app for restaurants that subscribe to Aisha through BinaApp:
 name "Aisha Cashier", its own icon, package `my.binaapp.aishacashier`, served at `/download/aisha-cashier.apk`.
 Its first screen is `/mula`, which asks for the restaurant code; it never shows Khulafa's branch list, and
-without a code it goes back to that screen. What differs is in `flavors/aisha/res` only.
+without a code it goes back to that screen. It opens the site at `aisha.binaapp.my` (a custom domain of the same
+Render service; set `PUBLIC_URL=https://aisha.binaapp.my` there so the links sent to owners use it). What differs is in `flavors/aisha/res` only.
 
     FLAVOR=aisha SDK=/path/to/sdk KEYSTORE=/path/to/aisha-cashier.jks KEYPASS=... android/build.sh <version code> <version name>
 

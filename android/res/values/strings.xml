@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Khulafa Cashier</string>
     <!-- First screen of a new install, the shop used before one is chosen, and the app's mark in the browser name -->
+    <string name="site_host">khulafa-voice-bot.onrender.com</string>
     <string name="start_path">/pilih?next=/cashier</string>
     <string name="default_branch">bistro</string>
     <string name="ua_tag">KhulafaCashierApp/1</string>
