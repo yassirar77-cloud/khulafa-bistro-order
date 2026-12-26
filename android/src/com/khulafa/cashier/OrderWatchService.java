@@ -64,7 +64,7 @@ public class OrderWatchService extends Service {
 
         Notification n = new Notification.Builder(this, CH_WATCH)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Khulafa Cashier")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText("Menunggu order baru…")
             .setContentIntent(openApp())
             .setOngoing(true)

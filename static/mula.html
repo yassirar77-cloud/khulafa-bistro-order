@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aisha Cashier</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" type="image/png" href="/static/icons/aisha-192.png">
+<style>
+  body { margin:0; min-height:100vh; background:#101418; color:#eef1f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         display:flex; align-items:center; justify-content:center; }
+  .box { width:min(420px, 90vw); padding:24px 0; text-align:center; }
+  img { width:84px; height:84px; border-radius:20px; }
+  h1 { font-size:26px; margin:14px 0 6px; }
+  p { color:#9aa5b4; margin:0 0 22px; font-size:16px; line-height:1.5; }
+  input { font:700 26px system-ui,sans-serif; letter-spacing:.08em; padding:14px; border-radius:14px; border:2px solid #334155; background:#1a1f27;
+          color:#fff; width:100%; box-sizing:border-box; text-align:center; }
+  button { width:100%; margin-top:12px; padding:16px; border-radius:14px; border:0; background:#16a34a; color:#fff; font-size:19px; font-weight:700; cursor:pointer; }
+  #msg { color:#f87171; margin-top:10px; min-height:1.3em; }
+</style>
+</head>
+<body>
+<form class="box" id="f">
+  <img src="/static/icons/aisha-192.png" alt="">
+  <h1>Aisha Cashier</h1>
+  <p>Masukkan kod restoran anda. Kod ini ada dalam e-mel &ldquo;Aisha sudah sedia&rdquo;.</p>
+  <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="12" placeholder="kod restoran" aria-label="Kod restoran">
+  <button type="submit">Masuk</button>
+  <div id="msg" role="alert"></div>
+</form>
+<script>
+  // The first screen of the Aisha Cashier app, for restaurants that subscribe to Aisha.
+  // Only a restaurant's own code opens its cashier screen; no restaurant is listed here.
+  const code = document.getElementById('code'), msg = document.getElementById('msg');
+  try { localStorage.setItem('kb_shop', '1'); } catch (e) {}
+  document.getElementById('f').onsubmit = ev => {
+    ev.preventDefault();
+    const c = code.value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{2,12}$/.test(c)) { msg.textContent = 'Kod tidak sah.'; return; }
+    msg.textContent = '';
+    fetch('/api/branches?me=' + encodeURIComponent(c)).then(r => r.json()).then(d => {
+      if (!d.branches.some(b => b.id === c && b.shop)) { msg.textContent = 'Kod tidak dijumpai. Semak e-mel anda.'; return; }
+      try { localStorage.setItem('kb_branch', c); localStorage.removeItem('kds_pin'); } catch (e) {}
+      location.href = '/cashier?branch=' + c;
+    }).catch(() => { msg.textContent = 'Tiada sambungan. Cuba lagi.'; });
+  };
+</script>
+</body>
+</html>

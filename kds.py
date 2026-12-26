@@ -306,6 +306,12 @@ def serve_staff():
     return FileResponse("static/staff.html")
 
 
+@router.get("/mula")
+def serve_code_screen():
+    """First screen of the Aisha Cashier app (restaurants that subscribe): asks for the restaurant code."""
+    return FileResponse("static/mula.html")
+
+
 @router.get("/pilih")
 def serve_branch_picker():
     """Choose which restaurant branch this screen (or the Android app) belongs to."""
@@ -319,9 +325,24 @@ def serve_rekod():
 
 
 @router.get("/cashier")
-def serve_cashier():
-    """Tablet screen for cashier / waiter: voice orders to key into the POS."""
-    return FileResponse("static/cashier.html")
+def serve_cashier(branch: Optional[str] = None):
+    """Tablet screen for cashier / waiter: voice orders to key into the POS.
+    A subscriber shop's screen installs as an app under the shop's own name."""
+    shop = branches.shop(branch) if branch else None
+    if not shop:
+        return FileResponse("static/cashier.html")
+    import html
+    from urllib.parse import quote
+    name = html.escape(shop["name"], quote=True)
+    with open("static/cashier.html", encoding="utf-8") as f:
+        page = f.read()
+    page = page.replace('href="/manifest/cashier.webmanifest"', f'href="/manifest/cashier.webmanifest?branch={quote(shop["code"])}"')
+    page = page.replace("/static/icons/cashier-apple.png", "/static/icons/aisha-apple.png")
+    page = page.replace("/static/icons/cashier-192.png", "/static/icons/aisha-192.png")
+    page = page.replace('<meta name="apple-mobile-web-app-title" content="Cashier">',
+                        f'<meta name="apple-mobile-web-app-title" content="{name}">')
+    page = page.replace("<title>Khulafa Bistro — Order Suara ke POS</title>", f"<title>{name} — Order Suara ke POS</title>")
+    return Response(page, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/qr")

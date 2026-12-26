@@ -21,3 +21,14 @@ dl.google.com/android/repository (`build-tools_r35_linux.zip`, `platform-35_r02.
 Keep the same signing key for every new version, or tablets must uninstall the old app first.
 
     SDK=/path/to/sdk KEYSTORE=/path/to/key.jks KEYPASS=... android/build.sh <version code> <version name>
+
+## Aisha Cashier (restaurants that subscribe)
+
+The same source builds a second, separate app for restaurants that subscribe to Aisha through BinaApp:
+name "Aisha Cashier", its own icon, package `my.binaapp.aishacashier`, served at `/download/aisha-cashier.apk`.
+Its first screen is `/mula`, which asks for the restaurant code; it never shows Khulafa's branch list, and
+without a code it goes back to that screen. What differs is in `flavors/aisha/res` only.
+
+    FLAVOR=aisha SDK=/path/to/sdk KEYSTORE=/path/to/aisha-cashier.jks KEYPASS=... android/build.sh <version code> <version name>
+
+It has its own signing key (not Khulafa Cashier's). The owner keeps that key file and its password.

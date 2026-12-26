@@ -27,8 +27,23 @@ APPS = {
 }
 
 
-def manifest(app: str) -> dict:
+def manifest(app: str, shop: dict | None = None) -> dict:
+    """The install details of a staff screen. For a subscriber shop's cashier screen the app
+    carries the shop's own name and opens that shop, so its icon reads "Restoran Ali"."""
     a = APPS[app]
+    if shop and app == "cashier":
+        out = manifest(app)
+        out.update({
+            "id": f"/app/cashier/{shop['code']}",
+            "name": shop["name"],
+            "short_name": shop["name"][:24],
+            "description": f"Order suara pelanggan {shop['name']} masuk di sini, dengan loceng.",
+            "start_url": f"/cashier?branch={shop['code']}&app=cashier",
+            "theme_color": "#0f766e",
+            "icons": [{"src": f"/static/icons/aisha-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
+                      for s in (192, 512)],
+        })
+        return out
     icons = [{"src": f"/static/icons/{app}-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": p}
              for s in (192, 512) for p in ("any", "maskable")]
     return {
@@ -47,11 +62,13 @@ def manifest(app: str) -> dict:
 
 
 @router.get("/manifest/{app}.webmanifest")
-def app_manifest(app: str):
+def app_manifest(app: str, branch: str | None = None):
     if app not in APPS:
         raise HTTPException(status_code=404, detail="No such app")
-    return JSONResponse(manifest(app), media_type="application/manifest+json",
-                        headers={"Cache-Control": "public, max-age=3600"})
+    import branches
+    shop = branches.shop(branch) if branch else None
+    return JSONResponse(manifest(app, shop), media_type="application/manifest+json",
+                        headers={"Cache-Control": "no-cache" if shop else "public, max-age=3600"})
 
 
 SERVICE_WORKER = """// Khulafa staff apps. Pages always come fresh from the server (never an old copy);
@@ -105,6 +122,14 @@ def cashier_apk():
     """The Android cashier app (built from android/ with android/build.sh)."""
     return FileResponse("static/download/khulafa-cashier.apk", media_type="application/vnd.android.package-archive",
                         filename="khulafa-cashier.apk", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/download/aisha-cashier.apk")
+def aisha_cashier_apk():
+    """The Android cashier app for restaurants that subscribe to Aisha (android/build.sh with FLAVOR=aisha):
+    its own name, icon and package, and a first screen that asks for the restaurant code."""
+    return FileResponse("static/download/aisha-cashier.apk", media_type="application/vnd.android.package-archive",
+                        filename="aisha-cashier.apk", headers={"Cache-Control": "no-cache"})
 
 
 _ICON = {"Cache-Control": "public, max-age=86400"}
