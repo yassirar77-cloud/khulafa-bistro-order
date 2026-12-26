@@ -160,7 +160,7 @@ public class OrderWatchService extends Service {
     }
 
     JSONArray fetch(String branch, String pin) throws Exception {
-        URL u = new URL(MainActivity.SITE + "/api/kds/orders?view=active&limit=300&branch=" + URLEncoder.encode(branch, "UTF-8"));
+        URL u = new URL(MainActivity.site(this) + "/api/kds/orders?view=active&limit=300&branch=" + URLEncoder.encode(branch, "UTF-8"));
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
         try {
             c.setConnectTimeout(8000);

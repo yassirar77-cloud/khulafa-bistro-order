@@ -213,3 +213,10 @@ def test_a_subscriber_never_meets_khulafa(client):
     assert start.status_code == 200 and "khulafa" not in start.text.lower() and "kod restoran" in start.text.lower()
     assert "kod restoran" not in client.get("/pilih").text.lower()        # Khulafa's picker: branches only
     assert "khulafa" not in json.dumps(client.get(f"/manifest/cashier.webmanifest?branch={shop['code']}").json()).lower()
+
+
+def test_links_sent_to_a_subscriber_use_the_public_address(client, monkeypatch):
+    """PUBLIC_URL (https://aisha.binaapp.my in production) is the only address a subscriber is given."""
+    monkeypatch.setenv("PUBLIC_URL", "https://aisha.example.my/")
+    shop = client.post("/api/admin/shops", json={"name": "Kedai Alamat", "tables": 2}, headers=KEY).json()
+    assert shop["links"] and all(v.startswith("https://aisha.example.my/") for v in shop["links"].values())

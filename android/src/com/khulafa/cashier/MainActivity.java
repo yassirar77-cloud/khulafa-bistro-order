@@ -30,8 +30,14 @@ import java.util.Locale;
  * the bell rings without a tap, and the table number is spoken with the tablet's own voice.
  */
 public class MainActivity extends Activity {
-    static final String SITE = "https://khulafa-voice-bot.onrender.com";
-    static final String HOST = "khulafa-voice-bot.onrender.com";
+    // The website this app shows (res/values/strings.xml: each of the two apps has its own address)
+    static volatile String SITE = "";
+    static String HOST = "";
+
+    static String site(android.content.Context c) {
+        if (SITE.isEmpty()) { HOST = c.getString(R.string.site_host); SITE = "https://" + HOST; }
+        return SITE;
+    }
 
     WebView web;
     TextToSpeech tts;
@@ -58,6 +64,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        site(this);
         config = String.format(CONFIG, getString(R.string.default_branch));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.parseColor("#101418"));
