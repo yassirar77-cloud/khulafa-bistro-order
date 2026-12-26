@@ -1653,7 +1653,8 @@ def where_is_my_order(data, speech, order):
 
 _WANTS_MENU = re.compile(
     r"\b(?:nak|boleh|minta|mintak|bagi|bagilah|tengok|lihat|tunjuk|ada|mana|hantar)\b(?:\s+(?:tengok|lihat|bagi|kad|buku))?\s+menu\b"
-    r"|\bmenu\s+(?:mana|ada)\b", re.I)
+    r"|\bmenu\s+(?:mana|ada)\b"
+    r"|\b(?:provide|give|show|see|have|get|need|want|bring)\b(?:\s+(?:me|us|a|the|your|to|see)){0,3}\s+menu\b", re.I)   # "provide me a menu"
 _PROMISES_MENU = re.compile(r"\b(?:hantar|bawa|bawakan|bagi|beri|tunjuk)(?:kan)?\b.{0,20}\bmenu\b|\bmenu (?:fizikal|penuh)\b", re.I)
 _WANTS_TO_PAY = re.compile(r"\b(?:bayar|bayaran|payment|bil|bill)\b", re.I)
 MENU_ANSWER = "Untuk tengok menu, boleh minta dengan staf kami ya. Kalau dah tahu nak apa, sebut je nama makanan atau minuman."
@@ -2513,6 +2514,49 @@ def asked_with_a_request(data):
     return data
 
 
+def size_kept(data, speech, order):
+    """"Ais kosong besar" (Sek 6 T47, 26 Dec) was said twice and sent without "besar"; "teh o ais cawan besar"
+    (Signature T31) was answered "okey, takpe". A big or small glass is written on the drink it was said after."""
+    toks = [t for t in hearing.as_menu_words(hearing.words(speech)) if t not in ("cawan", "gelas", "yang", "size", "saiz")]
+    ops = list(data.get("ops") or [])
+    on = [str(l.get("name", "")).lower() for l in order or []]
+    changed = False
+    for i, size in enumerate(toks):
+        if size not in ("besar", "kecil") or (i and toks[i - 1] in ("tak", "nak", "lebih", "kurang")):
+            continue
+        run = next((" ".join(toks[i - n:i]) for n in range(min(i, 5), 0, -1) if " ".join(toks[i - n:i]) in MENU), None)
+        if not run or f"{run} {size}" in MENU or str(MENU[run].get("category")) != "drink":
+            continue
+        mine = [o for o in ops if o.get("op") in ("add", "note", "set_qty") and _key(o.get("item")) == run]
+        if mine:
+            if not any(size in hearing.words(str(n)) for o in mine for n in o.get("notes") or []):
+                mine[-1]["notes"] = list(mine[-1].get("notes") or []) + [size]
+        elif run in on and not ops:
+            if not any(size in (l.get("modifiers") or []) for l in order if str(l.get("name", "")).lower() == run):
+                ops.append({"op": "note", "item": run, "qty": None, "notes": [size]})
+                changed = True
+    for o in ops:                                     # "besar, ais besar" on Teh O Ais is one request
+        notes = [str(n).lower() for n in o.get("notes") or []]
+        for size in ("besar", "kecil"):
+            if size in notes and f"ais {size}" in notes and "ais" in str(o.get("item") or "").lower().split():
+                o["notes"] = [n for n in o["notes"] if str(n).lower() != f"ais {size}"]
+    data["ops"] = ops
+    if changed:
+        data["intent"] = "order"
+    return data
+
+
+def one_set_is_no_note(data):
+    """"telur tiga suku masak satu set" (Bistro T42, 26 Dec): "satu set" is how many, not a note for the kitchen."""
+    a_set = lambda n: " ".join(hearing.words(str(n or ""))) in ("satu set", "1 set", "set")
+    if a_set(data.get("order_note")):
+        data["order_note"] = None
+    for o in data.get("ops") or []:
+        if any(a_set(n) for n in o.get("notes") or []):
+            o["notes"] = [n for n in o["notes"] if not a_set(n)]
+    return data
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -2628,6 +2672,8 @@ def check(data, speech, alternatives, order, asked=None):
     data = a_general_word_in_front(data, speech)                   # "air lychee ais", "roti naan cheese"
     data = nipis_kept(data, speech, order)                         # "nescafe o nipis"
     data = asked_with_a_request(data)                              # "maggi goreng pedas tidak ada dalam menu"
+    data = size_kept(data, speech, order)                          # "ais kosong besar", "teh o ais cawan besar"
+    data = one_set_is_no_note(data)                                # "telur tiga suku masak satu set"
     return no_jumbo_here(data, speech)
 
 
