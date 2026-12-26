@@ -23,6 +23,13 @@
   <h1>🏪 Pilih Cawangan</h1>
   <p>Skrin ini untuk restoran mana? Pilih sekali sahaja, boleh tukar bila-bila.</p>
   <div id="list">Memuatkan…</div>
+  <form id="kod" style="margin-top:22px">
+    <p style="margin:0 0 8px">Restoran lain? Masukkan kod restoran (dalam e-mel anda).</p>
+    <input id="kodin" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="12" placeholder="cth. k7m2qd"
+           style="font:600 20px system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid #334155;background:#1a1f27;color:#fff;width:9em;text-align:center">
+    <button type="submit" style="display:inline-block;width:auto;padding:12px 18px;margin-left:6px">Masuk</button>
+    <div id="kodmsg" style="color:#f87171;margin-top:8px;min-height:1.2em"></div>
+  </form>
 </div>
 <script>
   const q = new URLSearchParams(location.search);
@@ -39,6 +46,17 @@
       list.appendChild(el);
     });
   }).catch(() => { document.getElementById('list').textContent = 'Tiada sambungan. Cuba lagi.'; });
+  // A restaurant that subscribes to Aisha is not in the list: its own code opens its screens
+  document.getElementById('kod').onsubmit = ev => {
+    ev.preventDefault();
+    const code = document.getElementById('kodin').value.trim().toLowerCase(), msg = document.getElementById('kodmsg');
+    if (!/^[a-z0-9_-]{2,12}$/.test(code)) { msg.textContent = 'Kod tidak sah.'; return; }
+    fetch('/api/branches?me=' + encodeURIComponent(code)).then(r => r.json()).then(d => {
+      if (!d.branches.some(b => b.id === code)) { msg.textContent = 'Kod tidak dijumpai. Semak e-mel anda.'; return; }
+      try { localStorage.setItem('kb_branch', code); } catch (e) {}
+      location.href = next + '?branch=' + code;
+    }).catch(() => { msg.textContent = 'Tiada sambungan. Cuba lagi.'; });
+  };
 </script>
 </body>
 </html>

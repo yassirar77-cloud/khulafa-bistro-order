@@ -1,7 +1,7 @@
 import random
 from fastapi import FastAPI, HTTPException, UploadFile, File, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional
@@ -9,7 +9,9 @@ import sqlite3
 import branches
 import db
 import speech_guard
+import html
 import json
+import re
 from datetime import datetime
 import requests
 import httpx
@@ -508,6 +510,12 @@ async def startup_event():
     except Exception as e:
         print(f"[Tables] seeding T01-T90 skipped: {e}")
 
+    try:   # restaurants that subscribe to Aisha (their own table; safe to repeat)
+        import shops
+        shops.init()
+    except Exception as e:
+        print(f"[Shops] table not made (the branches are not affected): {e}")
+
     try:   # every order belongs to a branch; orders from before are Khulafa Bistro's
         _add_branch_column()
     except Exception as e:
@@ -543,6 +551,8 @@ app.include_router(kds_router)
 
 # Staff screens as installable apps (/apps)
 from apps import router as apps_router
+from shops import router as shops_router     # subscriber restaurants (/api/admin/shops, secret key)
+app.include_router(shops_router)
 app.include_router(apps_router)
 
 # Mount static files
@@ -1291,14 +1301,31 @@ class VoiceSubmitOrder(BaseModel):
     total: float
 
 @app.get("/api/branches")
-async def list_branches():
-    return {"default": branches.DEFAULT, "branches": branches.public_list()}
+async def list_branches(me: Optional[str] = None):
+    """The Khulafa branches. A subscriber restaurant's own screens ask with me=<their code> and get their shop too."""
+    return {"default": branches.DEFAULT, "branches": branches.public_list(me)}
+
+
+SHOP_CLOSED_PAGE = """<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{shop}</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#101418;color:#eef1f5;
+font-family:system-ui,sans-serif;text-align:center;padding:24px}b{font-size:24px;display:block;margin-bottom:10px}span{color:#9aa5b4}</style>
+</head><body><div><b>{shop}</b><span>Order suara belum dibuka di sini. Sila order di kaunter atau panggil pelayan.<br>
+Voice ordering is not open here yet. Please order at the counter.</span></div></body></html>"""
 
 
 @app.get("/b/{branch}/table/{table_number}")
 async def serve_branch_table_page(branch: str, table_number: str):
     """A table at one branch: same Aisha page, that branch's menu and orders."""
     from kds import valid_table
+    shop = branches.shop(branch)
+    if shop:
+        m = re.fullmatch(r"T(\d{2})", table_number or "")
+        if not m or not 1 <= int(m.group(1)) <= shop["table_count"]:
+            raise HTTPException(status_code=404, detail="Table not found")
+        if not branches.ready(branch):
+            return HTMLResponse(SHOP_CLOSED_PAGE.replace("{shop}", html.escape(shop["name"])), status_code=503)
+        return FileResponse("static/voice.html")
     if branch not in branches.BRANCHES or not branches.ready(branch) or not valid_table(table_number):
         raise HTTPException(status_code=404, detail="Table not found")
     return FileResponse("static/voice.html")
@@ -1386,6 +1413,8 @@ async def _voice_chat_turn(request: Request, background_tasks: BackgroundTasks):
     body = await request.json()
     if not isinstance(body, dict):
         body = {}
+    if not branches.open_for_orders(body.get("branch")):
+        raise HTTPException(status_code=403, detail="Voice ordering is not open at this restaurant")
     branch = branches.pick(body.get("branch"))
     eng = branches.engine(branch)                  # Aisha with this branch's menu
     waiter, brain = eng.waiter, eng.brain
@@ -2554,6 +2583,8 @@ async def submit_voice_order(request: Request, background_tasks: BackgroundTasks
 
     if not items:
         return {"status": "error", "message": "No items"}
+    if not branches.open_for_orders(body.get("branch")):
+        return {"status": "error", "message": "Voice ordering is not open at this restaurant"}
 
     # The phone sends the same key again when it retries (lost reply, double tap): answer with the first order.
     # The lock makes a second copy that arrives while the first is still being saved wait for it.
@@ -2632,7 +2663,7 @@ async def _place_voice_order(body, table, items, client_key, background_tasks):
     # No cashier screen open at that shop and no Telegram chat of its own: the order would wait unseen.
     # The main cashier / owner chat is told at once, so someone can call the shop.
     import kds as _kds
-    if other is not None and not other and not _kds.screen_open(branch):
+    if other is not None and not other and not branches.is_shop(branch) and not _kds.screen_open(branch):
         print(f"[VoiceOrder] no cashier screen open at {branch}: order {order_number} also sent to the main chat")
         warn = (f"⚠️ TIADA SKRIN CASHIER TERBUKA DI {_esc(branches.name(branch).upper())}\n"
                 f"Order ini belum dilihat sesiapa di kedai. Sila telefon kedai atau buka skrin cashier.\n\n") + message

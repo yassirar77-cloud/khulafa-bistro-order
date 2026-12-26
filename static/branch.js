@@ -39,7 +39,7 @@
     new MutationObserver(() => { if (/khulafa bistro/i.test(document.title)) document.title = swap(document.title); })
       .observe(document.querySelector('title') || document.head, {childList: true, subtree: true, characterData: true});
   }
-  realFetch('/api/branches').then(r => r.json()).then(d => {
+  realFetch('/api/branches?me=' + encodeURIComponent(window.BRANCH)).then(r => r.json()).then(d => {
     const me = d.branches.find(x => x.id === window.BRANCH && x.ready);
     if (!me) { window.BRANCH = 'bistro'; try { localStorage.setItem('kb_branch', 'bistro'); } catch (e) {} }
     window.BRANCH_NAME = (me || d.branches[0]).name;

@@ -42,6 +42,9 @@ def _db():
 def branch_pin(branch: Optional[str]) -> str:
     """A branch's own staff PIN (KDS_PIN_VISTA, KDS_PIN_SEK6, ...); without one, the shared KDS_PIN."""
     b = branches.pick(branch)
+    shop = branches.shop(b)
+    if shop:                        # a subscriber restaurant has its own PIN, never the shared one
+        return shop["pin"]
     return os.environ.get(f"KDS_PIN_{b.upper()}", "") or os.environ.get("KDS_PIN", "")
 
 
@@ -132,7 +135,8 @@ def kds_config(branch: Optional[str] = None):
     return {"tables": TABLE_COUNT, "pin_required": bool(branch_pin(b)),
             "branch": b, "branch_name": branches.name(b),
             "table_from": branches.tables(b)[0], "table_to": branches.tables(b)[1],
-            "table_runs": branches.table_runs(b), "branches": branches.public_list()}
+            "table_runs": branches.table_runs(b), "branches": branches.public_list(b),
+            "active": branches.open_for_orders(b)}
 
 
 # When each shop's cashier screen (or the cashier phone app) last asked for its orders. The screens ask every
