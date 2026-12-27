@@ -101,13 +101,13 @@ def table_runs(branch) -> str:
 
 
 def public_list(me=None):
-    """The fixed branches, and the one subscriber shop that asks for itself (shops never see each other).
+    """The fixed branches; or, for a subscriber shop that asks for itself, that shop alone (a shop's
+    screens never learn of the fixed branches or of each other).
     A shop is listed as ready whenever it exists, so its screens keep its name; "active" says if it takes orders."""
-    out = [{"id": k, "name": v["name"], "ready": ready(k)} for k, v in BRANCHES.items()]
     s = shop(me)
     if s:
-        out.append({"id": s["code"], "name": s["name"], "ready": True, "active": ready(s["code"]), "shop": True})
-    return out
+        return [{"id": s["code"], "name": s["name"], "ready": True, "active": ready(s["code"]), "shop": True}]
+    return [{"id": k, "name": v["name"], "ready": ready(k)} for k, v in BRANCHES.items()]
 
 
 def chat_ids(branch) -> list:

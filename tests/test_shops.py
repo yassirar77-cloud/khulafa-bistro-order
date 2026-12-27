@@ -115,7 +115,8 @@ def test_shops_do_not_see_each_other(client):
     everyone = client.get("/api/branches").json()["branches"]
     assert {x["id"] for x in everyone} == set(branches.BRANCHES)                       # only the Khulafa branches
     mine = client.get(f"/api/branches?me={a['code']}").json()["branches"]
-    assert a["code"] in {x["id"] for x in mine} and b["code"] not in {x["id"] for x in mine}
+    assert [x["id"] for x in mine] == [a["code"]]                                      # itself, and nobody else
+    assert "khulafa" not in client.get(f"/api/branches?me={a['code']}").text.lower()
     assert client.get(f"/api/kds/orders?branch={a['code']}", headers={"X-KDS-PIN": b["pin"]}).status_code == 401
 
 
@@ -220,3 +221,11 @@ def test_links_sent_to_a_subscriber_use_the_public_address(client, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://aisha.example.my/")
     shop = client.post("/api/admin/shops", json={"name": "Kedai Alamat", "tables": 2}, headers=KEY).json()
     assert shop["links"] and all(v.startswith("https://aisha.example.my/") for v in shop["links"].values())
+
+
+def test_a_shops_table_page_names_only_that_shop(client):
+    shop = new_shop(client, "Kedai Mak's <Kopi>", items=MENU)
+    page = client.get(f"/b/{shop['code']}/table/T01")
+    assert page.status_code == 200 and "khulafa" not in page.text.lower()
+    assert "<title>Aisha – Kedai Mak&#x27;s &lt;Kopi&gt;</title>" in page.text
+    assert "khulafa bistro" in client.get("/table/T01").text.lower()                   # the original page is unchanged

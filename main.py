@@ -1302,8 +1302,9 @@ class VoiceSubmitOrder(BaseModel):
 
 @app.get("/api/branches")
 async def list_branches(me: Optional[str] = None):
-    """The Khulafa branches. A subscriber restaurant's own screens ask with me=<their code> and get their shop too."""
-    return {"default": branches.DEFAULT, "branches": branches.public_list(me)}
+    """The Khulafa branches. A subscriber restaurant's own screens ask with me=<their code> and get only their shop."""
+    listed = branches.public_list(me)
+    return {"default": me if branches.is_shop(me) else branches.DEFAULT, "branches": listed}
 
 
 SHOP_CLOSED_PAGE = """<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8">
@@ -1312,6 +1313,15 @@ SHOP_CLOSED_PAGE = """<!DOCTYPE html><html lang="ms"><head><meta charset="UTF-8"
 font-family:system-ui,sans-serif;text-align:center;padding:24px}b{font-size:24px;display:block;margin-bottom:10px}span{color:#9aa5b4}</style>
 </head><body><div><b>{shop}</b><span>Order suara belum dibuka di sini. Sila order di kaunter atau panggil pelayan.<br>
 Voice ordering is not open here yet. Please order at the counter.</span></div></body></html>"""
+
+
+def shop_voice_page(name: str) -> str:
+    """The Aisha table page as a subscriber restaurant's diners get it: their own name from the
+    first byte (title, splash, link previews), and nothing in the source that names another business."""
+    page = Path("static/voice.html").read_text(encoding="utf-8")
+    page = page.replace("// /b/vista/table/T05 is a table at the Vista Alam branch; plain /table/T05 is Khulafa Bistro\n", "")
+    page = page.replace("Grammar hints for Khulafa Bistro menu items", "Grammar hints for common menu items")
+    return page.replace("Khulafa Bistro", html.escape(name, quote=True))
 
 
 @app.get("/b/{branch}/table/{table_number}")
@@ -1325,7 +1335,7 @@ async def serve_branch_table_page(branch: str, table_number: str):
             raise HTTPException(status_code=404, detail="Table not found")
         if not branches.ready(branch):
             return HTMLResponse(SHOP_CLOSED_PAGE.replace("{shop}", html.escape(shop["name"])), status_code=503)
-        return FileResponse("static/voice.html")
+        return HTMLResponse(shop_voice_page(shop["name"]), headers={"Cache-Control": "no-store"})
     if branch not in branches.BRANCHES or not branches.ready(branch) or not valid_table(table_number):
         raise HTTPException(status_code=404, detail="Table not found")
     return FileResponse("static/voice.html")
