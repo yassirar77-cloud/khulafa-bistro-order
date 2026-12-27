@@ -2017,6 +2017,9 @@ def talk_that_is_no_dish(data, speech):
     """"teh ais satu, mummy nak air apa" (Bistro, 24 Dec) got "maaf, air apa tak ada dalam menu": they were asking each
     other. "... semua" was written as a note for the whole order. Neither is said or written."""
     talk = re.compile(r"^(?:.*\s)?(?:air|minum|makan|nak|order)\s+apa$", re.I)
+    # "apa-apa sakit hati hai hai" (Bistro T40, 27 Dec) was read back as a dish we do not have
+    data["unmatched"] = [u for u in data.get("unmatched") or [] if not (
+        len(hearing.words(str(u))) > 2 and set(hearing.words(str(u))) & {"sakit", "apa", "cakap", "kerja"})]
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not talk.match(str(u).strip())
                          and not (str(u).strip().lower() == "air" and re.search(r"\bair\s+apa\b", speech, re.I))]
     if str(data.get("order_note") or "").strip().lower() in {"semua", "semuanya", "satu", "itu", "ini"}:
@@ -2557,6 +2560,112 @@ def one_set_is_no_note(data):
     return data
 
 
+def note_copied_from_another_line(data, speech, alternatives, order):
+    """Bistro T39, 27 Dec: teh tarik and nescafe ais were kurang manis, then "teh ais" alone was written (and sent)
+    kurang manis too. A request that is on another line, with none of its words said now, is that line's own."""
+    heard = _heard_words(speech, alternatives) | set(hearing.words(speech))
+    theirs = {str(m).lower() for l in order or [] for m in l.get("modifiers") or []}
+    if heard & {"sama", "semua", "macam", "same", "both"}:
+        return data                                   # "teh ais, sama juga"
+    for o in data.get("ops") or []:
+        if o.get("op") != "add":
+            continue
+        own = {str(m).lower() for l in order or [] if str(l.get("name", "")).lower() == _key(o.get("item"))
+               for m in l.get("modifiers") or []}     # "satu lagi" of a bungkus drink is bungkus too
+        rest = heard - set(str(o.get("item") or "").lower().split())      # "manis" sounds like the "ais" of teh ais
+        copied = [n for n in o.get("notes") or [] if str(n).lower() in theirs - own and hearing.words(str(n))
+                  and not any(w in heard or _sounds_like_one_of(w, rest) for w in hearing.words(str(n)))]
+        if copied:
+            print(f"[Brain] {copied} was said for another line, not for '{o.get('item')}'")
+            o["notes"] = [n for n in o["notes"] if n not in copied]
+    return data
+
+
+_COOKED = r"(?:(separuh|setengah|half|1/2)|(tiga\s+suku|3/4))\s+(?:masak|boil(?:ed)?)"
+
+
+def egg_said_with_how_it_is_cooked(data, speech):
+    """"roti bakar telur separuh masak" (Bistro T31, 27 Dec) was written Roti Bakar Telur (separuh masak): the egg is
+    the half-boiled one, on its own plate. The same for "tosai satu dengan telur tiga suku masak"."""
+    said = " ".join(hearing.words(speech))
+    m = re.search(r"\btelur\s+" + _COOKED, said)
+    egg = ("telur 1/2 masak" if m.group(1) else "telur 3/4 masak") if m else None
+    if egg not in MENU:
+        return data
+    ops = data.get("ops") or []
+    for o in list(ops):
+        k = _key(o.get("item")) or ""
+        base = k[:-len(" telur")] if k.endswith(" telur") else None
+        if o.get("op") != "add" or not base:
+            continue
+        plain = next((b for b in (base, base + " biasa") if b in MENU), None)
+        toks = " ".join(hearing.as_menu_words(hearing.words(speech)))
+        own = [x.end() for x in re.finditer(re.escape(k) + r"\b", toks)]
+        cooked = [x.end() for x in re.finditer(re.escape(k) + r"\s+" + _COOKED, toks)]
+        if not plain or len(own) > len(cooked):       # "roti telur satu, telur separuh masak": both were said
+            continue
+        print(f"[Brain] '{speech}': '{egg}' is its own plate, not '{k}'")
+        o["item"] = plain
+        o["notes"] = [n for n in o.get("notes") or []
+                      if not set(hearing.words(str(n))) <= {"telur", "separuh", "setengah", "half", "tiga", "suku", "1/2", "3/4", "1", "2", "3", "4", "masak"}]
+        if not any(_key(x.get("item")) in _EGG_PAIRS + _ONE_EGG for x in ops):
+            ops.append({"op": "add", "item": egg, "qty": 1, "notes": []})
+    data["ops"] = ops
+    return data
+
+
+def spread_after_the_bread(data, speech):
+    """"roti bakar kaya planta" (Bistro T31, 27 Dec) was written as two dishes, Roti Bakar Kaya and Roti Planta. The
+    word after a bread that was named is spread on it."""
+    ops = data.get("ops") or []
+    toks = hearing.as_menu_words(hearing.words(speech))
+    has = lambda name: any(toks[i:i + len(name)] == name for i in range(len(toks)))
+    for o in list(ops):
+        k = (_key(o.get("item")) or "").split()
+        if o.get("op") != "add" or len(k) != 2 or k[0] != "roti" or k[1] not in _SPREADS or has(k):
+            continue
+        bread = next((x for x in ops if x is not o and x.get("op") == "add" and (_key(x.get("item")) or "").startswith("roti ")
+                      and has(_key(x["item"]).split() + [k[1]])), None)
+        if bread:
+            print(f"[Brain] '{k[1]}' is spread on '{bread['item']}', not a dish of its own")
+            bread["notes"] = list(bread.get("notes") or []) + [k[1]]
+            ops = [x for x in ops if x is not o]
+    data["ops"] = ops
+    return data
+
+
+def no_gravy_in_a_drink(data):
+    """"banjir" (Bistro T27, 27 Dec), said alone, was written on Teh O Limau Ais. Gravy never goes on a drink."""
+    keep = []
+    for o in data.get("ops") or []:
+        if o.get("op") in ("add", "note") and str((MENU.get(_key(o.get("item"))) or {}).get("category")) == "drink":
+            notes = [n for n in o.get("notes") or [] if not set(hearing.words(str(n))) & {"banjir", "kuah"}]
+            if len(notes) != len(o.get("notes") or []):
+                print(f"[Brain] {o.get('notes')} is not for a drink ('{o.get('item')}')")
+                o["notes"] = notes
+                if o["op"] == "note" and not notes:
+                    continue
+        keep.append(o)
+    if not keep and data.get("ops"):
+        data["intent"] = "unclear"
+    data["ops"] = keep
+    return data
+
+
+def no_egg_is_no_cancel(data, speech, asked=None):
+    """Signature T41, 27 Dec: after "nak try roti canai telur?" the customer said "roti canai biasa, telur tak nak" and
+    both roti canai were taken off. They turned down the egg, not the roti."""
+    ops = data.get("ops") or []
+    said = " ".join(hearing.words(speech))
+    if "telur" not in str(asked or "").lower() or not re.search(r"\btelur\s+(?:tak|x|tidak)\s*(?:nak|mahu|mau)\b|\b(?:tak|x|tidak)\s*(?:nak|mahu|mau)\s+telur\b", said):
+        return data
+    keep = [o for o in ops if o.get("op") not in ("remove", "clear") or "telur" in str(o.get("item") or "").split()]
+    if ops and not keep:
+        print(f"[Brain] '{speech}' turns down the egg: nothing is taken off")
+        data.update(ops=[], answer_to_aisha="no", unmatched=[], noise=[])
+    return data
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -2674,6 +2783,11 @@ def check(data, speech, alternatives, order, asked=None):
     data = asked_with_a_request(data)                              # "maggi goreng pedas tidak ada dalam menu"
     data = size_kept(data, speech, order)                          # "ais kosong besar", "teh o ais cawan besar"
     data = one_set_is_no_note(data)                                # "telur tiga suku masak satu set"
+    data = note_copied_from_another_line(data, speech, alternatives, order)   # "teh ais" is not kurang manis
+    data = egg_said_with_how_it_is_cooked(data, speech)            # "roti bakar telur separuh masak"
+    data = spread_after_the_bread(data, speech)                    # "roti bakar kaya planta"
+    data = no_gravy_in_a_drink(data)                               # "banjir" on Teh O Limau Ais
+    data = no_egg_is_no_cancel(data, speech, asked)                # "roti canai biasa, telur tak nak"
     return no_jumbo_here(data, speech)
 
 

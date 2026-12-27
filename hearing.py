@@ -110,6 +110,12 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 27 Dec
+    (r"\b(?:roti\s+)?(?:nan|naan)\s+kosong\b|\b(?:rotinan|rutinan)\b(?!\s+(?:cheese|garlic|butter))", "naan biasa", ("rotinan", "rutinan")),   # Bistro T83
+    (r"\bbahagian\s+(?:tight|taip|tahi|tai)\b", "bahagian thigh", ("tight", "taip")),                 # Bistro T40, Signature T61
+    (r"\bkopi\s+o\s+i\b", "kopi o ais", ("i",)),                                                      # Bistro T78
+    (r"\btewashima\b", "teh o ais limau", ("tewashima",)),                                            # Signature T25
+    (r"\btelur\s+kau\s+orang\s+masak\b", "telur separuh masak", ("orang",)),                         # Bistro T44
     # from the real tables of 26 Dec (Signature T32, T38, T42, T43)
     (r"\b(?:tattari|tatari|tattarik)\b", "teh tarik", ("tattari", "tatari")),
     (r"\bkurma\s+manis\b", "kurang manis", ("tattari",)),
