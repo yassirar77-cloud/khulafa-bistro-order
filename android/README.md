@@ -12,6 +12,9 @@ reminder every 30 s (20 times at most) while orders wait. It needs the notificat
 permission; on phones with aggressive battery savers set the app's battery use to
 "unrestricted".
 
+If the server refuses the PIN (3 times in a row), the watcher says so: a notification "PIN salah. Order TIDAK masuk",
+the bell and the spoken words (3 times at most, 10 minutes apart). It clears itself once the PIN is accepted.
+
 The finished app is served at `/download/khulafa-cashier.apk` (also on `/apps`).
 The screens themselves come from the website, so updating the website updates the app;
 a new app file is only needed to change the app shell itself.

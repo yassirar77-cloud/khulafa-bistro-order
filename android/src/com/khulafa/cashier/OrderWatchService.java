@@ -41,8 +41,11 @@ import java.util.Set;
 public class OrderWatchService extends Service {
     static final String CH_WATCH = "watch", CH_ORDER = "orders";
     static final int POLL_MS = 4000, REMIND_MS = 30000, MAX_REMINDS = 20;   // then quiet until the next order
+    static final int REFUSED_BEFORE_ALERT = 3, PIN_REMIND_MS = 600000, MAX_PIN_ALERTS = 3;   // then only the notification stays
 
     volatile boolean running = false;
+    int refused = 0, pinAlerts = 0;      // PIN refused in a row / alerts already rung for it (worker thread only)
+    long lastPinAlert = 0;
     Thread worker;
     TextToSpeech tts;
     volatile boolean ttsReady = false;
@@ -62,13 +65,7 @@ public class OrderWatchService extends Service {
         nm.createNotificationChannel(quiet);
         nm.createNotificationChannel(loud);
 
-        Notification n = new Notification.Builder(this, CH_WATCH)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText("Menunggu order baru…")
-            .setContentIntent(openApp())
-            .setOngoing(true)
-            .build();
+        Notification n = watchNote("Menunggu order baru…");
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
 
@@ -93,6 +90,16 @@ public class OrderWatchService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
+
+    Notification watchNote(String text) {
+        return new Notification.Builder(this, CH_WATCH)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .build();
+    }
 
     PendingIntent openApp() {
         Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -166,7 +173,10 @@ public class OrderWatchService extends Service {
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             if (!pin.isEmpty()) c.setRequestProperty("X-KDS-PIN", pin);
-            if (c.getResponseCode() != 200) return null;  // wrong PIN or server busy: no false alarm
+            int code = c.getResponseCode();
+            if (code == 401) { pinRefused(); return null; }
+            if (code != 200) return null;                 // server busy: no false alarm
+            pinAccepted();
             InputStream in = c.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
@@ -175,6 +185,38 @@ public class OrderWatchService extends Service {
         } finally {
             c.disconnect();
         }
+    }
+
+    /** Wrong or missing PIN: no order can reach this phone, so say it instead of looking as if all is well. */
+    void pinRefused() {
+        if (++refused < REFUSED_BEFORE_ALERT) return;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (refused == REFUSED_BEFORE_ALERT) nm.notify(1, watchNote("PIN salah. Order TIDAK masuk."));
+        if (MainActivity.inFront) { nm.cancel(3); return; }          // the screen itself is asking for the PIN
+        long t = System.currentTimeMillis();
+        if (pinAlerts >= MAX_PIN_ALERTS || (pinAlerts > 0 && t - lastPinAlert < PIN_REMIND_MS)) return;
+        pinAlerts++;
+        lastPinAlert = t;
+        nm.notify(3, new Notification.Builder(this, CH_ORDER)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("PIN salah. Order TIDAK masuk")
+            .setContentText("Tekan untuk buka dan masukkan PIN kedai")
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_ERROR)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .build());
+        ring("PIN salah. Order tidak masuk. Sila buka app dan masukkan PIN.", 1);
+    }
+
+    void pinAccepted() {
+        if (refused >= REFUSED_BEFORE_ALERT) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.cancel(3);
+            nm.notify(1, watchNote("Menunggu order baru…"));
+        }
+        refused = 0;
+        pinAlerts = 0;
     }
 
     /** Loud: the alarm volume is turned up, so it is heard even with media volume low. */
