@@ -1652,13 +1652,16 @@ def where_is_my_order(data, speech, order):
 
 
 _WANTS_MENU = re.compile(
-    r"\b(?:nak|boleh|minta|mintak|bagi|bagilah|tengok|lihat|tunjuk|ada|mana|hantar)\b(?:\s+(?:tengok|lihat|bagi|kad|buku))?\s+menu\b"
+    r"\b(?:nak|boleh|minta|mintak|bagi|bagilah|bawa|bawakan|tengok|lihat|tunjuk|ada|mana|hantar)\b(?:\s+(?:tengok|lihat|bagi|kad|buku))?\s+menu\b"
     r"|\bmenu\s+(?:mana|ada)\b"
     r"|\b(?:provide|give|show|see|have|get|need|want|bring)\b(?:\s+(?:me|us|a|the|your|to|see)){0,3}\s+menu\b", re.I)   # "provide me a menu"
 _PROMISES_MENU = re.compile(r"\b(?:hantar|bawa|bawakan|bagi|beri|tunjuk)(?:kan)?\b.{0,20}\bmenu\b|\bmenu (?:fizikal|penuh)\b", re.I)
 _WANTS_TO_PAY = re.compile(r"\b(?:bayar|bayaran|payment|bil|bill)\b", re.I)
 MENU_ANSWER = "Untuk tengok menu, boleh minta dengan staf kami ya. Kalau dah tahu nak apa, sebut je nama makanan atau minuman."
 PAY_ANSWER = "Bayar di kaunter ya. Kalau perlu bantuan, panggil je staf kami."
+
+_CALLS_STAFF = re.compile(r"(?:(?:tolong|boleh|nak)\s+)?(?:panggil|panggilkan|call)\s+(?:staf|staff|waiter|pekerja|orang)(?:\s+(?:sini|datang|boleh|tak|please))*", re.I)
+STAFF_ANSWER = "Saya tak boleh panggil staf dari sini. Boleh angkat tangan pada staf kami ya."
 
 
 def menu_and_paying(data, speech):
@@ -1671,6 +1674,8 @@ def menu_and_paying(data, speech):
     only_menu = re.fullmatch(r"(?:(?:helo|hello|hai|hi|aisyah|aisha)\s+)*(?:(?:tunjuk|tunjukkan|tengok)\s+)?(?:menu\s*)+|(?:tunjuk|tunjukkan)\s+(?:minum|minuman|makanan)", said)
     if _WANTS_TO_PAY.search(said) and said not in ("bil", "bill"):      # "bil" alone may be half of "bihun"
         answer = PAY_ANSWER
+    elif _CALLS_STAFF.fullmatch(said):                # "panggil staff" (Bistro T84, 28 Dec) was ignored
+        answer = STAFF_ANSWER
     elif only_menu or _PROMISES_MENU.search(str(data.get("answer") or "")) or (
             _WANTS_MENU.search(said) and not re.search(r"\bmenu\s+(?:yang|lain|special|best|baru)\b", said)):
         answer = MENU_ANSWER
@@ -2019,7 +2024,8 @@ def talk_that_is_no_dish(data, speech):
     talk = re.compile(r"^(?:.*\s)?(?:air|minum|makan|nak|order)\s+apa$", re.I)
     # "apa-apa sakit hati hai hai" (Bistro T40, 27 Dec) was read back as a dish we do not have
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not (
-        len(hearing.words(str(u))) > 2 and set(hearing.words(str(u))) & {"sakit", "apa", "cakap", "kerja"})]
+        len(hearing.words(str(u))) > 2 and set(hearing.words(str(u))) & {"sakit", "apa", "cakap", "kerja"})
+        and hearing.words(str(u)) != ["pergi"]]       # "tak mahu pergi" (Signature T54, 28 Dec)
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not talk.match(str(u).strip())
                          and not (str(u).strip().lower() == "air" and re.search(r"\bair\s+apa\b", speech, re.I))]
     if str(data.get("order_note") or "").strip().lower() in {"semua", "semuanya", "satu", "itu", "ini"}:
@@ -2666,6 +2672,60 @@ def no_egg_is_no_cancel(data, speech, asked=None):
     return data
 
 
+_AMOUNTS = {"sikit", "sedikit", "banyak", "kurang", "lebih"}
+_SAYS_AMOUNT = _AMOUNTS | {"less", "little", "more", "extra", "tambah", "lagi", "tak", "tidak", "x", "no", "jangan", "tanpa", "separuh", "half", "light"}
+
+
+def amount_nobody_said(data, speech, alternatives=None):
+    """"batu jah tengok ais 2" (Signature T41, 28 Dec) wrote "tak nak ais banyak" and "ais sikit" on three drinks
+    already ordered, and it was sent. "Sikit" or "banyak" is only written on a line when something like it was said.
+    "tak payah lagu" (Bistro T88) is about the music, not the food."""
+    heard = _heard_words(speech, alternatives) | set(hearing.words(speech))
+    said = any(w in _SAYS_AMOUNT or w[:6] == "sikit" for w in heard)
+    keep = []
+    for o in data.get("ops") or []:
+        notes = o.get("notes") or []
+        left = [n for n in notes if "lagu" not in hearing.words(str(n))
+                and not (o.get("op") == "note" and not said and set(hearing.words(str(n))) & _AMOUNTS)]
+        if len(left) != len(notes):
+            print(f"[Brain] '{speech}': {[n for n in notes if n not in left]} was not asked for '{o.get('item')}'")
+            o["notes"] = left
+            if o.get("op") == "note" and not left:
+                continue
+        keep.append(o)
+    if data.get("ops") and not keep:
+        data["intent"] = "unclear"
+    data["ops"] = keep
+    return data
+
+
+def kai_is_not_kailan(data, speech, alternatives=None):
+    """"kai satu" (Signature T40, 28 Dec) was written as Kailan Goreng; the customer wanted teh ais. Half a word is
+    not a dish: she asks again."""
+    heard = hearing.words(speech)
+    if "kai" not in heard or re.search(r"\bkai\s*lan\b", " ".join(heard)) or any(w.startswith(("kail", "kaya")) for w in _heard_words(speech, alternatives)):
+        return data
+    keep = [o for o in data.get("ops") or [] if not (o.get("op") == "add" and str(o.get("item") or "").lower().startswith("kailan"))]
+    if len(keep) != len(data.get("ops") or []):
+        print(f"[Brain] '{speech}': 'kai' is not kailan")
+        data["ops"] = keep
+        if not keep:
+            data["intent"] = "unclear"
+    return data
+
+
+def drink_we_do_not_have(data, speech):
+    """"air tebu" (Sek 6 T27, 28 Dec) was taken for noise. It is a real drink; she says it is not on the menu."""
+    for drink in ("air tebu", "air kelapa"):
+        word = drink.split()[1]
+        if data.get("ops") or data.get("unmatched") or word not in hearing.words(speech) or any(word in k.split() for k in MENU):
+            continue
+        if re.fullmatch(r"(?:(?:saya|nak|mahu|order|bagi|satu|dua|tiga|ada|ais|\d+)\s+)*air\s+" + word + r"(?:\s+(?:ais|satu|dua|tiga|ada|tak|\d+))*",
+                        " ".join(hearing.words(speech))):
+            data.update(unmatched=[drink], intent="order", noise=[])
+    return data
+
+
 def check(data, speech, alternatives, order, asked=None):
     """Plain-code checks on what the AI returned, in a fixed order. The AI proposes; these make
     sure the customer's own words are what ends up on the order."""
@@ -2788,6 +2848,9 @@ def check(data, speech, alternatives, order, asked=None):
     data = spread_after_the_bread(data, speech)                    # "roti bakar kaya planta"
     data = no_gravy_in_a_drink(data)                               # "banjir" on Teh O Limau Ais
     data = no_egg_is_no_cancel(data, speech, asked)                # "roti canai biasa, telur tak nak"
+    data = amount_nobody_said(data, speech, alternatives)          # "batu jah tengok ais 2" is not "ais sikit"
+    data = kai_is_not_kailan(data, speech, alternatives)           # "kai satu"
+    data = drink_we_do_not_have(data, speech)                      # "air tebu"
     return no_jumbo_here(data, speech)
 
 
