@@ -22,6 +22,7 @@ a new app file is only needed to change the app shell itself.
 Build (no Gradle): needs JDK, Android build-tools 35 and platform 35 from
 dl.google.com/android/repository (`build-tools_r35_linux.zip`, `platform-35_r02.zip`), and a signing key.
 Keep the same signing key for every new version, or tablets must uninstall the old app first.
+The first key (versions 1.0 and 1.1) was lost; Khulafa Cashier 1.2 (28 Dec 2026) is signed with a new one, certificate SHA-256 `a264ed82…533fdf81`.
 
     SDK=/path/to/sdk KEYSTORE=/path/to/key.jks KEYPASS=... android/build.sh <version code> <version name>
 
