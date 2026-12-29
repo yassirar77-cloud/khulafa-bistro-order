@@ -94,3 +94,14 @@ def test_pin_required_when_set(client, monkeypatch):
     assert client.get("/api/kds/orders").status_code == 401
     assert client.get("/api/kds/orders", headers={"X-KDS-PIN": "0000"}).status_code == 401
     assert client.get("/api/kds/orders", headers={"X-KDS-PIN": "1234"}).status_code == 200
+
+
+def test_sound_off_gives_the_app_nothing_to_ring_for(client, monkeypatch):
+    """29 Dec: "even bunyi off still hear sound". The Android app's own watcher rang while another app was open.
+    With the button OFF the page tells it to watch "<shop>~off": no order, and no refused PIN to ring about."""
+    order_id = _voice_order(client, "T07", [{"name": "Teh O", "quantity": 1, "price": 1.6}])
+    assert order_id in [o["id"] for o in _active(client, branch="bistro")["orders"]]
+    assert _active(client, branch="bistro~off")["orders"] == []
+    monkeypatch.setenv("KDS_PIN", "2468")
+    assert _active(client, branch="signature~off")["orders"] == []
+    assert client.get("/api/kds/orders", params={"branch": "bistro"}).status_code == 401
