@@ -169,6 +169,10 @@ def kds_orders(
     view=active -> NEW / PREPARING / READY, oldest first (FIFO queue)
     view=done   -> completed / cancelled today, newest first
     """
+    if (branch or "").endswith("~off"):
+        # "Bunyi: OFF" on the cashier screen: the Android app's background watcher asks for "vista~off" and has
+        # nothing to ring for. (No PIN check: it learns nothing, and app 1.2 rings when a PIN is refused.)
+        return {"success": True, "orders": [], "summary": {}}
     _check_pin(x_kds_pin, branch)
     _LAST_LOOK[branches.pick(branch)] = time.time()
     limit = max(1, min(limit, 300))

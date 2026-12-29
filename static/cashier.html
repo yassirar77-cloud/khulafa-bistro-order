@@ -53,6 +53,9 @@
   #pinerr { color:#f87171; font-size:14px; min-height:18px; }
   #sndwarn { background:#dc2626; color:#fff; font-weight:800; font-size:20px; text-align:center; padding:14px; cursor:pointer; }
   .onote { margin: 0 14px 10px; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; font-size: 16px; }
+  .edge header { padding-top:calc(max(env(safe-area-inset-top), 38px) + 6px); }
+  .edge main { padding-bottom:110px; }
+  .edge #branch-chip { bottom:58px !important; }
 </style>
 <link rel="manifest" href="/manifest/cashier.webmanifest">
 <meta name="theme-color" content="#16a34a">
@@ -132,7 +135,21 @@
     $('sndwarn').hidden = !(sound && waiting && (!actx || actx.state !== 'running'));
     if (waiting && Date.now() - lastAlert > 30000) { lastAlert = Date.now(); bell(1); speak(waiting + ' order belum key in', 800); }
   }
-  $('snd').onclick = () => { sound = !sound; localStorage.setItem('cashier_sound', sound ? 'on' : 'off'); paintSnd(); unlock(); if (sound) bell(2); else if (window.speechSynthesis) speechSynthesis.cancel(); };
+  // The Android app also watches for orders by itself and rings while another app is open. It must obey this button:
+  // with the sound off it is told to watch "<shop>~off", which never has an order (kds.py). It asks the page for the
+  // shop every 5 seconds; this page answers in its place (__khulafaCfg stops the app's own timer).
+  const nativeApp = window.KhulafaApp || window.AishaApp;
+  function tellApp() {
+    const b = localStorage.getItem('kb_branch') || (window.KhulafaApp ? 'bistro' : '');
+    if (b) try { nativeApp.config(sound ? b : b + '~off', localStorage.getItem('kds_pin') || ''); } catch (e) {}
+  }
+  if (nativeApp) {
+    window.__khulafaCfg = window.__aishaCfg = 1;
+    tellApp(); setInterval(tellApp, 2000);
+    const v = /Android (\d+)/.exec(navigator.userAgent);      // Android 15 draws apps under the clock and the buttons
+    if (v && (+v[1] >= 15 || /Android 10; K/.test(navigator.userAgent))) document.documentElement.classList.add('edge');
+  }
+  $('snd').onclick = () => { sound = !sound; localStorage.setItem('cashier_sound', sound ? 'on' : 'off'); paintSnd(); if (nativeApp) tellApp(); unlock(); if (sound) bell(2); else if (window.speechSynthesis) speechSynthesis.cancel(); };
   const paintSnd = () => $('snd').textContent = sound ? '🔔 Bunyi: ON' : '🔕 Bunyi: OFF';
 
   const mins = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));

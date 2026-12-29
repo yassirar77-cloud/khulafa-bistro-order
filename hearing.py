@@ -110,6 +110,27 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 28 Dec: "teh o s" was sent as a hot Teh O (Signature T41)
+    (r"\bteh\s+o\s+s\b", "teh o ais", ("oneh",)),        # no menu has a "teh o s"; a lone "s" is in some menus' words
+    (r"\btehos\b(?:\s+oneh\b)?", "teh o ais", ("tehos",)),
+    (r"\b(?:tio|at\s+o)\s+ais\b", "teh o ais", ("tio",)),                                           # Sek 6 T37 "at o ais 1"
+    (r"\bnoti\s+pelanda\b", "roti planta", ("noti", "pelanda")),                                      # Signature T54
+    (r"\bbati\s+canai\b", "roti canai", ("bati",)),                                                  # Bistro T88
+    (r"^\s*(?:(?:lagi|bagi)\s+goreng\s+)+(?=(?:satu|dua|tiga|[1-9])\b)", "maggi goreng ", ("bagi",)),   # Bistro T50
+    # from the real tables of 27 Dec
+    (r"\b(?:roti\s+)?(?:nan|naan)\s+kosong\b|\b(?:rotinan|rutinan)\b(?!\s+(?:cheese|garlic|butter))", "naan biasa", ("rotinan", "rutinan")),   # Bistro T83
+    (r"\bbahagian\s+(?:tight|taip|tahi|tai)\b", "bahagian thigh", ("tight", "taip")),                 # Bistro T40, Signature T61
+    (r"\bkopi\s+o\s+i\b", "kopi o ais", ("i",)),                                                      # Bistro T78
+    (r"\btewashima\b", "teh o ais limau", ("tewashima",)),                                            # Signature T25
+    (r"\btelur\s+kau\s+orang\s+masak\b", "telur separuh masak", ("orang",)),                         # Bistro T44
+    # from the real tables of 26 Dec (Signature T32, T38, T42, T43)
+    (r"\b(?:tattari|tatari|tattarik)\b", "teh tarik", ("tattari", "tatari")),
+    (r"\bkurma\s+manis\b", "kurang manis", ("tattari",)),
+    (r"\bperancis\b(?=\s+(?:ayam|satu|dua|garlic|double|[1-9])\b)", "naan cheese", ("perancis",)),   # "mancis ayam ..." the day before
+    (r"\bkereta\s+goreng\b", "kuey teow goreng", ("kereta",)),
+    (r"\bgoreng\s+tai\b", "goreng thai", ("tai",)),
+    (r"^\s*t\s+o\s+i\b", "teh o ais", ("i",)),
+    (r"\bsub\s+tagging\b", "sup daging", ("tagging",)),
     # from the real tables of 25 Dec: "roti nancy dua" (Bistro T44) was told "roti naan cheese tak ada dalam menu"
     (r"\broti\s+(?:nancy|nancis|naan\s+cheese)\b", "naan cheese", ("nancy", "nancis")),
     (r"\baislimat\b", "ais", ("aislimat",)),
