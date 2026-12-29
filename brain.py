@@ -1653,7 +1653,7 @@ def where_is_my_order(data, speech, order):
 
 _WANTS_MENU = re.compile(
     r"\b(?:nak|boleh|minta|mintak|bagi|bagilah|bawa|bawakan|tengok|lihat|tunjuk|ada|mana|hantar)\b(?:\s+(?:tengok|lihat|bagi|kad|buku))?\s+menu\b"
-    r"|\bmenu\s+(?:mana|ada)\b"
+    r"|\bmenu\s+(?:mana|ada|apa\s+(?:yang\s+)?ada)\b|\bmana\s+menu\b"
     r"|\b(?:provide|give|show|see|have|get|need|want|bring)\b(?:\s+(?:me|us|a|the|your|to|see)){0,3}\s+menu\b", re.I)   # "provide me a menu"
 _PROMISES_MENU = re.compile(r"\b(?:hantar|bawa|bawakan|bagi|beri|tunjuk)(?:kan)?\b.{0,20}\bmenu\b|\bmenu (?:fizikal|penuh)\b", re.I)
 _WANTS_TO_PAY = re.compile(r"\b(?:bayar|bayaran|payment|bil|bill)\b", re.I)
@@ -2025,7 +2025,7 @@ def talk_that_is_no_dish(data, speech):
     # "apa-apa sakit hati hai hai" (Bistro T40, 27 Dec) was read back as a dish we do not have
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not (
         len(hearing.words(str(u))) > 2 and set(hearing.words(str(u))) & {"sakit", "apa", "cakap", "kerja"})
-        and hearing.words(str(u)) != ["pergi"]]       # "tak mahu pergi" (Signature T54, 28 Dec)
+        and hearing.words(str(u)) != ["pergi"] and "gila" not in hearing.words(str(u))]       # "tak mahu pergi" (Signature T54, 28 Dec)
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not talk.match(str(u).strip())
                          and not (str(u).strip().lower() == "air" and re.search(r"\bair\s+apa\b", speech, re.I))]
     if str(data.get("order_note") or "").strip().lower() in {"semua", "semuanya", "satu", "itu", "ini"}:
@@ -2716,6 +2716,9 @@ def kai_is_not_kailan(data, speech, alternatives=None):
 
 def drink_we_do_not_have(data, speech):
     """"air tebu" (Sek 6 T27, 28 Dec) was taken for noise. It is a real drink; she says it is not on the menu."""
+    if " ".join(hearing.words(speech)) == "french toast" and "french toast" not in MENU and not data.get("ops"):
+        data.update(unmatched=["french toast"], intent="order", noise=[])      # Signature T29, 29 Dec
+        return data
     for drink in ("air tebu", "air kelapa"):
         word = drink.split()[1]
         if data.get("ops") or data.get("unmatched") or word not in hearing.words(speech) or any(word in k.split() for k in MENU):
@@ -2723,6 +2726,60 @@ def drink_we_do_not_have(data, speech):
         if re.fullmatch(r"(?:(?:saya|nak|mahu|order|bagi|satu|dua|tiga|ada|ais|\d+)\s+)*air\s+" + word + r"(?:\s+(?:ais|satu|dua|tiga|ada|tak|\d+))*",
                         " ".join(hearing.words(speech))):
             data.update(unmatched=[drink], intent="order", noise=[])
+    return data
+
+
+def the_naan_with_its_cheese(data, speech):
+    """"nancy mozzarella satu" (Bistro T85, 29 Dec) was written Naan Cheese, and "nan garlic cheese" (Signature T29)
+    Naan Garlic with the note "cheese": another naan, at another price. The menu has both."""
+    said = " ".join(hearing.words(speech))
+    moz = next((k for k in MENU if re.fullmatch(r"naan mozz[ae]rella cheese|naan cheese mozz[ae]rella", k)), None)
+    says_moz = re.search(r"\b(?:naan|cheese)\s+mozz?[ae]rell?a\b|\bmozz?[ae]rell?a\s+(?:cheese|naan)\b", said)
+    ops = data.get("ops") or []
+    for o in ops:
+        if o.get("op") not in ("add", "replace"):
+            continue
+        field = "with" if o.get("op") == "replace" else "item"
+        k = _key(o.get(field))
+        notes = [str(n).lower() for n in o.get("notes") or []]
+        if k == "naan cheese" and moz and says_moz and "garlic" not in said and len(re.findall(r"\bnaan\b", said)) < 2 \
+                and not any("mozz" in str(x.get("item")) for x in ops):
+            print(f"[Brain] '{speech}': '{moz}', not 'naan cheese'")
+            o[field] = moz
+            o["notes"] = [n for n in o.get("notes") or [] if not re.fullmatch(r"mozz?[ae]rell?a(?: cheese)?", str(n).lower())]
+        elif k == "naan garlic" and "cheese" in notes and "naan cheese garlic" in MENU:
+            print(f"[Brain] '{speech}': naan garlic with cheese is on the menu as 'naan cheese garlic'")
+            o[field] = "naan cheese garlic"
+            o["notes"] = [n for n in o["notes"] if str(n).lower() != "cheese"]
+    return data
+
+
+def written_is_not_missing(data):
+    """"Maggi goreng besar" (Bistro T20, 29 Dec) was written down and in the same breath said to be not on the menu.
+    A request beside a longer one that says it ("kurang", "ais kurang": Bistro T87) is written once."""
+    ops = [o for o in data.get("ops") or [] if o.get("op") in ("add", "note", "replace")]
+    for o in ops:
+        notes = o.get("notes") or []
+        if any(str(n).lower().strip() == "kurang" for n in notes) and any(re.match(r"kurang \w|\w+ kurang$", str(n).lower()) for n in notes):
+            o["notes"] = [n for n in notes if str(n).lower().strip() != "kurang"]
+    written = [set(hearing.words(str(o.get("item") or ""))) | {w for n in o.get("notes") or [] for w in hearing.words(str(n))}
+               for o in ops if o.get("op") == "add"]
+    data["unmatched"] = [u for u in data.get("unmatched") or []
+                         if not any(set(hearing.as_menu_words(hearing.words(str(u)))) <= w for w in written)]
+    return data
+
+
+_TAKES_IT_BACK = re.compile(r"\b(?:batal|batalkan|cancel|cancelkan)(?:\s+(?:sorry|lah|la|ya|ye|je|tu|itu|yang|order))*$", re.I)
+
+
+def taken_back_at_once(data, speech):
+    """"roti sardin bungkus satu oh sorry sorry batalkan sorry" (Signature T47, 29 Dec) was written down. One dish
+    named and taken back in the same sentence is not ordered."""
+    ops = data.get("ops") or []
+    if len(ops) != 1 or ops[0].get("op") != "add" or not _TAKES_IT_BACK.search(" ".join(hearing.words(speech))):
+        return data
+    print(f"[Brain] '{speech}': taken back in the same sentence, not written")
+    data.update(ops=[], unmatched=[], noise=[], intent="other")
     return data
 
 
@@ -2851,6 +2908,9 @@ def check(data, speech, alternatives, order, asked=None):
     data = amount_nobody_said(data, speech, alternatives)          # "batu jah tengok ais 2" is not "ais sikit"
     data = kai_is_not_kailan(data, speech, alternatives)           # "kai satu"
     data = drink_we_do_not_have(data, speech)                      # "air tebu"
+    data = the_naan_with_its_cheese(data, speech)                  # "nancy mozzarella", "nan garlic cheese"
+    data = written_is_not_missing(data)                            # "maggi goreng besar"
+    data = taken_back_at_once(data, speech)                        # "roti sardin satu, oh sorry batalkan"
     return no_jumbo_here(data, speech)
 
 
