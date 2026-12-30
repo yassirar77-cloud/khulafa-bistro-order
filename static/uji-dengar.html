@@ -24,6 +24,8 @@
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; overflow-wrap: anywhere; }
   .card .top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; }
   .heard { font-size: 18px; min-height: 27px; } .good { color: var(--good); } .bad { color: var(--bad); }
+  .small { padding: 6px 10px; font-size: 14px; } .dish { color: var(--gold); min-height: 24px; } .judge { margin-bottom: 0; }
+  #save { background: var(--gold); color: #111; border: 0; font-weight: 700; }
   audio { width: 100%; margin-top: 8px; }
   #hint { color: #fbbf24; }
   table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
@@ -39,21 +41,30 @@
   <button id="pinBtn">Masuk</button>
 </div>
 <main id="app" hidden>
-  <p class="muted">Ujian sahaja. Tiada pesanan dihantar ke dapur. Rakaman kekal dalam telefon ini dan hilang bila halaman ditutup. (Chrome menghantar suara kepada Google untuk ditulis, sama seperti Aisha sekarang.)</p>
+  <p class="muted">Ujian sahaja. Aisha ditanya apa yang dia akan tulis, tetapi tiada pesanan dihantar ke dapur. Ayat yang didengar masuk ke Rekod Aisha sebagai meja "CHECK". Rakaman kekal dalam telefon ini dan hilang bila halaman ditutup. (Chrome menghantar suara kepada Google untuk ditulis, sama seperti Aisha sekarang.)</p>
   <p id="tinyState" class="muted" role="status"></p>
   <button id="tinyLoad" hidden>Muat turun TinyASR</button>
 
-  <h2>1. Baca ayat ini, atau tulis ayat sendiri</h2>
-  <textarea id="truth" rows="2" aria-label="Ayat yang akan dicakap"></textarea>
-  <div class="row"><button id="prev">‹ Sebelum</button><button id="next">Seterusnya ›</button><span id="count" class="muted" style="align-self:center"></span></div>
-
-  <h2>2. Cakap</h2>
+  <h2>1. Cakap apa-apa pesanan</h2>
+  <p class="muted">Cakap macam pelanggan. Contoh: <b id="idea"></b> <button id="next" class="small">Contoh lain</button></p>
   <div class="row" id="modes"><button data-m="both">Serentak</button><button data-m="turn">Bergilir (cakap dua kali)</button></div>
   <button id="mic"></button>
   <p id="hint" role="status"></p>
+  <button id="skip" hidden>Chrome tetap tak dengar: terus ke TinyASR</button>
 
-  <div class="card"><div class="top"><span>Chrome (Aisha sekarang)</span><span id="cScore"></span></div><div class="heard" id="cHeard"></div></div>
-  <div class="card"><div class="top"><span>TinyASR</span><span id="tScore"></span></div><div class="heard" id="tHeard"></div><audio id="play" controls hidden></audio></div>
+  <div class="card"><div class="top"><span>Chrome (Aisha sekarang)</span></div><div class="heard" id="cHeard"></div>
+    <div class="dish" id="cDish"></div><div class="row judge" id="cJudge" hidden><button data-v="1">✓ Pesanan betul</button><button data-v="0">✗ Salah</button></div></div>
+  <div class="card"><div class="top"><span>TinyASR</span></div><div class="heard" id="tHeard"></div>
+    <div class="dish" id="tDish"></div><div class="row judge" id="tJudge" hidden><button data-v="1">✓ Pesanan betul</button><button data-v="0">✗ Salah</button></div>
+    <audio id="play" controls hidden></audio></div>
+
+  <div id="truthBox" hidden>
+    <h2>2. Apa yang anda cakap sebenarnya?</h2>
+    <textarea id="truth" rows="2" aria-label="Apa yang anda cakap sebenarnya"></textarea>
+    <div class="row"><button id="fill" class="small">Guna tulisan TinyASR, kemudian betulkan</button></div>
+    <p class="muted">Tekan ✓ atau ✗ di atas untuk setiap satu, kemudian simpan.</p>
+    <button id="save">Simpan</button> <button id="drop">Jangan kira</button>
+  </div>
 
   <h2>3. Keputusan setakat ini</h2>
   <table><thead><tr><th></th><th>Chrome</th><th>TinyASR</th></tr></thead><tbody id="sum"></tbody></table>
@@ -83,7 +94,7 @@ const Score = (() => {
   function total(log, key) {
     const r = log.filter(x => x[key] !== null);
     const all = r.reduce((n, x) => n + words(x.said).length, 0);
-    return {n: r.length, exact: r.filter(x => wrong(x.said, x[key]) === 0).length,
+    return {n: r.length, right: r.filter(x => x[key + 'Ok']).length, exact: r.filter(x => wrong(x.said, x[key]) === 0).length,
             pct: all ? Math.round(100 * r.reduce((n, x) => n + wrong(x.said, x[key]), 0) / all) : null};
   }
   return {words, wrong, total};
@@ -98,10 +109,10 @@ const Score = (() => {
     'nak briyani kambing satu, milo ais satu', 'sirap bandung satu less sugar', 'one roti canai and two teh tarik please',
     'mee goreng mamak satu, tambah telur', 'cancel teh tarik, tukar kopi ais', 'murtabak ayam satu bungkus', 'itu saja, hantar pesanan'];
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const KEY = 'uji_dengar_v1';
+  const KEY = 'uji_dengar_v2';
   const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
-  let log = stored(KEY, []), mode = stored(KEY + '_mode', 'both'), at = 0, busy = false, stop = null;
-  let tiny = null, tinyReady = false, step = 1, first = null, playUrl = null;
+  let log = stored(KEY, []), mode = stored(KEY + '_mode', 'both'), at = 0, busy = false, live = false, stop = null, now = null, missed = 0;
+  let tiny = null, tinyReady = false, step = 1, playUrl = null;
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) {} };
 
   // ── PIN (the same staff PIN as /rekod) ──
@@ -125,6 +136,7 @@ const Score = (() => {
     catch (e) { $('tinyState').textContent = 'TinyASR belum dipasang. Buat masa ini hanya Chrome diuji.'; return; }
     $('tinyState').textContent = 'TinyASR perlu dimuat turun sekali (kira-kira 35 MB). Guna WiFi.';
     $('tinyLoad').hidden = false;
+    if (await tiny.cached()) $('tinyLoad').click();          // already on this phone: no need to ask
   }
   $('tinyLoad').onclick = async () => {
     $('tinyLoad').disabled = true;
@@ -135,13 +147,19 @@ const Score = (() => {
   };
 
   // ── ears ──
-  function chromeEar() {                       // → {text, error}; stops by itself when the speaker stops
-    let rec, text = '', error = '';
+  const listening = () => { live = true; buttons(); };         // only now can the speaker start; earlier words are lost
+  function chromeEar() {                       // → {text, alts, error}; stops by itself when the speaker stops
+    let rec, text = '', alts = [], error = '';
     const done = new Promise(ok => {
-      rec = new SR(); rec.lang = 'ms-MY'; rec.interimResults = true; rec.maxAlternatives = 1;     // as Aisha listens
-      rec.onresult = e => { text = [...e.results].map(r => r[0].transcript).join(' ').trim(); $('cHeard').textContent = text; };
+      rec = new SR(); rec.lang = 'ms-MY'; rec.interimResults = true; rec.maxAlternatives = 3;     // as Aisha listens
+      rec.onstart = listening;
+      rec.onresult = e => {
+        const r = e.results[e.results.length - 1];
+        text = [...e.results].map(x => x[0].transcript).join(' ').trim(); $('cHeard').textContent = text;
+        alts = [...r].map(x => ({text: x.transcript.trim(), confidence: x.confidence}));
+      };
       rec.onerror = e => { error = e.error; };
-      rec.onend = () => ok({text, error});
+      rec.onend = () => ok({text, alts, error});
       rec.start();
     });
     return {done, stop: () => { try { rec.stop(); } catch (e) {} }};
@@ -166,6 +184,15 @@ const Score = (() => {
     mr.start();
     return {done, stop: () => { if (mr.state !== 'inactive') mr.stop(); }};
   }
+  // what Aisha would write for it. Table CHECK, an empty order, and never sent to the kitchen
+  async function aisha(text, alts) {
+    try {
+      const r = await fetch('/api/voice/chat', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({branch: window.BRANCH, table_number: 'CHECK', message: text, alternatives: alts || [], order: [], state: {}})});
+      const d = await r.json();
+      return (d.order || []).map(i => `${i.qty || 1} × ${i.name}` + ((i.modifiers || []).length ? ` (${i.modifiers.join(', ')})` : '')).join(', ') || '(tiada pesanan)';
+    } catch (e) { return '(tak dapat tanya Aisha)'; }
+  }
   async function tinyHear(r) {
     if (playUrl) URL.revokeObjectURL(playUrl);
     $('play').src = playUrl = URL.createObjectURL(r.blob); $('play').hidden = false;
@@ -178,79 +205,107 @@ const Score = (() => {
 
   // ── one sentence ──
   const hint = t => { $('hint').textContent = t || ''; };
-  function score(el, said, heard) {
-    const w = heard === null ? null : Score.wrong(said, heard);
-    el.textContent = w === null ? '' : w === 0 ? 'Tepat' : w + ' perkataan salah';
-    el.className = w === 0 ? 'good' : 'bad';
-  }
-  function save(said, chrome, tinyText) {
-    score($('cScore'), said, chrome); score($('tScore'), said, tinyText);
-    if (chrome === null && tinyText === null) return;
-    log.push({said, chrome, tiny: tinyText, mode, at: new Date().toISOString()}); keep(); draw();
-  }
-  function clearHeard() {
-    ['cHeard', 'tHeard', 'cScore', 'tScore'].forEach(i => { $(i).textContent = ''; }); $('play').hidden = true;
-  }
-  const CLASH = 'Telefon ini tak boleh bagi mikrofon kepada dua-dua serentak. Ayat ini tidak dikira. Pilih "Bergilir".';
-  const MIC = {'not-allowed': 'Mikrofon tidak dibenarkan. Benarkan mikrofon dalam tetapan Chrome.', 'network': 'Chrome perlukan internet untuk mendengar.'};
+  const CLASH = 'Telefon ini tak boleh bagi mikrofon kepada dua-dua serentak. Tidak dikira. Pilih "Bergilir".';
+  const MIC = {'not-allowed': 'Mikrofon tidak dibenarkan. Benarkan mikrofon dalam tetapan Chrome.', 'network': 'Chrome perlukan internet untuk mendengar.',
+               'audio-capture': 'Chrome tak dapat guna mikrofon. Tutup app lain yang guna mikrofon.'};
   const troubled = e => e && e !== 'no-speech' && e !== 'aborted';
+  const SIDES = [['c', 'chrome'], ['t', 'tiny']];
 
-  async function together(said) {
+  function clearHeard() {
+    ['cHeard', 'tHeard', 'cDish', 'tDish'].forEach(i => { $(i).textContent = ''; });
+    ['play', 'cJudge', 'tJudge', 'truthBox', 'skip'].forEach(i => { $(i).hidden = true; });
+    $('truth').value = '';
+  }
+  // null = that engine did not take part
+  async function heard(chrome, alts, tinyText) {
+    now = {said: '', chrome, tiny: tinyText, mode}; step = 1; missed = 0;
+    if (chrome === null && tinyText === null) { now = null; return hint('TinyASR belum sedia. Muat turun dahulu.'); }
+    $('truthBox').hidden = false;
+    await Promise.all(SIDES.map(async ([k, key]) => {
+      if (now[key] === null) return;
+      $(k + 'Dish').textContent = 'Aisha tulis: …';
+      now[key + 'Dish'] = now[key] ? await aisha(now[key], key === 'chrome' ? alts : []) : '(tiada pesanan)';
+      $(k + 'Dish').textContent = 'Aisha tulis: ' + now[key + 'Dish'];
+      $(k + 'Judge').hidden = false; judge(k, key, undefined);
+    }));
+  }
+  function judge(k, key, v) {
+    now[key + 'Ok'] = v;
+    $(k + 'Judge').querySelectorAll('button').forEach(b => { const on = v !== undefined && +b.dataset.v === +v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  SIDES.forEach(([k, key]) => $(k + 'Judge').querySelectorAll('button').forEach(b => { b.onclick = () => { if (now) judge(k, key, b.dataset.v === '1'); }; }));
+  $('fill').onclick = () => { if (now) $('truth').value = now.tiny || now.chrome || ''; $('truth').focus(); };
+  $('save').onclick = () => {
+    if (!now) return;
+    now.said = $('truth').value.trim();
+    if (!Score.words(now.said).length) { hint('Tulis dahulu apa yang anda cakap.'); return $('truth').focus(); }
+    if (SIDES.some(([, key]) => now[key] !== null && now[key + 'Ok'] === undefined)) return hint('Tekan ✓ atau ✗ untuk setiap satu dahulu.');
+    log.push({...now, at: new Date().toISOString()}); keep(); draw(); idea(at + 1); hint('Disimpan. Cakap pesanan seterusnya.');
+  };
+  $('drop').onclick = () => restart();
+
+  let first = null;
+  async function together() {
     const r = await recorder(); stop = r.stop;
-    let c = {text: '', error: ''};
-    if (SR) { const ear = chromeEar(); stop = () => { ear.stop(); r.stop(); }; c = await ear.done; r.stop(); }
+    let c = {text: '', alts: [], error: ''};
+    if (SR) { const ear = chromeEar(); stop = () => { ear.stop(); r.stop(); }; c = await ear.done; r.stop(); } else listening();
     const a = await r.done;
     if (troubled(c.error)) return hint(MIC[c.error] || 'Chrome gagal: ' + c.error);
     if (SR && (!c.text || a.peak < 0.01)) return hint(c.text || a.peak >= 0.01 ? CLASH : 'Tak dengar apa-apa. Cuba lagi.');
-    save(said, SR ? c.text : null, await tinyHear(a));
+    await heard(SR ? c.text : null, c.alts, await tinyHear(a));
   }
-  async function inTurn(said) {
+  async function inTurn() {
     if (step === 1 && SR) {
       const ear = chromeEar(); stop = ear.stop;
       const c = await ear.done;
       if (troubled(c.error)) return hint(MIC[c.error] || 'Chrome gagal: ' + c.error);
-      first = {said, text: c.text}; $('cHeard').textContent = c.text || '(tiada apa-apa)';
-      step = 2; return hint('Sekarang cakap ayat yang sama sekali lagi, untuk TinyASR.');
+      if (!c.text) {                           // never counted by itself: it may be the timing, not Chrome's hearing
+        missed++; $('skip').hidden = missed < 2;
+        return hint('Chrome tak dengar apa-apa. Tidak dikira. Tekan, tunggu "Cakap sekarang", kemudian cakap.');
+      }
+      first = c; step = 2; return hint('Sekarang cakap ayat yang sama sekali lagi, untuk TinyASR.');
     }
-    const r = await recorder(); stop = r.stop;
+    const r = await recorder(); stop = r.stop; listening();
     const a = await r.done;
     if (a.peak < 0.01) return hint('Rakaman senyap. Cuba lagi.');
-    const t = await tinyHear(a), f = first;
-    step = 1; first = null;
-    save(f ? f.said : said, f ? f.text : null, t);
+    const c = first, t = await tinyHear(a);
+    first = null;
+    await heard(c ? c.text : null, c ? c.alts : [], t);
   }
+  $('skip').onclick = () => { first = {text: '', alts: []}; step = 2; missed = 0; $('skip').hidden = true; hint('Dikira sebagai Chrome tak dengar. Sekarang cakap untuk TinyASR.'); buttons(); };
   $('mic').onclick = async () => {
     if (busy) { if (stop) stop(); return; }
-    const said = $('truth').value.trim();
-    if (!Score.words(said).length) return hint('Tulis dahulu ayat yang akan dicakap.');
-    busy = true; hint(''); if (step === 1) clearHeard(); buttons();
-    try { await (mode === 'both' ? together(said) : inTurn(said)); }
+    busy = true; live = false; hint(''); $('skip').hidden = true;
+    if (step === 1) { now = null; clearHeard(); }
+    buttons();
+    try { await (mode === 'both' ? together() : inTurn()); }
     catch (e) { hint(e.name === 'NotAllowedError' ? MIC['not-allowed'] : 'Gagal: ' + e.message); if (stop) stop(); }
-    busy = false; stop = null; buttons();
+    busy = live = false; stop = null; buttons();
   };
 
   // ── screen ──
   function buttons() {
-    $('mic').classList.toggle('rec', busy);
-    $('mic').textContent = busy ? '■ Mendengar… tekan bila habis' : mode === 'both' ? '🎤 Tekan dan cakap'
+    $('mic').classList.toggle('rec', live);
+    $('mic').textContent = busy ? (live ? '■ Cakap sekarang… tekan bila habis' : 'Tunggu…') : mode === 'both' ? '🎤 Tekan dan cakap'
       : step === 1 && SR ? '🎤 Kali 1: untuk Chrome' : '🎤 Kali 2: untuk TinyASR';
     document.querySelectorAll('#modes button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); b.disabled = busy; });
-    ['prev', 'next', 'truth', 'undo', 'clear'].forEach(i => { $(i).disabled = busy; });
+    ['next', 'undo', 'clear', 'save', 'drop', 'skip'].forEach(i => { $(i).disabled = busy; });
   }
-  const restart = () => { step = 1; first = null; hint(''); clearHeard(); buttons(); };
-  function show(n) { at = (n + SAY.length) % SAY.length; $('truth').value = SAY[at]; $('count').textContent = `${at + 1} / ${SAY.length}`; restart(); }
-  $('prev').onclick = () => show(at - 1); $('next').onclick = () => show(at + 1);
-  $('truth').oninput = () => { if (step === 2) restart(); };
+  const restart = () => { step = 1; first = now = null; missed = 0; hint(''); clearHeard(); buttons(); };
+  function idea(n) { at = n % SAY.length; $('idea').textContent = `"${SAY[at]}"`; restart(); }
+  $('next').onclick = () => { at = (at + 1) % SAY.length; $('idea').textContent = `"${SAY[at]}"`; };
   document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => { mode = b.dataset.m; try { localStorage.setItem(KEY + '_mode', JSON.stringify(mode)); } catch (e) {} restart(); }; });
 
-  const ROWS = [['Ayat diuji', t => t.n], ['Ayat tepat', t => t.n ? `${t.exact} / ${t.n}` : '-'], ['Perkataan salah', t => t.pct === null ? '-' : t.pct + '%']];
+  const ROWS = [['Ayat diuji', t => t.n], ['Pesanan betul', t => t.n ? `${t.right} / ${t.n}` : '-'], ['Ayat tepat', t => t.n ? `${t.exact} / ${t.n}` : '-'], ['Perkataan salah', t => t.pct === null ? '-' : t.pct + '%']];
+  const side = (x, key) => x[key] === null ? '(tidak diuji)' : `${x[key] || '(tiada apa-apa)'} → ${x[key + 'Dish']} ${x[key + 'Ok'] ? '✓' : '✗'}`;
+  const lines = x => [['Cakap', x.said], ['Chrome', side(x, 'chrome')], ['TinyASR', side(x, 'tiny')]];
   function draw() {
     const c = Score.total(log, 'chrome'), t = Score.total(log, 'tiny');
     $('sum').innerHTML = ROWS.map(([n, f]) => `<tr><td>${n}</td><td>${f(c)}</td><td>${f(t)}</td></tr>`).join('');
     $('log').replaceChildren(...[...log].reverse().map(x => {
       const d = document.createElement('div'); d.className = 'card';
-      [['Cakap', x.said], ['Chrome', x.chrome], ['TinyASR', x.tiny]].forEach(([n, v]) => {
-        const p = document.createElement('p'); p.textContent = `${n}: ${v === null ? '(tidak diuji)' : v || '(tiada apa-apa)'}`; d.append(p);
+      lines(x).forEach(([n, v]) => {
+        const p = document.createElement('p'); p.textContent = `${n}: ${v}`; d.append(p);
       });
       return d;
     }));
@@ -261,13 +316,13 @@ const Score = (() => {
   $('copy').onclick = async () => {
     const c = Score.total(log, 'chrome'), t = Score.total(log, 'tiny');
     const text = ROWS.map(([n, f]) => `${n}: Chrome ${f(c)}, TinyASR ${f(t)}`).join('\n') + '\n\n' +
-      log.map(x => `Cakap: ${x.said}\nChrome: ${x.chrome ?? '(tidak diuji)'}\nTinyASR: ${x.tiny ?? '(tidak diuji)'}`).join('\n\n');
+      log.map(x => lines(x).map(l => l.join(': ')).join('\n')).join('\n\n');
     try { await navigator.clipboard.writeText(text); hint('Keputusan disalin.'); } catch (e) { hint('Tak dapat salin.'); }
   };
 
   if (!SR) hint('Browser ini tiada pendengaran Chrome. Buka dengan Chrome untuk membandingkan.');
   const note = $('hint').textContent;
-  show(0); hint(note); draw(); findTiny(); enter();
+  idea(0); hint(note); draw(); findTiny(); enter();
 })();
 </script>
 </body>

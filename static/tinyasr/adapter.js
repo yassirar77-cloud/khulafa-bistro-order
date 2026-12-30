@@ -16,6 +16,7 @@ async function get(url) {
   if (!r.ok) throw new Error(`${url.split('/').pop()}: ${r.status}`);
   return r.arrayBuffer();
 }
+export const cached = async () => { try { return !!(await (await caches.open(STORE)).match(MODEL)); } catch (e) { return false; } };
 async function model(onProgress) {
   const store = await caches.open(STORE).catch(() => null), had = store && await store.match(MODEL);
   if (had) return had.arrayBuffer();
