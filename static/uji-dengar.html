@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<script src="/static/branch.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Uji Dengar</title>
+<style>
+  :root { --bg:#12161b; --surface:#1b2027; --line:#2b323c; --text:#eef1f5; --muted:#9aa4b2; --gold:#D4A843; --good:#4ade80; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0 auto; max-width: 640px; padding: 18px 16px 90px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 20px; color: var(--gold); margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 26px 0 8px; }
+  p { margin: 6px 0; } .muted { color: var(--muted); font-size: 14px; }
+  button, input, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; }
+  button { cursor: pointer; } button:disabled { opacity: .45; } button.on { border-color: var(--gold); color: var(--gold); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  textarea { width: 100%; font-size: 20px; resize: vertical; }
+  #mic { width: 100%; font-size: 19px; font-weight: 700; background: var(--gold); color: #111; border: 0; padding: 17px; }
+  #mic.rec { background: #dc2626; color: #fff; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; overflow-wrap: anywhere; }
+  .card .top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; }
+  .heard { font-size: 18px; min-height: 27px; } .good { color: var(--good); } .bad { color: var(--bad); }
+  audio { width: 100%; margin-top: 8px; }
+  #hint { color: #fbbf24; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  #pinBox { display: grid; gap: 10px; max-width: 280px; margin: 40px auto; }
+</style>
+</head>
+<body>
+<h1>Uji Dengar: Chrome lawan TinyASR</h1>
+<div id="pinBox" hidden>
+  <label for="pin">PIN staf</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+  <span id="pinErr" class="bad" role="alert"></span>
+  <button id="pinBtn">Masuk</button>
+</div>
+<main id="app" hidden>
+  <p class="muted">Ujian sahaja. Tiada pesanan dihantar ke dapur. Rakaman kekal dalam telefon ini dan hilang bila halaman ditutup. (Chrome menghantar suara kepada Google untuk ditulis, sama seperti Aisha sekarang.)</p>
+  <p id="tinyState" class="muted" role="status"></p>
+  <button id="tinyLoad" hidden>Muat turun TinyASR</button>
+
+  <h2>1. Baca ayat ini, atau tulis ayat sendiri</h2>
+  <textarea id="truth" rows="2" aria-label="Ayat yang akan dicakap"></textarea>
+  <div class="row"><button id="prev">‹ Sebelum</button><button id="next">Seterusnya ›</button><span id="count" class="muted" style="align-self:center"></span></div>
+
+  <h2>2. Cakap</h2>
+  <div class="row" id="modes"><button data-m="both">Serentak</button><button data-m="turn">Bergilir (cakap dua kali)</button></div>
+  <button id="mic"></button>
+  <p id="hint" role="status"></p>
+
+  <div class="card"><div class="top"><span>Chrome (Aisha sekarang)</span><span id="cScore"></span></div><div class="heard" id="cHeard"></div></div>
+  <div class="card"><div class="top"><span>TinyASR</span><span id="tScore"></span></div><div class="heard" id="tHeard"></div><audio id="play" controls hidden></audio></div>
+
+  <h2>3. Keputusan setakat ini</h2>
+  <table><thead><tr><th></th><th>Chrome</th><th>TinyASR</th></tr></thead><tbody id="sum"></tbody></table>
+  <div class="row"><button id="copy">Salin keputusan</button><button id="undo">Buang yang terakhir</button><button id="clear">Mula semula</button></div>
+  <div id="log"></div>
+</main>
+
+<script>
+/* Pure scoring, kept apart so it can be tested. */
+const Score = (() => {
+  const NUM = {0:'kosong',1:'satu',2:'dua',3:'tiga',4:'empat',5:'lima',6:'enam',7:'tujuh',8:'lapan',9:'sembilan',10:'sepuluh'};
+  // "2" and "dua" are the same thing heard; so are "Teh-O" and "teh o"
+  const words = s => String(s || '').toLowerCase().replace(/['’]/g, '').replace(/(\d+)/g, ' $1 ').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim().split(' ').filter(Boolean).map(w => NUM[w] || w);
+  // how many words are wrong, missing or extra
+  function wrong(said, heard) {
+    const a = words(said), b = words(heard);
+    let row = b.map((_, j) => j + 1); row.unshift(0);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(row[j] + 1, cur[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = cur;
+    }
+    return row[b.length];
+  }
+  // only sentences that engine really took part in are counted (null = did not take part)
+  function total(log, key) {
+    const r = log.filter(x => x[key] !== null);
+    const all = r.reduce((n, x) => n + words(x.said).length, 0);
+    return {n: r.length, exact: r.filter(x => wrong(x.said, x[key]) === 0).length,
+            pct: all ? Math.round(100 * r.reduce((n, x) => n + wrong(x.said, x[key]), 0) / all) : null};
+  }
+  return {words, wrong, total};
+})();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const SAY = ['teh o ais satu', 'roti canai dua, teh tarik satu', 'nasi goreng kampung satu, telur mata asing',
+    'maggi goreng dua, satu tak nak pedas', 'kuey teow goreng ayam satu', 'naan cheese dua dengan ayam tandoori satu',
+    'teh o ais limau tiga, kurang manis', 'tosai masala satu dan kopi o panas', 'roti telur bawang dua, kuah asing',
+    'nak briyani kambing satu, milo ais satu', 'sirap bandung satu less sugar', 'one roti canai and two teh tarik please',
+    'mee goreng mamak satu, tambah telur', 'cancel teh tarik, tukar kopi ais', 'murtabak ayam satu bungkus', 'itu saja, hantar pesanan'];
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const KEY = 'uji_dengar_v1';
+  const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  let log = stored(KEY, []), mode = stored(KEY + '_mode', 'both'), at = 0, busy = false, stop = null;
+  let tiny = null, tinyReady = false, step = 1, first = null, playUrl = null;
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) {} };
+
+  // ── PIN (the same staff PIN as /rekod) ──
+  let pin = ''; try { pin = localStorage.getItem('kds_pin') || ''; } catch (e) {}
+  async function enter() {
+    let res;
+    try {
+      res = await fetch('/api/voice/order-logs?limit=1&branch=' + encodeURIComponent(window.BRANCH), {headers: pin ? {'X-KDS-PIN': pin} : {}});
+    } catch (e) { res = null; }
+    if (res && res.ok) { $('pinBox').hidden = true; $('app').hidden = false; return; }
+    $('pinBox').hidden = false; $('app').hidden = true;
+    $('pinErr').textContent = !res || res.status !== 401 ? 'Tak dapat hubungi server. Cuba lagi.' : pin ? 'PIN salah' : '';
+    $('pin').focus();
+  }
+  $('pinBtn').onclick = () => { pin = $('pin').value.trim(); try { localStorage.setItem('kds_pin', pin); } catch (e) {} $('pin').value = ''; enter(); };
+  $('pin').onkeydown = e => { if (e.key === 'Enter') $('pinBtn').click(); };
+
+  // ── TinyASR: /static/tinyasr/adapter.js exports load(onProgress) and transcribe(Float32Array, 16 kHz, mono) ──
+  async function findTiny() {
+    try { tiny = await import('/static/tinyasr/adapter.js'); }
+    catch (e) { $('tinyState').textContent = 'TinyASR belum dipasang. Buat masa ini hanya Chrome diuji.'; return; }
+    $('tinyState').textContent = 'TinyASR perlu dimuat turun sekali (kira-kira 34 MB). Guna WiFi.';
+    $('tinyLoad').hidden = false;
+  }
+  $('tinyLoad').onclick = async () => {
+    $('tinyLoad').disabled = true;
+    try {
+      await tiny.load(p => { $('tinyState').textContent = `Memuat turun TinyASR… ${Math.round(p * 100)}%`; });
+      tinyReady = true; $('tinyLoad').hidden = true; $('tinyState').textContent = 'TinyASR sedia.';
+    } catch (e) { $('tinyState').textContent = 'TinyASR gagal dimuat: ' + e.message; $('tinyLoad').disabled = false; }
+  };
+
+  // ── ears ──
+  function chromeEar() {                       // → {text, error}; stops by itself when the speaker stops
+    let rec, text = '', error = '';
+    const done = new Promise(ok => {
+      rec = new SR(); rec.lang = 'ms-MY'; rec.interimResults = true; rec.maxAlternatives = 1;     // as Aisha listens
+      rec.onresult = e => { text = [...e.results].map(r => r[0].transcript).join(' ').trim(); $('cHeard').textContent = text; };
+      rec.onerror = e => { error = e.error; };
+      rec.onend = () => ok({text, error});
+      rec.start();
+    });
+    return {done, stop: () => { try { rec.stop(); } catch (e) {} }};
+  }
+  async function recorder() {                  // → {pcm (16 kHz mono), peak, blob}
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+    const mr = new MediaRecorder(stream), parts = [];
+    mr.ondataavailable = e => parts.push(e.data);
+    const done = new Promise((ok, no) => {
+      mr.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        try {
+          const blob = new Blob(parts, {type: mr.mimeType});
+          const ctx = new OfflineAudioContext(1, 1, 16000);          // decoding here also resamples to 16 kHz
+          const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+          const pcm = new Float32Array(buf.length);
+          for (let c = 0; c < buf.numberOfChannels; c++) buf.getChannelData(c).forEach((v, i) => { pcm[i] += v / buf.numberOfChannels; });
+          ok({pcm, blob, peak: pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0)});
+        } catch (e) { no(e); }
+      };
+    });
+    mr.start();
+    return {done, stop: () => { if (mr.state !== 'inactive') mr.stop(); }};
+  }
+  async function tinyHear(r) {
+    if (playUrl) URL.revokeObjectURL(playUrl);
+    $('play').src = playUrl = URL.createObjectURL(r.blob); $('play').hidden = false;
+    if (!tinyReady) { $('tHeard').textContent = '(TinyASR belum sedia)'; return null; }
+    $('tHeard').textContent = '…';
+    const text = String(await tiny.transcribe(r.pcm) || '').trim();
+    $('tHeard').textContent = text || '(tiada apa-apa)';
+    return text;
+  }
+
+  // ── one sentence ──
+  const hint = t => { $('hint').textContent = t || ''; };
+  function score(el, said, heard) {
+    const w = heard === null ? null : Score.wrong(said, heard);
+    el.textContent = w === null ? '' : w === 0 ? 'Tepat' : w + ' perkataan salah';
+    el.className = w === 0 ? 'good' : 'bad';
+  }
+  function save(said, chrome, tinyText) {
+    score($('cScore'), said, chrome); score($('tScore'), said, tinyText);
+    if (chrome === null && tinyText === null) return;
+    log.push({said, chrome, tiny: tinyText, mode, at: new Date().toISOString()}); keep(); draw();
+  }
+  function clearHeard() {
+    ['cHeard', 'tHeard', 'cScore', 'tScore'].forEach(i => { $(i).textContent = ''; }); $('play').hidden = true;
+  }
+  const CLASH = 'Telefon ini tak boleh bagi mikrofon kepada dua-dua serentak. Ayat ini tidak dikira. Pilih "Bergilir".';
+  const MIC = {'not-allowed': 'Mikrofon tidak dibenarkan. Benarkan mikrofon dalam tetapan Chrome.', 'network': 'Chrome perlukan internet untuk mendengar.'};
+  const troubled = e => e && e !== 'no-speech' && e !== 'aborted';
+
+  async function together(said) {
+    const r = await recorder(); stop = r.stop;
+    let c = {text: '', error: ''};
+    if (SR) { const ear = chromeEar(); stop = () => { ear.stop(); r.stop(); }; c = await ear.done; r.stop(); }
+    const a = await r.done;
+    if (troubled(c.error)) return hint(MIC[c.error] || 'Chrome gagal: ' + c.error);
+    if (SR && (!c.text || a.peak < 0.01)) return hint(c.text || a.peak >= 0.01 ? CLASH : 'Tak dengar apa-apa. Cuba lagi.');
+    save(said, SR ? c.text : null, await tinyHear(a));
+  }
+  async function inTurn(said) {
+    if (step === 1 && SR) {
+      const ear = chromeEar(); stop = ear.stop;
+      const c = await ear.done;
+      if (troubled(c.error)) return hint(MIC[c.error] || 'Chrome gagal: ' + c.error);
+      first = {said, text: c.text}; $('cHeard').textContent = c.text || '(tiada apa-apa)';
+      step = 2; return hint('Sekarang cakap ayat yang sama sekali lagi, untuk TinyASR.');
+    }
+    const r = await recorder(); stop = r.stop;
+    const a = await r.done;
+    if (a.peak < 0.01) return hint('Rakaman senyap. Cuba lagi.');
+    const t = await tinyHear(a), f = first;
+    step = 1; first = null;
+    save(f ? f.said : said, f ? f.text : null, t);
+  }
+  $('mic').onclick = async () => {
+    if (busy) { if (stop) stop(); return; }
+    const said = $('truth').value.trim();
+    if (!Score.words(said).length) return hint('Tulis dahulu ayat yang akan dicakap.');
+    busy = true; hint(''); if (step === 1) clearHeard(); buttons();
+    try { await (mode === 'both' ? together(said) : inTurn(said)); }
+    catch (e) { hint(e.name === 'NotAllowedError' ? MIC['not-allowed'] : 'Gagal: ' + e.message); if (stop) stop(); }
+    busy = false; stop = null; buttons();
+  };
+
+  // ── screen ──
+  function buttons() {
+    $('mic').classList.toggle('rec', busy);
+    $('mic').textContent = busy ? '■ Mendengar… tekan bila habis' : mode === 'both' ? '🎤 Tekan dan cakap'
+      : step === 1 && SR ? '🎤 Kali 1: untuk Chrome' : '🎤 Kali 2: untuk TinyASR';
+    document.querySelectorAll('#modes button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-pressed', b.dataset.m === mode); b.disabled = busy; });
+    ['prev', 'next', 'truth', 'undo', 'clear'].forEach(i => { $(i).disabled = busy; });
+  }
+  const restart = () => { step = 1; first = null; hint(''); clearHeard(); buttons(); };
+  function show(n) { at = (n + SAY.length) % SAY.length; $('truth').value = SAY[at]; $('count').textContent = `${at + 1} / ${SAY.length}`; restart(); }
+  $('prev').onclick = () => show(at - 1); $('next').onclick = () => show(at + 1);
+  $('truth').oninput = () => { if (step === 2) restart(); };
+  document.querySelectorAll('#modes button').forEach(b => { b.onclick = () => { mode = b.dataset.m; try { localStorage.setItem(KEY + '_mode', JSON.stringify(mode)); } catch (e) {} restart(); }; });
+
+  const ROWS = [['Ayat diuji', t => t.n], ['Ayat tepat', t => t.n ? `${t.exact} / ${t.n}` : '-'], ['Perkataan salah', t => t.pct === null ? '-' : t.pct + '%']];
+  function draw() {
+    const c = Score.total(log, 'chrome'), t = Score.total(log, 'tiny');
+    $('sum').innerHTML = ROWS.map(([n, f]) => `<tr><td>${n}</td><td>${f(c)}</td><td>${f(t)}</td></tr>`).join('');
+    $('log').replaceChildren(...[...log].reverse().map(x => {
+      const d = document.createElement('div'); d.className = 'card';
+      [['Cakap', x.said], ['Chrome', x.chrome], ['TinyASR', x.tiny]].forEach(([n, v]) => {
+        const p = document.createElement('p'); p.textContent = `${n}: ${v === null ? '(tidak diuji)' : v || '(tiada apa-apa)'}`; d.append(p);
+      });
+      return d;
+    }));
+    $('undo').hidden = $('clear').hidden = $('copy').hidden = !log.length;
+  }
+  $('undo').onclick = () => { log.pop(); keep(); draw(); };
+  $('clear').onclick = () => { if (confirm('Buang semua keputusan?')) { log = []; keep(); draw(); } };
+  $('copy').onclick = async () => {
+    const c = Score.total(log, 'chrome'), t = Score.total(log, 'tiny');
+    const text = ROWS.map(([n, f]) => `${n}: Chrome ${f(c)}, TinyASR ${f(t)}`).join('\n') + '\n\n' +
+      log.map(x => `Cakap: ${x.said}\nChrome: ${x.chrome ?? '(tidak diuji)'}\nTinyASR: ${x.tiny ?? '(tidak diuji)'}`).join('\n\n');
+    try { await navigator.clipboard.writeText(text); hint('Keputusan disalin.'); } catch (e) { hint('Tak dapat salin.'); }
+  };
+
+  if (!SR) hint('Browser ini tiada pendengaran Chrome. Buka dengan Chrome untuk membandingkan.');
+  const note = $('hint').textContent;
+  show(0); hint(note); draw(); findTiny(); enter();
+})();
+</script>
+</body>
+</html>
