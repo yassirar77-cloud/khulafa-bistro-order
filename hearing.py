@@ -131,6 +131,22 @@ _PHRASES = [
     (r"\bnoti\s+pelanda\b", "roti planta", ("noti", "pelanda")),                                      # Signature T54
     (r"\bbati\s+canai\b", "roti canai", ("bati",)),                                                  # Bistro T88
     (r"^\s*(?:(?:lagi|bagi)\s+goreng\s+)+(?=(?:satu|dua|tiga|[1-9])\b)", "maggi goreng ", ("bagi",)),   # Bistro T50
+    # the owner's own test of 30 Dec: "roti naan cheese mozzarella" written "Rotinan cheese Mozirella"
+    (r"\b(?!mozzerella\b)mo[zs]{1,2}[aeiou]?r{1,2}[ei]l{1,2}a\b", "mozzarella", ()),
+    (r"\b(?:roti\s+(?:nan|naan)|rotinan|rutinan|rotinaan)\s+(?=(?:cheese|cis|garlic|butter|mozz[ae]rella|kaya|nutella|keema|mumtaj|tajmahal|biasa)\b)",
+     "naan ", ("rotinan", "rutinan")),
+    # the owner's own 20 orders of 30 Dec: Chrome heard these nearly right and Aisha did not know the spelling
+    (r"\b(?:beriyani|beriani|briani|biryani|biriani|beryani|briyany)\b|\bberani(?=\s+(?:kambing|ayam|daging|ikan|kosong|sayur|telur|lamb|set)\b)",
+     "briyani", ("beriyani", "biryani", "berani")),
+    (r"\bmie?\s+(?=(?:goreng|goring|sup|rebus|bandung|kari|hailam|tomyam|l[ae][dtk]\s?na)\b)", "mee ", ("mi", "mie")),
+    (r"\b(?:la[dtk]\s?na|ladnah|laknat)\b", "ladna", ("lakna", "latna")),
+    (r"\b(mee|kuey\s+teow|nasi)\s+ladna\s+goreng\b", r"\1 goreng ladna", ()),                          # said back to front
+    (r"\btelur\s+(?:super\s?masak|separuh?masak|separuk\s+masak)\b", "telur separuh masak", ("super",)),
+    (r"\b(?:extra|ekstra|estra)\s+(?:jus|juice|joss)\s+(?:anggo|anggur|angur|anggu)\b", "extra joss angur", ("anggo",)),
+    (r"\bteh\s+(?:tartarin|tartari|tartarik|tatarin|tarin)\b", "teh tarik", ("tartarin", "tartari", "tarin")),
+    (r"\bipis\b", "nipis", ("ipis",)),
+    (r"\bnipis\s+kau\b(?!\s+(?:ada|nak|punya|orang))", "nipis kaw", ("kau",)),
+    (r"\bsirap\s+nipis\b(?!\s+(?:ais|ice|panas|suam))", "sirap ais nipis", ()),                             # the owner: it is the cold one
     # from the real tables of 27 Dec
     (r"\b(?:roti\s+)?(?:nan|naan)\s+kosong\b|\b(?:rotinan|rutinan)\b(?!\s+(?:cheese|garlic|butter))", "naan biasa", ("rotinan", "rutinan")),   # Bistro T83
     (r"\bbahagian\s+(?:tight|taip|tahi|tai)\b", "bahagian thigh", ("tight", "taip")),                 # Bistro T40, Signature T61
@@ -235,8 +251,26 @@ def fix(speech):
     text = str(speech or "")
     for pattern, to in _FIXES:
         text = pattern.sub(to, text)
+    text = _mozzarella(text)
     text = re.sub(r"[A-Za-z]{5,}", lambda m: unglue(m.group()) or m.group(), text)
     return _said_once(_jumbo(_teh_o_ais_by_sound(_one(text))))
+
+
+def _kind_of_mozzarella(name):
+    """What tells one mozzarella naan from another: "garlic", "double", or nothing. "cheese" adds nothing."""
+    return frozenset(name.lower().replace("mozzerella", "mozzarella").split()) - {"naan", "cheese", "mozzarella"}
+
+
+_MOZZARELLA_NAANS = {_kind_of_mozzarella(n): n for n in MENU if n.startswith("naan ") and re.search(r"\bmozz[ae]rella\b", n)}
+
+
+def _mozzarella(text):
+    """"naan cheese mozzarella" in any word order, as this shop's menu writes it ("naan mozzerella cheese").
+    Read word by word it holds the whole of "naan cheese", so Bistro wrote the plain one; and "naan mozzarella"
+    became the Double. A kind the shop does not sell is left as it was said."""
+    def swap(m):
+        return _MOZZARELLA_NAANS.get(_kind_of_mozzarella(m.group()), m.group())
+    return re.sub(r"\bnaan\s+(?:(?:cheese|garlic|double)\s+)*mozz[ae]rella\b(?:\s+(?:cheese|garlic|double)\b)*", swap, text, flags=re.IGNORECASE)
 
 
 _ONE = {"van", "wan", "won"}

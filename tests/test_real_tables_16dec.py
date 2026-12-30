@@ -63,7 +63,7 @@ def got(r):
     ("deoiz", "teh o ais"), ("tehovic maggie goreng", "teh o ais maggie goreng"),
     ("saya mahu teo waiz", "saya mahu teh o ais"), ("theopanas", "teh o panas"),
     ("meja 10 nasi goreng ayam teo panasz", "meja 10 nasi goreng ayam teh o panas"),
-    ("saya nak nancy's mozzarella dengan tandoori ayam", "saya nak naan cheese mozzarella dengan tandoori ayam"),
+    ("saya nak nancy's mozzarella dengan tandoori ayam", "saya nak naan mozzerella cheese dengan tandoori ayam"),
     ("saya nak order ti dengan maggi goreng", "saya nak order teh dengan maggi goreng"),
 ])
 def test_todays_mishearings_are_put_right(heard, really):
