@@ -110,6 +110,12 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 30 Dec
+    (r"\b(?:terus|tulus|telus)\s+(?:kau|tengah|separuh|setengah)\s+masak\b", "telur separuh masak", ("tulus",)),   # Sek 6 T21: eggs never came
+    (r"\bhalf\s+boy\b(?:\s+(?:and|egg|eggs)\b)?", "telur separuh masak", ("half boy",)),       # Sek 6 T21: half-boiled
+    (r"\bnescafe\s+(?:up\s+)?0\b", "nescafe o", ("nescafe 0",)),                                           # Bistro T72 "nescafe up 0"
+    (r"\bmoti\s+bakar(?:kah)?\b", "roti bakar", ("moti",)),                                         # Bistro T62
+    (r"^\s*(?:po\s+(?:ais|i)|p\s+o\s+s)\s*$", "teh o ais", ("po",)),                               # Signature T41, three tries
     # from the real tables of 29 Dec
     (r"\bnescafei\b", "nescafe ais", ("nescafei",)),                                                  # Signature T25: sent without ais
     (r"\b(?:lan|jalan|non|nan|naan)\s+(?:garlic|kali|gali)\s+cheese\b", "naan cheese garlic", ("gali",)),   # Signature T29, six tries
