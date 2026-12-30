@@ -190,7 +190,7 @@ const Score = (() => {
       const r = await fetch('/api/voice/chat', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({branch: window.BRANCH, table_number: 'CHECK', message: text, alternatives: alts || [], order: [], state: {}})});
       const d = await r.json();
-      return (d.order || []).map(i => `${i.qty || 1} × ${i.name}` + ((i.modifiers || []).length ? ` (${i.modifiers.join(', ')})` : '')).join(', ') || '(tiada pesanan)';
+      return (d.order || []).map(i => `${i.qty || 1} × ${i.name}` + ((i.modifiers || []).length ? ` (${i.modifiers.join(', ')})` : '')).join(', ') || `(tiada pesanan) Aisha jawab: "${d.text || ''}"`;
     } catch (e) { return '(tak dapat tanya Aisha)'; }
   }
   async function tinyHear(r) {
