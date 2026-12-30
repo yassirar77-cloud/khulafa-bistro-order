@@ -328,6 +328,13 @@ def serve_rekod():
     return FileResponse("static/rekod.html")
 
 
+@router.get("/uji-dengar")
+def serve_hearing_test():
+    """Private test (staff PIN, linked from nowhere): one spoken order, heard by Chrome and by TinyASR.
+    Never talks to Aisha or the kitchen; the recordings stay on the phone."""
+    return FileResponse("static/uji-dengar.html", headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-cache"})
+
+
 @router.get("/cashier")
 def serve_cashier(branch: Optional[str] = None):
     """Tablet screen for cashier / waiter: voice orders to key into the POS.
