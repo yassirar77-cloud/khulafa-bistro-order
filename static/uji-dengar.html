@@ -123,7 +123,7 @@ const Score = (() => {
   async function findTiny() {
     try { tiny = await import('/static/tinyasr/adapter.js'); }
     catch (e) { $('tinyState').textContent = 'TinyASR belum dipasang. Buat masa ini hanya Chrome diuji.'; return; }
-    $('tinyState').textContent = 'TinyASR perlu dimuat turun sekali (kira-kira 34 MB). Guna WiFi.';
+    $('tinyState').textContent = 'TinyASR perlu dimuat turun sekali (kira-kira 35 MB). Guna WiFi.';
     $('tinyLoad').hidden = false;
   }
   $('tinyLoad').onclick = async () => {
