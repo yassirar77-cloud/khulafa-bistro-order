@@ -31,7 +31,8 @@ def test_ladna(heard, really):
 
 @pytest.mark.parametrize("shop", SHOPS)
 @pytest.mark.parametrize("said", ["sirap nipis panas", "sirap ais nipis", "sirap limau nipis", "extra jus orange", "mi hun goreng",
-                                  "kau orang ada apa", "dia berani", "nasi goreng daging merah", "telur masak", "teh nipis kau ada"])
+                                  "kau orang ada apa", "dia berani", "daging merah satu", "nasi goreng, daging merah",
+                                  "nasi goreng satu daging merah satu", "nasi goreng dan daging merah", "telur masak", "teh nipis kau ada"])
 def test_other_words_are_left_alone(shop, said):
     assert fix(shop, said) == said
 
@@ -51,3 +52,13 @@ def test_every_menu_name_is_left_as_it_is():
     """Some shops' menus write "biriyani kosong": that spelling is a name there, not a mistake."""
     for shop in SHOPS:
         assert [n for n in branches.engine(shop).MENU if fix(shop, n) != n] == []
+
+
+@pytest.mark.parametrize("shop", SHOPS)
+def test_nasi_goreng_daging_merah(shop):
+    """The owner: write Nasi Goreng Daging. Vista, Sek 6 and Signature sell the daging merah one by name: there it is that."""
+    dish = "nasi goreng daging" if shop in ("bistro", "jakel") else "nasi goreng daging merah"
+    assert (dish == "nasi goreng daging merah") == ("nasi goreng daging merah" in branches.engine(shop).MENU)
+    assert fix(shop, "nasi goreng daging merah satu") == dish + " satu"
+    r = turn(shop, "nasi goreng daging merah satu", {"ops": [{"op": "add", "item": dish, "qty": 1, "notes": []}]})
+    assert got(r) == [(dish, 1, [])]

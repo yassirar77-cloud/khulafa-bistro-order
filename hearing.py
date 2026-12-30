@@ -228,6 +228,10 @@ _PHRASES = [
 ]
 _MENU_WORDS = {w for name in MENU for w in re.findall(r"[a-z0-9/]+", name.lower())}
 _FIXES = [(re.compile(p, re.IGNORECASE), to) for p, to, guard in _PHRASES if not (set(guard) & _MENU_WORDS)]
+if "nasi goreng daging merah" not in MENU and "nasi goreng daging" in MENU:
+    # the owner, 30 Dec: where it is not a dish of its own (Bistro, Jakel) it is Nasi Goreng Daging.
+    # Said as two things ("nasi goreng satu, daging merah satu") it stays two
+    _FIXES.append((re.compile(r"\bnasi\s+(?:goreng|goring|guring)\s+daging\s+merah\b", re.IGNORECASE), "nasi goreng daging"))
 
 
 def fix(speech):
