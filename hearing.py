@@ -110,6 +110,20 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 29 Dec
+    (r"\bnescafei\b", "nescafe ais", ("nescafei",)),                                                  # Signature T25: sent without ais
+    (r"\b(?:lan|jalan|non|nan|naan)\s+(?:garlic|kali|gali)\s+cheese\b", "naan cheese garlic", ("gali",)),   # Signature T29, six tries
+    (r"\bmozz?[ae]rell?a\s+cheese\s+(?:dan|nan|naan)\b", "naan mozzarella cheese", ("dan",)),           # Bistro T45
+    (r"\bkau\s+(?=(?:kambing|ayam|daging|ikan|kari|campur|dal|dalca)\b)", "kuah ", ("kau",)),          # Bistro T47 "roti canai kau kambing"
+    (r"\bchar\s+(?:kuetiau|kuetiaw|kuey\s*teow|koay\s*teow|kway\s*teow)\b(?:\s+goreng\b)?", "kuey teow goreng", ("char",)),   # Bistro T20
+    (r"\bextra\s+jas\s?mangga\b|\bextra\s+jasmanga\b", "extra joss mangga", ("jasmanga",)),              # Sek 6 T28
+    (r"\b(?:homlik|holek|homlek)\b", "horlicks", ("homlik", "holek")),                                # Sek 6 T36
+    (r"\bbeli\s+ais\b(?=\s*(?:satu|dua|tiga|\d|$))", "barli ais", ("beli",)),                         # Sek 6 T36: sent as Ais Batu
+    (r"^\s*banci\b(?=\s+(?:satu|dua|tiga|\d))", "naan cheese", ("banci",)),                             # Sek 6 T50
+    (r"\bflash\s+sharing\b", "fresh orange", ("sharing",)),                                           # Sek 6 T39
+    (r"\bnana\s+menu\b", "mana menu", ("nana",)),                                                     # Bistro T74: was read the naan list
+    (r"\bkurang\s+kurang\b|\bsekurang\b(?=\s+(?:ais|manis))", "kurang", ("sekurang",)),                 # Bistro T87
+    (r"^\s*(?:bye|bi)\s+(?=(?:nasi|roti|mee|mi|maggi|teh)\b)", "bagi ", ("bye", "bi")),                # Signature T27
     # from the real tables of 28 Dec: "teh o s" was sent as a hot Teh O (Signature T41)
     (r"\bteh\s+o\s+s\b", "teh o ais", ("oneh",)),        # no menu has a "teh o s"; a lone "s" is in some menus' words
     (r"\btehos\b(?:\s+oneh\b)?", "teh o ais", ("tehos",)),
