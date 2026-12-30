@@ -1,4 +1,6 @@
 """The private page that compares Chrome's hearing with TinyASR's (/uji-dengar)."""
+import re
+
 from fastapi.testclient import TestClient
 
 import main
@@ -12,9 +14,10 @@ def test_page_is_served_and_not_indexed():
     assert "noindex" in r.headers["x-robots-tag"]
 
 
-def test_page_can_never_send_an_order_or_talk_to_aisha():
-    assert "/api/voice/order-logs" in PAGE                      # the PIN check
-    assert PAGE.count("/api/") == 1
+def test_page_can_never_send_an_order():
+    """It has a PIN check and asks Aisha what she would write, as table CHECK. Nothing else on the server."""
+    assert set(re.findall(r"/api/[a-z/-]+", PAGE)) == {"/api/voice/order-logs", "/api/voice/chat"}
+    assert "table_number: 'CHECK'" in PAGE
 
 
 def test_page_is_linked_from_nowhere():
