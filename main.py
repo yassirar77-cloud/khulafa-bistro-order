@@ -2497,6 +2497,43 @@ async def voice_confirm_order(request: Request):
     }
 
 
+def _phone_kind(ua: str) -> str:
+    """"iPhone iOS 18.2 Safari", "Android Chrome": which kind of phone, never who."""
+    ua = str(ua or "")
+    m = re.search(r"(iPhone|iPad|iPod).*? OS (\d+)[_.](\d+)", ua)
+    if m:
+        inside = next((n for k, n in (("CriOS", "Chrome"), ("FxiOS", "Firefox"), ("EdgiOS", "Edge"), ("GSA/", "Google app"),
+                                      ("FBAN", "Facebook"), ("FBAV", "Facebook"), ("Instagram", "Instagram"), ("TikTok", "TikTok"),
+                                      ("musical_ly", "TikTok"), ("MicroMessenger", "WeChat"), ("Line/", "Line")) if k in ua),
+                      "Safari" if "Safari/" in ua and "Version/" in ua else "in-app browser")
+        return f"{m.group(1)} iOS {m.group(2)}.{m.group(3)} {inside}"
+    if "Android" in ua:
+        return "Android " + ("Chrome" if "Chrome/" in ua else "other browser")
+    return "Mac Safari" if "Macintosh" in ua and "Safari/" in ua and "Chrome/" not in ua else "other"
+
+
+_CLIENT_EVENTS = {"at": 0.0, "n": 0}
+
+
+@app.post("/api/voice/client-event")
+async def voice_client_event(request: Request):
+    """The order page says what went wrong on the phone itself (no microphone, sound blocked): one line in the
+    log, so a kind of phone that cannot order is seen. Nothing is stored; at most 120 lines a minute."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    now = time.time()
+    if now - _CLIENT_EVENTS["at"] > 60:
+        _CLIENT_EVENTS.update(at=now, n=0)
+    _CLIENT_EVENTS["n"] += 1
+    if _CLIENT_EVENTS["n"] <= 120 and isinstance(body, dict):
+        clean = lambda v, n: re.sub(r"[^\w .:/-]", "?", str(v or ""))[:n]
+        print(f"[Phone] {_phone_kind(request.headers.get('user-agent'))} | {clean(body.get('branch'), 20)} "
+              f"{clean(body.get('table'), 12)} | {clean(body.get('what'), 80)}")
+    return {"ok": True}
+
+
 @app.get("/api/voice/greeting")
 async def voice_greeting():
     """Time-of-day greeting in Aisha's recorded voice."""
