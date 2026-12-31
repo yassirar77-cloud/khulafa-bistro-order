@@ -110,6 +110,14 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 31 Dec
+    (r"\btolong\s+mati\s+tau\b", "telur mata", ("tolong mati",)),                                   # Signature T44: sent as a note, no egg
+    (r"\bt\s+o\s+s\b", "teh o ais", ("t o s",)),                                                     # Bistro T64 "t o s limau mangkuk"
+    (r"\b(?:rawa|rava)\s+(?:tosai|thosai|tose|tosei)\s+biasa\b", "rava thosai", ("rawa tosai biasa",)),           # Bistro T85: written as Thosai Biasa
+    (r"^\s*nak\s+order\s+apa\s+(?=\S)", "", ("nak order apa",)),                                    # Bistro T71, T81: the phone heard Aisha's own question
+    (r"^\s*kosong\s+banjir\s*$", "roti canai banjir", ("kosong banjir",)),                           # Signature T42: "kosong" went on the teh tarik
+    (r"^\s*ts(?=\s+(?:satu|1)\s*$|\s*$)", "teh ais", ("ts",)),                                       # Signature T36, iPhone, two tries
+    (r"^\s*those\s*$", "tosai", ("those",)),                                                        # Signature T62
     # from the real tables of 30 Dec
     (r"\b(?:terus|tulus|telus)\s+(?:kau|tengah|separuh|setengah)\s+masak\b", "telur separuh masak", ("tulus",)),   # Sek 6 T21: eggs never came
     (r"\bhalf\s+boy\b(?:\s+(?:and|egg|eggs)\b)?", "telur separuh masak", ("half boy",)),       # Sek 6 T21: half-boiled
