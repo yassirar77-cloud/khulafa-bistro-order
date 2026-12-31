@@ -145,6 +145,9 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
 .mic-btn:active { transform:scale(0.92); }
 .mic-btn.listening { background:linear-gradient(135deg,#E53935 0%,#B71C1C 100%); box-shadow:0 8px 30px rgba(229,57,53,0.5); }
 .mic-btn.processing { background:linear-gradient(135deg,#1565C0 0%,#0D47A1 100%); box-shadow:0 8px 30px rgba(21,101,192,0.5); }
+.type-row { width:100%; max-width:420px; gap:8px; }
+.type-row input { flex:1; min-width:0; font-size:16px; padding:12px 14px; border-radius:12px; border:1px solid rgba(212,168,67,0.4); background:rgba(255,255,255,0.08); color:#fff; outline:none; }
+.type-row button { font-size:15px; font-weight:700; padding:12px 16px; border-radius:12px; border:0; background:var(--gold); color:#1a1405; }
 .mic-label { font-size:13px; color:rgba(255,255,255,0.45); letter-spacing:0.5px; text-align:center; }
 
 /* ORDER SENT */
@@ -203,6 +206,10 @@ html,body { height:100%; background:var(--dark); font-family:'Segoe UI',system-u
       <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
     </div>
     <div class="mic-label" id="micLabel">Tekan untuk bercakap dengan Aisha</div>
+    <form class="type-row" id="typeRow" style="display:none" onsubmit="sendTyped(); return false;">
+      <input id="typeText" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" placeholder="Taip pesanan, cth: teh tarik satu">
+      <button type="submit">Hantar</button>
+    </form>
   </div>
 </div>
 
@@ -283,6 +290,50 @@ let waiterState = {};     // Aisha's conversation memory (suggestions made, read
 let voiceCut = false;          // a tap on Confirm cut Aisha's sentence short: the rest of it is not played
 let voiceDone = null;          // ends the sound that is playing now
 
+// ===== IPHONE / IPAD =====
+// Every browser on an iPhone is Safari inside. It differs from Android Chrome in four ways that left iPhones
+// unable to order (31 Dec): a sound may only play on an element first played inside a tap; the microphone may
+// only be asked for inside a tap; a sentence is often never marked "final"; and only Safari itself can listen at
+// all. Everything below that says IOS is for those phones only: Android runs exactly as before.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    || new URLSearchParams(location.search).get('ios') === '1';
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+let voiceEl = null;            // the one element every clip plays on (iPhone)
+let iosPriming = false;        // the microphone was asked for inside the tap, before Aisha greets
+let iosTaken = false;          // this stretch of listening already gave its sentence
+let iosQuietTimer = null;      // no new words for a moment: the sentence is over
+const IOS_QUIET_MS = 1400;
+let reported = 0;
+function report(what) {        // one line in the server log, so a phone that cannot order can be seen
+  if (reported++ >= 6) return;
+  try {
+    fetch('/api/voice/client-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ what: String(what).slice(0, 80), branch: BRANCH, table: TABLE }) }).catch(() => {});
+  } catch (e) {}
+}
+function unlockSound() {       // inside a tap: from now on Aisha's clips may play on this element
+  if (!IOS) return;
+  if (!voiceEl) { voiceEl = new Audio(); voiceEl.setAttribute('playsinline', ''); voiceEl.preload = 'auto'; }
+  if (currentAudio) return;    // she is speaking: leave her clip alone
+  try { voiceEl.src = SILENCE; const pl = voiceEl.play(); if (pl && pl.catch) pl.catch(() => {}); } catch (e) {}
+}
+function showTyping(why) {     // no listening on this phone: the order can be typed
+  const box = document.getElementById('typeRow');
+  if (!box || box.style.display === 'flex') return;
+  box.style.display = 'flex';
+  if (why) addSystemMsg(why);
+  report('typing shown');
+}
+function sendTyped() {
+  const el = document.getElementById('typeText');
+  const text = (el.value || '').trim();
+  if (text.length < 2 || isPlaying) return;
+  unlockSound();
+  el.value = '';
+  el.blur();
+  processMessage(text, [{ text: text, confidence: 1 }]);
+}
+
 // ===== BARGE-IN STATE =====
 let bargeInAudioCtx = null;
 let bargeInAnalyser = null;
@@ -301,6 +352,11 @@ document.getElementById('successTable').textContent = 'Meja: ' + TABLE;
 // ===== START SESSION =====
 function startSession() {
   document.getElementById('splash').classList.add('hide');
+  if (IOS) {
+    unlockSound();
+    initSpeechRecognition();
+    if (recognition) { iosPriming = true; try { recognition.start(); } catch (e) { iosPriming = false; } }
+  }
   // Piggy-back on this user-gesture tap to unlock AudioContext for iOS Safari.
   initBargeIn();
   setTimeout(() => { document.getElementById('splash').style.display='none'; initChat(); }, 600);
@@ -311,7 +367,7 @@ async function initChat() {
   pendingTranscript = null; voiceCut = false;   // and with nothing left over from the customer before
   setStatus('Menghubungi Aisha...');
   addTypingIndicator();
-  initSpeechRecognition();
+  if (!(IOS && recognition)) initSpeechRecognition();
 
   try {
     const res = await fetch('/api/voice/greeting');
@@ -341,7 +397,12 @@ async function initChat() {
 // ===== SPEECH RECOGNITION =====
 function initSpeechRecognition() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { addSystemMsg('⚠️ Sila guna Chrome untuk voice ordering.'); return; }
+  if (!SR) {
+    report('no speech recognition');
+    showTyping(IOS ? '⚠️ Untuk order guna suara di iPhone, buka halaman ini dalam Safari. Atau taip pesanan di bawah.'
+                   : '⚠️ Sila guna Chrome untuk voice ordering, atau taip pesanan di bawah.');
+    return;
+  }
 
   recognition = new SR();
 
@@ -375,7 +436,14 @@ function initSpeechRecognition() {
   recognition.interimResults = true;
   recognition.maxAlternatives = 3;
 
-  recognition.onstart = () => { setMicState('listening'); setStatus('Mendengar...'); };
+  recognition.onstart = () => {
+    iosTaken = false;
+    if (iosPriming) {          // only asked for the microphone: Aisha greets first, then the phone listens
+      iosPriming = false;
+      if (!shouldListen) { try { recognition.abort(); } catch (e) {} return; }
+    }
+    setMicState('listening'); setStatus('Mendengar...');
+  };
 
   recognition.onresult = (e) => {
     micRetryCount = 0;
@@ -384,20 +452,32 @@ function initSpeechRecognition() {
 
     const rawText = result[0].transcript.trim();
     if (!rawText) return;
-
-    if (!result.isFinal) {
-      setStatus('"' + rawText + '"');
-      return;
-    }
+    // iPhone: words that arrive after the sentence was taken, or while Aisha is busy, are not a new sentence
+    if (IOS && (iosTaken || !shouldListen || isPlaying || isProcessing)) return;
 
     // Collect ALL alternatives with confidence scores
     const alternatives = [];
     for (let a = 0; a < result.length; a++) {
       alternatives.push({
         text: result[a].transcript.trim(),
-        confidence: result[a].confidence
+        confidence: result[a].confidence || (IOS ? 0.8 : result[a].confidence)
       });
     }
+
+    if (!result.isFinal) {
+      setStatus('"' + rawText + '"');
+      if (IOS) {               // an iPhone often never says "final": a pause after the last word ends the sentence
+        clearTimeout(iosQuietTimer);
+        iosQuietTimer = setTimeout(() => {
+          if (iosTaken || !shouldListen || isPlaying || isProcessing) return;
+          iosTaken = true;
+          pauseMic();
+          processMessage(alternatives[0].text, alternatives);
+        }, IOS_QUIET_MS);
+      }
+      return;
+    }
+    if (IOS) { iosTaken = true; clearTimeout(iosQuietTimer); }
 
     const displayText = alternatives[0].text;
     console.log('[VOICE] Final — Raw alternatives:', alternatives.map(a =>
@@ -410,12 +490,24 @@ function initSpeechRecognition() {
 
   recognition.onerror = (e) => {
     console.log('[VOICE] Speech error:', e.error);
+    if (e.error !== 'no-speech' && e.error !== 'aborted') report('mic error ' + e.error);
+    if (iosPriming) { iosPriming = false; return; }       // the normal start, after her greeting, tries again
+    if (e.error === 'service-not-allowed' || e.error === 'language-not-supported') {
+      // listening is switched off on this phone (iPhone: Dictation is off): trying again can never work
+      shouldListen = false;
+      setMicState('idle');
+      setStatus('Mikrofon tidak tersedia');
+      showTyping(IOS ? '⚠️ Suara tidak hidup di telefon ini. Hidupkan di Settings → General → Keyboard → Enable Dictation, atau taip pesanan di bawah.'
+                     : '⚠️ Suara tidak tersedia di telefon ini. Taip pesanan di bawah.');
+      return;
+    }
     if (e.error === 'not-allowed' || e.error === 'service-not-available') {
       micRetryCount++;
       if (micRetryCount <= MIC_MAX_RETRIES) {
         setTimeout(() => { try { recognition.start(); } catch(ex) {} }, 1000);
       } else {
         showMicRecovery();
+        if (e.error === 'not-allowed') showTyping('⚠️ Mikrofon tidak dibenarkan. Tekan butang 🎤 dan pilih Allow, atau taip pesanan di bawah.');
       }
     } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
       setTimeout(() => { if (shouldListen && !isPlaying) restartMic(); }, 400);
@@ -578,6 +670,7 @@ function updateBargeInDebugPanel(volume, playing) {
 }
 
 function toggleMic() {
+  unlockSound();
   if (isProcessing || isPlaying) return;
   if (shouldListen) {
     pauseMic();
@@ -598,7 +691,9 @@ function restartMic() {
 
 function pauseMic() {
   shouldListen = false;
-  try { recognition.stop(); } catch(e) {}
+  clearTimeout(iosQuietTimer);
+  // iPhone: stop() can leave it listening and hand over the same words again; abort() ends it for sure
+  try { if (IOS) recognition.abort(); else recognition.stop(); } catch(e) {}
   setMicState('processing');
 }
 
@@ -1033,6 +1128,7 @@ async function handleTurn(text, alternatives, confirmed) {
 
 // ===== CONFIRM / ADD MORE =====
 async function confirmOrder() {
+  unlockSound();
   document.querySelectorAll('.order-card').forEach(c => c.remove());
   pauseMic();
   stopVoice();                 // the customer has decided: Aisha stops talking and the order goes
@@ -1051,6 +1147,7 @@ function stopVoice() {
 }
 
 function addMore() {
+  unlockSound();
   // Tambah button — just resume mic, keep existing order intact
   document.querySelectorAll('.order-card').forEach(c => c.remove());
   addAiMsg('Okay, nak tambah apa lagi?');
@@ -1239,12 +1336,26 @@ async function playAudioSequence(matches, ttsNames) {
 function playSingleAudio(url) {
   return new Promise(resolve => {
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-    const a = new Audio(url);
+    const a = (IOS && voiceEl) ? voiceEl : new Audio(url);
+    if (a === voiceEl) a.src = url;
     currentAudio = a;
-    voiceDone = resolve;
-    a.onended = () => { currentAudio = null; voiceDone = null; resolve(); };
-    a.onerror = () => { currentAudio = null; voiceDone = null; resolve(); };
-    a.play().catch(resolve);
+    let over = false;
+    const done = (why) => {
+      if (over) return;
+      over = true;
+      clearTimeout(guard);
+      if (currentAudio === a) currentAudio = null;
+      if (voiceDone === done) voiceDone = null;
+      if (why) report('sound ' + why);
+      resolve();
+    };
+    // a clip that never starts or never ends (iPhone, weak wifi) must not leave Aisha stuck
+    const guard = setTimeout(() => { try { a.pause(); } catch (e) {} done('stuck'); }, 20000);
+    voiceDone = () => done();
+    a.onended = () => done();
+    a.onerror = () => done();
+    const pl = a.play();
+    if (pl && pl.catch) pl.catch(e => done('blocked ' + (e && e.name)));
   });
 }
 

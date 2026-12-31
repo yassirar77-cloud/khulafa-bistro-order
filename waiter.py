@@ -648,7 +648,12 @@ def respond(understood, order, state, speech):
         ans = None
         if not understood.get("ops") and intent in ("order", "done", "other", None):
             intent = "unclear"
-    if offer and ans == "yes":
+    named = [o for o in understood.get("ops") or [] if offer and o.get("op") == "add" and _key(o.get("item")) == offer.get("offer")]
+    if offer and ans == "yes" and named and offer.get("mode") != "swap":
+        # "okey telur mata satu ..." after "Maksud awak Telur Mata?" (Signature T69, 30 Dec) was written twice:
+        # the dish they named is the yes, with the number and the requests they said
+        print(f"[Waiter] '{offer.get('offer')}' was named with the yes: written once")
+    elif offer and ans == "yes":
         order, new = _accept_offer(order, offer)
         changes.append({"kind": "added", "line": new})
     elif offer and ans == "no":

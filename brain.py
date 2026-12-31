@@ -2025,7 +2025,7 @@ def talk_that_is_no_dish(data, speech):
     # "apa-apa sakit hati hai hai" (Bistro T40, 27 Dec) was read back as a dish we do not have
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not (
         len(hearing.words(str(u))) > 2 and set(hearing.words(str(u))) & {"sakit", "apa", "cakap", "kerja"})
-        and hearing.words(str(u)) != ["pergi"] and "gila" not in hearing.words(str(u))]       # "tak mahu pergi" (Signature T54, 28 Dec)
+        and hearing.words(str(u)) != ["pergi"] and not {"gila", "tayar"} & set(hearing.words(str(u)))]       # "tak mahu pergi" (Signature T54, 28 Dec)
     data["unmatched"] = [u for u in data.get("unmatched") or [] if not talk.match(str(u).strip())
                          and not (str(u).strip().lower() == "air" and re.search(r"\bair\s+apa\b", speech, re.I))]
     if str(data.get("order_note") or "").strip().lower() in {"semua", "semuanya", "satu", "itu", "ini"}:
@@ -2911,7 +2911,91 @@ def check(data, speech, alternatives, order, asked=None):
     data = the_naan_with_its_cheese(data, speech)                  # "nancy mozzarella", "nan garlic cheese"
     data = written_is_not_missing(data)                            # "maggi goreng besar"
     data = taken_back_at_once(data, speech)                        # "roti sardin satu, oh sorry batalkan"
+    data = half_boiled_named_alone(data, speech, order)            # "setengah masak"
+    data = hot_plain_water(data, speech)                           # "air kosong panas"
+    data = notes_said_once(data, speech)                           # "kari, kari kambing", "tambah tambah"
+    data = tied_at_the_side(data, speech)                          # "teh ais bungkus ikat tepi"
+    data = count_without_a_dish(data, speech, order)               # "3 biji"
+    data = which_soup(data, speech, asked)                         # "nak order sup"
     return no_jumbo_here(data, speech)
+
+
+def half_boiled_named_alone(data, speech, order):
+    """"setengah masak" (Sek 6 T21, 30 Dec) got no eggs: with no egg on the order yet it is the half-boiled eggs."""
+    said = " ".join(hearing.words(speech))
+    ops = data.get("ops") or []                      # the AI may hang it on another dish: "Roti Bakar (setengah masak)"
+    stray = len(ops) == 1 and ops[0].get("op") == "note" and "telur" not in str(ops[0].get("item")).lower()
+    if (ops and not stray) or "telur 1/2 masak" not in MENU or any("telur" in str(i.get("name")).lower() for i in order or []) \
+            or not re.fullmatch(r"(?:separuh|setengah|1/2) masak(?: (?:satu|1)(?: set)?)?", said):
+        return data
+    print(f"[Brain] '{speech}' is the half-boiled eggs")
+    data.update(ops=[{"op": "add", "item": "telur 1/2 masak", "qty": 1, "notes": []}], unmatched=[], noise=[],
+                intent="order", answer=None, answer_to_aisha=None)
+    return data
+
+
+def hot_plain_water(data, speech):
+    """"air kosong panas" (Bistro T83, 30 Dec) lost the "panas", twice, and was taken off again. The till calls Air
+    Kosong "Ais Kosong", so hot water is written as Air Suam (panas): same price, never iced."""
+    if "air suam" not in MENU or not re.search(r"\bair kosong panas\b", " ".join(hearing.words(speech))):
+        return data
+    waters = [o for o in data.get("ops") or [] if o.get("op") == "add" and _key(o.get("item")) in ("air kosong", "ais kosong")]
+    if len(waters) == 1:
+        waters[0]["item"] = "air suam"
+        waters[0]["notes"] = [n for n in waters[0].get("notes") or [] if str(n).lower() not in ("panas", "kosong")] + ["panas"]
+    return data
+
+
+def notes_said_once(data, speech):
+    """"capati kari kambing" (Signature T41, 30 Dec) was sent as "kari, kari kambing": a request that is only a part of
+    a longer one, said once, is written once. "tambah tambah" (Bistro T83) is no request at all."""
+    said = hearing.words(speech)
+    for o in data.get("ops") or []:
+        notes = o.get("notes")
+        if not isinstance(notes, list) or not notes:
+            continue
+        w = [hearing.words(str(n)) for n in notes]
+        part = lambda i: any(i != j and len(w[i]) < len(w[j]) and set(w[i]) <= set(w[j]) for j in range(len(w))) \
+            and all(said.count(x) == 1 for x in w[i])
+        o["notes"] = [n for i, n in enumerate(notes) if not (w[i] and set(w[i]) == {"tambah"}) and not part(i)]
+    return data
+
+
+def tied_at_the_side(data, speech):
+    """"teh ais bungkus ikat tepi mangkuk" (Signature T42, 30 Dec) lost how to tie the bag; said three times."""
+    m = re.search(r"\bikat (?:tepi|mati)(?: mangkuk)?\b", " ".join(hearing.words(speech)))
+    ops = [o for o in data.get("ops") or [] if o.get("op") in ("add", "note")]
+    if m and len(ops) == 1 and not any("ikat" in str(n).lower() for n in ops[0].get("notes") or []):
+        ops[0]["notes"] = list(ops[0].get("notes") or []) + [m.group(0)]
+    return data
+
+
+def count_without_a_dish(data, speech, order):
+    """"3 biji" (Bistro T61, 30 Dec) after a roti canai and a roti pisang was written as three more Roti Canai: they
+    were asking for eggs. With several dishes on the order a bare count names none, so nothing is guessed."""
+    said = hearing.words(speech)
+    ops = data.get("ops") or []
+    if len(said) == 2 and said[1] == "biji" and len(order or []) > 1 and len(ops) == 1 and ops[0].get("op") in ("add", "set_qty") \
+            and _key(ops[0].get("item")) != _key(order[-1].get("name")):
+        print(f"[Brain] '{speech}': a count with no dish, not written")
+        data.update(ops=[], intent="unclear", answer=None)
+    return data
+
+
+def which_soup(data, speech, asked=None):
+    """"saya nak order sup sup sup" (Signature T50, 30 Dec) was asked "Sup Sayur atau Susu Ais?"."""
+    soups = [k for k in ("sup ayam", "sup daging", "sup sayur") if k in MENU]
+    talk = {"eh", "saya", "aku", "nak", "mahu", "order", "ni", "boleh", "tak", "minta", "bagi", "satu", "1", "ada"}
+    said = [w for w in hearing.words(speech) if w not in talk]
+    ops = data.get("ops") or []                      # the AI may write every soup there is
+    if any(o.get("op") != "add" or not str(o.get("item")).lower().startswith("sup ") for o in ops) \
+            or len(soups) < 2 or not said or set(said) != {"sup"} or "sup ada" in str(asked or "").lower():
+        return data
+    names = [n.title() for n in soups]
+    data.update(ops=[], unmatched=[], noise=[], intent="question", answer=None, answer_to_aisha=None, _ask="lauk",
+                _ask_text=f"Sup ada {', '.join(names[:-1])} dan {names[-1]}. Nak yang mana?",
+                _ask_ctx=f"Asked which soup, qty 1: {', '.join(soups)}. They now name one of these.")
+    return data
 
 
 TIMEOUT_S = float(os.getenv("BRAIN_TIMEOUT", "6"))      # longest wait for one model
