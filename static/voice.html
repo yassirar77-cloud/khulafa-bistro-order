@@ -303,9 +303,15 @@ let iosPriming = false;        // the microphone was asked for inside the tap, b
 let iosTaken = false;          // this stretch of listening already gave its sentence
 let iosQuietTimer = null;      // no new words for a moment: the sentence is over
 const IOS_QUIET_MS = 1400;
+// The iPhone's own listening goes deaf on newer iOS (an open Apple bug: no words, no error), so an iPhone hears
+// with the page's own ear instead: the microphone's sound is cut into sentences here and the server writes the
+// words. APPLE_EAR is the iPhone's built-in listening, kept only for ?ear=apple.
+const EAR_ASKED = new URLSearchParams(location.search).get('ear');
+const OWN_EAR = (IOS && EAR_ASKED !== 'apple') || EAR_ASKED === 'own';
+const APPLE_EAR = IOS && !OWN_EAR;
 let reported = 0;
 function report(what) {        // one line in the server log, so a phone that cannot order can be seen
-  if (reported++ >= 6) return;
+  if (reported++ >= 14) return;
   try {
     fetch('/api/voice/client-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
       body: JSON.stringify({ what: String(what).slice(0, 80), branch: BRANCH, table: TABLE }) }).catch(() => {});
@@ -352,8 +358,9 @@ document.getElementById('successTable').textContent = 'Meja: ' + TABLE;
 // ===== START SESSION =====
 function startSession() {
   document.getElementById('splash').classList.add('hide');
-  if (IOS) {
-    unlockSound();
+  unlockSound();
+  if (OWN_EAR) { report('opened'); earOpen(); }
+  if (APPLE_EAR) {
     initSpeechRecognition();
     if (recognition) { iosPriming = true; try { recognition.start(); } catch (e) { iosPriming = false; } }
   }
@@ -367,7 +374,7 @@ async function initChat() {
   pendingTranscript = null; voiceCut = false;   // and with nothing left over from the customer before
   setStatus('Menghubungi Aisha...');
   addTypingIndicator();
-  if (!(IOS && recognition)) initSpeechRecognition();
+  if (!(APPLE_EAR && recognition)) initSpeechRecognition();
 
   try {
     const res = await fetch('/api/voice/greeting');
@@ -396,7 +403,7 @@ async function initChat() {
 
 // ===== SPEECH RECOGNITION =====
 function initSpeechRecognition() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = OWN_EAR ? OwnEar : (window.SpeechRecognition || window.webkitSpeechRecognition);
   if (!SR) {
     report('no speech recognition');
     showTyping(IOS ? '⚠️ Untuk order guna suara di iPhone, buka halaman ini dalam Safari. Atau taip pesanan di bawah.'
@@ -453,7 +460,7 @@ function initSpeechRecognition() {
     const rawText = result[0].transcript.trim();
     if (!rawText) return;
     // iPhone: words that arrive after the sentence was taken, or while Aisha is busy, are not a new sentence
-    if (IOS && (iosTaken || !shouldListen || isPlaying || isProcessing)) return;
+    if (APPLE_EAR && (iosTaken || !shouldListen || isPlaying || isProcessing)) return;
 
     // Collect ALL alternatives with confidence scores
     const alternatives = [];
@@ -466,7 +473,7 @@ function initSpeechRecognition() {
 
     if (!result.isFinal) {
       setStatus('"' + rawText + '"');
-      if (IOS) {               // an iPhone often never says "final": a pause after the last word ends the sentence
+      if (APPLE_EAR) {         // an iPhone often never says "final": a pause after the last word ends the sentence
         clearTimeout(iosQuietTimer);
         iosQuietTimer = setTimeout(() => {
           if (iosTaken || !shouldListen || isPlaying || isProcessing) return;
@@ -477,7 +484,7 @@ function initSpeechRecognition() {
       }
       return;
     }
-    if (IOS) { iosTaken = true; clearTimeout(iosQuietTimer); }
+    if (APPLE_EAR) { iosTaken = true; clearTimeout(iosQuietTimer); }
 
     const displayText = alternatives[0].text;
     console.log('[VOICE] Final — Raw alternatives:', alternatives.map(a =>
@@ -526,6 +533,139 @@ function initSpeechRecognition() {
       }
     }
   };
+}
+
+// ===== OWN EAR =====
+// Looks to the rest of the page like the phone's listening (start, stop, abort; onstart, onresult, onerror,
+// onend), so everything else works unchanged. A sentence starts when the microphone is clearly louder than the
+// room and ends after a pause; its sound goes to /api/voice/hear, which answers with the words.
+let earCtx = null, earStream = null, earAsking = null, earNow = null, earFails = 0, earHeard = 0;
+const EAR_PAUSE_S = 0.9, EAR_MAX_S = 12, EAR_MIN_VOICE_S = 0.25, EAR_LEAD_S = 0.35;
+
+function earOpen() {             // inside a tap
+  if (earCtx && earCtx.state !== 'running') { try { earCtx.resume(); } catch (e) {} }
+  if (earStream || earAsking) return earAsking;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    report('no microphone here');
+    showTyping('⚠️ Mikrofon tidak tersedia di pelayar ini. Taip pesanan di bawah.');
+    return (earAsking = Promise.resolve(false));
+  }
+  if (!earCtx) { try { earCtx = new AC(); } catch (e) { report('no sound engine'); return (earAsking = Promise.resolve(false)); } }
+  earAsking = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    .then(stream => {
+      earStream = stream;
+      const src = earCtx.createMediaStreamSource(stream);
+      const node = earCtx.createScriptProcessor(4096, 1, 1);
+      const mute = earCtx.createGain();
+      mute.gain.value = 0;       // the microphone is never played back
+      src.connect(node); node.connect(mute); mute.connect(earCtx.destination);
+      node.onaudioprocess = e => { if (earNow) earNow.feed(e.inputBuffer.getChannelData(0)); };
+      window._earNode = node;    // kept, or the phone may stop calling it
+      report('mic open');
+      return true;
+    })
+    .catch(e => {
+      earAsking = null;
+      report('mic refused ' + (e && e.name));
+      showTyping('⚠️ Mikrofon tidak dibenarkan. Tekan butang 🎤 dan pilih Allow, atau taip pesanan di bawah.');
+      return false;
+    });
+  return earAsking;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && earCtx && earCtx.state !== 'running') { try { earCtx.resume(); } catch (e) {} }
+});
+
+function earWav(chunks, rate) {  // the sentence as a small sound file: 16 kHz, one channel
+  let n = 0; for (const c of chunks) n += c.length;
+  const all = new Float32Array(n); let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.length; }
+  const step = rate / 16000, len = Math.floor(n / step), buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+  const put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  put(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  put(36, 'data'); v.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) {
+    const a = Math.floor(i * step), b = Math.min(n, Math.floor((i + 1) * step) || a + 1);
+    let sum = 0; for (let j = a; j < b; j++) sum += all[j];
+    const x = Math.max(-1, Math.min(1, sum / Math.max(1, b - a)));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+class OwnEar {
+  constructor() { this.on = false; this.run = 0; this.floor = 0.004; this.lead = []; this.reset(); }
+  reset() { this.talking = false; this.chunks = []; this.loud = 0; this.quiet = 0; this.voiced = 0; this.total = 0; this.skip = 3; }
+  start() {
+    const run = ++this.run;
+    Promise.resolve(earStream ? true : earOpen()).then(ok => {
+      if (run !== this.run) return;
+      if (!ok) { if (this.onerror) this.onerror({ error: 'not-allowed' }); return; }
+      if (earCtx.state !== 'running') { try { earCtx.resume(); } catch (e) {} }
+      this.reset(); this.on = true; earNow = this;
+      if (this.onstart) this.onstart();
+    });
+  }
+  stop() { this.end(); }
+  abort() { this.end(); }
+  end() {
+    this.run++;
+    const was = this.on;
+    this.on = false; this.reset();
+    if (was) setTimeout(() => { if (this.onend) this.onend(); }, 0);
+  }
+  feed(frame) {
+    if (!this.on) return;
+    if (this.skip > 0) { this.skip--; return; }               // the tail of Aisha's own voice
+    const secs = frame.length / earCtx.sampleRate;
+    let sq = 0; for (let i = 0; i < frame.length; i++) sq += frame[i] * frame[i];
+    const level = Math.sqrt(sq / frame.length), bar = Math.max(0.012, this.floor * 3);
+    const copy = new Float32Array(frame);
+    if (!this.talking) {
+      this.lead.push(copy);                                    // kept, so the first word is not cut
+      while (this.lead.length * secs > EAR_LEAD_S) this.lead.shift();
+      if (level > bar) this.loud++; else { this.loud = 0; this.floor = this.floor * 0.9 + level * 0.1; }
+      if (this.loud >= 2) { this.talking = true; this.chunks = this.lead.slice(); this.lead = []; this.voiced = 2 * secs; this.total = this.chunks.length * secs; setStatus('🎙️ ...'); }
+      return;
+    }
+    this.chunks.push(copy); this.total += secs;
+    if (level > bar * 0.6) { this.quiet = 0; this.voiced += secs; } else this.quiet += secs;
+    if (this.quiet < EAR_PAUSE_S && this.total < EAR_MAX_S) return;
+    const chunks = this.chunks, voiced = this.voiced;
+    this.reset();
+    if (voiced < EAR_MIN_VOICE_S) return;                      // a cup put down, a chair: not a sentence
+    this.on = false;
+    this.send(chunks);
+  }
+  async send(chunks) {
+    const run = this.run;
+    setStatus('Memproses...');
+    let text = null;
+    try {
+      const ctl = new AbortController(), giveUp = setTimeout(() => ctl.abort(), 15000);
+      const res = await fetch('/api/voice/hear?branch=' + encodeURIComponent(BRANCH) + '&table=' + encodeURIComponent(TABLE),
+        { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: earWav(chunks, earCtx.sampleRate), signal: ctl.signal });
+      clearTimeout(giveUp);
+      if (res.ok) text = ((await res.json()).text || '').trim();
+    } catch (e) {}
+    if (run !== this.run) return;                              // stopped meanwhile: these words are not wanted
+    if (text === null) {
+      report('hear failed');
+      if (++earFails >= 2) showTyping('⚠️ Suara tak dapat diproses sekarang. Taip pesanan di bawah.');
+      if (this.onerror) this.onerror({ error: 'network' });
+      if (this.onend) this.onend();
+      return;
+    }
+    earFails = 0;
+    if (text.length < 2) { this.reset(); this.on = true; setStatus('Mendengar...'); return; }   // only noise: keep listening
+    if (!earHeard++) report('first words');
+    const one = [{ transcript: text, confidence: 0.9 }];
+    one.isFinal = true;
+    if (this.onresult) this.onresult({ resultIndex: 0, results: [one] });
+    if (this.onend) this.onend();
+  }
 }
 
 // ===== BARGE-IN: VAD INIT =====
@@ -671,6 +811,7 @@ function updateBargeInDebugPanel(volume, playing) {
 
 function toggleMic() {
   unlockSound();
+  if (OWN_EAR) earOpen();      // a tap: the microphone may be asked for again
   if (isProcessing || isPlaying) return;
   if (shouldListen) {
     pauseMic();
@@ -693,7 +834,7 @@ function pauseMic() {
   shouldListen = false;
   clearTimeout(iosQuietTimer);
   // iPhone: stop() can leave it listening and hand over the same words again; abort() ends it for sure
-  try { if (IOS) recognition.abort(); else recognition.stop(); } catch(e) {}
+  try { if (APPLE_EAR) recognition.abort(); else recognition.stop(); } catch(e) {}
   setMicState('processing');
 }
 

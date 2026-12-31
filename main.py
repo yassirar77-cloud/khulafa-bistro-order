@@ -1338,7 +1338,7 @@ async def serve_branch_table_page(branch: str, table_number: str):
         return HTMLResponse(shop_voice_page(shop["name"]), headers={"Cache-Control": "no-store"})
     if branch not in branches.BRANCHES or not branches.ready(branch) or not valid_table(table_number):
         raise HTTPException(status_code=404, detail="Table not found")
-    return FileResponse("static/voice.html")
+    return FileResponse("static/voice.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/table/{table_number}")
@@ -1346,7 +1346,7 @@ async def serve_table_page(table_number: str):
     from kds import valid_table
     if not valid_table(table_number):
         raise HTTPException(status_code=404, detail="Table not found")
-    return FileResponse("static/voice.html")
+    return FileResponse("static/voice.html", headers={"Cache-Control": "no-store"})
 
 
 # ========== Change 7: Partial-Miss Recovery Helpers ==========
@@ -2510,6 +2510,65 @@ def _phone_kind(ua: str) -> str:
     if "Android" in ua:
         return "Android " + ("Chrome" if "Chrome/" in ua else "other browser")
     return "Mac Safari" if "Macintosh" in ua and "Safari/" in ua and "Chrome/" not in ua else "other"
+
+
+_HEARD = {"at": 0.0, "n": 0}
+HEAR_PER_MINUTE = 120            # all tables together: a ceiling on what listening can cost
+HEAR_MAX_BYTES = 600_000         # 16 kHz, one channel: about 18 seconds
+HEAR_MODEL = os.getenv("HEAR_MODEL", "qwen3-asr-flash")
+
+
+def _hear(audio: bytes, branch: str) -> str:
+    """The words in one spoken sentence, written by the speech model of the same AI account Aisha thinks with.
+    The shop's best-known dishes are given as a hint. The sound is not kept."""
+    import base64
+    key, base = os.getenv("DASHSCOPE_API_KEY"), (os.getenv("QWEN_API_URL") or "").rstrip("/")
+    if not key or not base:
+        raise RuntimeError("no AI account")
+    try:
+        menu = branches.engine(branch).order_engine.MENU
+        names = sorted(menu, key=lambda k: -(menu[k].get("popularity") or 0))[:80]
+    except Exception:
+        names = []
+    hint = "Pesanan di restoran mamak Malaysia, Bahasa Melayu. " + ", ".join(names)
+    r = requests.post(base + "/chat/completions", timeout=12, headers={"Authorization": f"Bearer {key}"}, json={
+        "model": HEAR_MODEL, "stream": False, "asr_options": {"language": "ms", "enable_itn": False},
+        "messages": [{"role": "system", "content": [{"text": hint}]},
+                     {"role": "user", "content": [{"type": "input_audio", "input_audio": {
+                         "data": "data:audio/wav;base64," + base64.b64encode(audio).decode()}}]}]})
+    r.raise_for_status()
+    text = r.json()["choices"][0]["message"]["content"]
+    if isinstance(text, list):
+        text = " ".join(str(p.get("text", "")) for p in text if isinstance(p, dict))
+    return re.sub(r"[.,!?;:\u3002\uff0c]+", " ", str(text or "")).strip()[:300]
+
+
+@app.post("/api/voice/hear")
+async def voice_hear(request: Request, branch: str = "bistro", table: str = ""):
+    """One sentence of sound from a phone whose own listening cannot be used (iPhone): returns its words.
+    The page then sends the words to /api/voice/chat as any other phone does."""
+    audio = await request.body()
+    if len(audio) > HEAR_MAX_BYTES or audio[:4] != b"RIFF":
+        raise HTTPException(status_code=400, detail="one short WAV sentence only")
+    if len(audio) < 6000:                           # under a fifth of a second: nothing was said
+        return {"text": ""}
+    now = time.time()
+    if now - _HEARD["at"] > 60:
+        _HEARD.update(at=now, n=0)
+    _HEARD["n"] += 1
+    if _HEARD["n"] > HEAR_PER_MINUTE:
+        raise HTTPException(status_code=429, detail="too many at once")
+    if branch not in branches.BRANCHES and not branches.shop(branch):
+        raise HTTPException(status_code=404, detail="no such shop")
+    t = time.time()
+    try:
+        text = await asyncio.to_thread(_hear, audio, branch)
+    except Exception as e:
+        print(f"[Hear] failed: {type(e).__name__}: {str(e)[:120]}")
+        raise HTTPException(status_code=502, detail="could not be heard")
+    print(f"[Hear] {_phone_kind(request.headers.get('user-agent'))} | {re.sub(r'[^A-Za-z0-9_-]', '?', branch)[:20]} "
+          f"{re.sub(r'[^A-Za-z0-9]', '?', table)[:8]} | {len(audio) / 32000:.1f}s of sound, {time.time() - t:.1f}s: {text!r}")
+    return {"text": text}
 
 
 _CLIENT_EVENTS = {"at": 0.0, "n": 0}

@@ -37,5 +37,66 @@ def test_iphone_rules_are_in_the_page():
     assert "voiceEl.play()" in PAGE and "(IOS && voiceEl) ? voiceEl : new Audio(url)" in PAGE     # one element, unlocked in a tap
     assert "iosPriming = true; try { recognition.start(); }" in PAGE                                # microphone asked inside the tap
     assert "iosQuietTimer = setTimeout" in PAGE                                                     # a pause ends the sentence
-    assert "if (IOS) recognition.abort(); else recognition.stop();" in PAGE
+    assert "if (APPLE_EAR) recognition.abort(); else recognition.stop();" in PAGE
     assert "e.error === 'service-not-allowed'" in PAGE and 'id="typeRow"' in PAGE and "buka halaman ini dalam Safari" in PAGE
+
+
+# ── the page's own ear: an iPhone's built-in listening goes deaf (an open Apple bug), so the sound goes to the server ──
+
+def wav(seconds=1.0):
+    import struct
+    n = int(16000 * seconds) * 2
+    return b"RIFF" + struct.pack("<I", 36 + n) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16) + b"data" + struct.pack("<I", n) + bytes(n)
+
+
+def test_an_iphone_listens_with_the_pages_own_ear():
+    assert "const OWN_EAR = (IOS && EAR_ASKED !== 'apple') || EAR_ASKED === 'own';" in PAGE
+    assert "const SR = OWN_EAR ? OwnEar : (window.SpeechRecognition || window.webkitSpeechRecognition);" in PAGE
+    assert "mute.gain.value = 0" in PAGE                      # the microphone is never played back
+    assert "'/api/voice/hear?branch='" in PAGE
+
+
+def test_a_sentence_of_sound_comes_back_as_words(monkeypatch, capsys):
+    seen = {}
+
+    def hear(audio, branch):
+        seen.update(n=len(audio), branch=branch)
+        return "teh tarik dua"
+    monkeypatch.setattr(main, "_hear", hear)
+    monkeypatch.setitem(main._HEARD, "n", 0)
+    c = TestClient(main.app)
+    r = c.post("/api/voice/hear?branch=sek6&table=T17", content=wav(), headers={"content-type": "audio/wav"})
+    assert r.status_code == 200 and r.json() == {"text": "teh tarik dua"} and seen["branch"] == "sek6"
+    assert "[Hear]" in capsys.readouterr().out
+
+
+def test_what_is_not_a_short_sentence_is_refused(monkeypatch):
+    called = []
+    monkeypatch.setattr(main, "_hear", lambda a, b: called.append(1) or "x")
+    monkeypatch.setitem(main._HEARD, "n", 0)
+    c = TestClient(main.app)
+    assert c.post("/api/voice/hear", content=b"hello there, not sound at all").status_code == 400
+    assert c.post("/api/voice/hear", content=wav(30)).status_code == 400            # far too long
+    assert c.post("/api/voice/hear?branch=nosuchshop", content=wav()).status_code == 404
+    assert c.post("/api/voice/hear", content=wav(0.1)).json() == {"text": ""}       # nothing said: the AI is not asked
+    assert not called
+
+
+def test_listening_has_a_ceiling_and_fails_politely(monkeypatch):
+    monkeypatch.setattr(main, "_hear", lambda a, b: "ok")
+    monkeypatch.setitem(main._HEARD, "at", __import__("time").time())
+    monkeypatch.setitem(main._HEARD, "n", main.HEAR_PER_MINUTE)
+    c = TestClient(main.app)
+    assert c.post("/api/voice/hear", content=wav()).status_code == 429
+    monkeypatch.setitem(main._HEARD, "n", 0)
+
+    def broken(a, b):
+        raise RuntimeError("secret detail")
+    monkeypatch.setattr(main, "_hear", broken)
+    r = c.post("/api/voice/hear", content=wav())
+    assert r.status_code == 502 and "secret" not in r.text
+
+
+def test_the_table_page_is_never_an_old_copy():
+    r = TestClient(main.app).get("/b/bistro/table/T01")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
