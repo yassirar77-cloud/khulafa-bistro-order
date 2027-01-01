@@ -110,6 +110,13 @@ _PHRASES = [
     (r"\bkis(?=\s+kurang\s+manis\b)", "teh ais", ("kis",)),
     (r"\bbuah\s+manis\b", "kurang manis", ("buah manis",)),                                       # Sek 6 T41: "teh 1 buah manis"
     (r"\bdapati(?=\s+(?:satu|dua|tiga|empat|lima|set|[1-9])\b)", "capati", ("dapati",)),            # Bistro T44: "dapati satu"
+    # from the real tables of 1 Jan
+    (r"\bnine\s+cheese\b", "naan cheese", ("nine cheese",)),                                        # Bistro T58: 11 Roti Cheese written
+    (r"\b(?:surah|siap)\s+limau\b", "sirap limau", ("surah", "siap limau")),                          # Signature T40: 5 Maggi Goreng written
+    (r"\bt\s+o\s+i\b|\btio\s+ai\b|\bto\s+ais\b", "teh o ais", ("t o i", "tio ai", "to ais")),        # Signature T38, Bistro T87, T81
+    (r"\bmilo\s+u\s+0\b", "milo o", ("milo u",)),                                                  # Bistro T81
+    (r"\bteh\s+ais\s+limau\b", "teh o limau ais", ("teh ais limau",)),                              # Bistro T17: "tak ada dalam menu"
+    (r"\b((?:roti\s+)?naan(?:\s+(?:cheese|garlic|biasa|butter))*)\s+tand[ou]+ri\b", r"\1 dan ayam tandoori", ("naan tandoori",)),   # Bistro T84
     # from the real tables of 31 Dec
     (r"\btolong\s+mati\s+tau\b", "telur mata", ("tolong mati",)),                                   # Signature T44: sent as a note, no egg
     (r"\bt\s+o\s+s\b", "teh o ais", ("t o s",)),                                                     # Bistro T64 "t o s limau mangkuk"

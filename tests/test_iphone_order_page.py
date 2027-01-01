@@ -100,3 +100,29 @@ def test_listening_has_a_ceiling_and_fails_politely(monkeypatch):
 def test_the_table_page_is_never_an_old_copy():
     r = TestClient(main.app).get("/b/bistro/table/T01")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("model_said,words", [
+    ("Teh tarik, dua.", "Teh tarik dua"),
+    ("muzik", ""), (".", ""), ("", ""),
+    ("Pesanan di restoran mamak Malaysia, Bahasa Melayu. roti canai, teh o ais, teh tarik", ""),
+    ("Apa nak buat. Apa nak buat. Apa nak buat. Apa nak buat.", "Apa nak buat"),
+    ("Order apa Teh o ais Teh o limau ais Teh o ais Teh o limau ais Teh o ais Teh o limau ais", "Order apa Teh o ais Teh o limau ais"),
+    ("teh ais satu teh ais dua", "teh ais satu teh ais dua"), ("roti canai dua teh tarik dua", "roti canai dua teh tarik dua"),
+    ([{"text": "milo ais"}], "milo ais"),
+])
+def test_what_the_speech_model_makes_up_is_not_words(model_said, words):        # 1 Jan: dishes written from plain noise
+    assert main._heard_words(model_said) == words
+
+
+def test_the_speech_model_gets_no_list_of_dishes(monkeypatch):
+    """Given the menu as a hint, it answered with that list on noise, and Aisha wrote the dishes."""
+    sent = {}
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": "teh tarik"}}]}
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "x"); monkeypatch.setenv("QWEN_API_URL", "https://example.invalid/v1")
+    monkeypatch.setattr(main.requests, "post", lambda url, **kw: sent.update(kw["json"]) or R())
+    assert main._hear(wav(), "bistro") == "teh tarik"
+    assert [m["role"] for m in sent["messages"]] == ["user"] and "roti canai" not in str(sent)

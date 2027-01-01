@@ -2518,29 +2518,45 @@ HEAR_MAX_BYTES = 600_000         # 16 kHz, one channel: about 18 seconds
 HEAR_MODEL = os.getenv("HEAR_MODEL", "qwen3-asr-flash")
 
 
+def _heard_words(text) -> str:
+    """The speech model's answer as plain words. On sound with no words in it the model makes things up:
+    a word like "muzik", or one phrase said over and over. Those are not what a customer said."""
+    if isinstance(text, list):
+        text = " ".join(str(p.get("text", "")) for p in text if isinstance(p, dict))
+    text = re.sub(r"[.,!?;:\u3002\uff0c]+", " ", str(text or ""))
+    text = re.sub(r"\s+", " ", text).strip()[:300]
+    low = text.lower()
+    if low in ("muzik", "music", "musik", "tepukan", "ketawa") or "pesanan di restoran" in low:
+        return ""
+    words = low.split()
+    for n in range(1, 10):                           # "apa nak buat apa nak buat apa nak buat" -> said once
+        i = 0
+        while i + 3 * n <= len(words):
+            if words[i:i + n] == words[i + n:i + 2 * n] == words[i + 2 * n:i + 3 * n]:
+                j = i + n
+                while words[j:j + n] == words[i:i + n]:
+                    j += n
+                keep = text.split()
+                text, words = " ".join(keep[:i + n] + keep[j:]), words[:i + n] + words[j:]
+            else:
+                i += 1
+    return text
+
+
 def _hear(audio: bytes, branch: str) -> str:
     """The words in one spoken sentence, written by the speech model of the same AI account Aisha thinks with.
-    The shop's best-known dishes are given as a hint. The sound is not kept."""
+    The model is given NO hint: given a list of dishes it "heard" that list in plain noise, and Aisha wrote
+    the dishes (1 Jan: Bistro T06, T79, Sek 6 T30). The sound is not kept."""
     import base64
     key, base = os.getenv("DASHSCOPE_API_KEY"), (os.getenv("QWEN_API_URL") or "").rstrip("/")
     if not key or not base:
         raise RuntimeError("no AI account")
-    try:
-        menu = branches.engine(branch).order_engine.MENU
-        names = sorted(menu, key=lambda k: -(menu[k].get("popularity") or 0))[:80]
-    except Exception:
-        names = []
-    hint = "Pesanan di restoran mamak Malaysia, Bahasa Melayu. " + ", ".join(names)
     r = requests.post(base + "/chat/completions", timeout=12, headers={"Authorization": f"Bearer {key}"}, json={
         "model": HEAR_MODEL, "stream": False, "asr_options": {"language": "ms", "enable_itn": False},
-        "messages": [{"role": "system", "content": [{"text": hint}]},
-                     {"role": "user", "content": [{"type": "input_audio", "input_audio": {
-                         "data": "data:audio/wav;base64," + base64.b64encode(audio).decode()}}]}]})
+        "messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": {
+            "data": "data:audio/wav;base64," + base64.b64encode(audio).decode()}}]}]})
     r.raise_for_status()
-    text = r.json()["choices"][0]["message"]["content"]
-    if isinstance(text, list):
-        text = " ".join(str(p.get("text", "")) for p in text if isinstance(p, dict))
-    return re.sub(r"[.,!?;:\u3002\uff0c]+", " ", str(text or "")).strip()[:300]
+    return _heard_words(r.json()["choices"][0]["message"]["content"])
 
 
 @app.post("/api/voice/hear")
